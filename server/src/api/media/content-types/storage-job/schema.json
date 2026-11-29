@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "storage_jobs",
+  "info": {
+    "singularName": "storage-job",
+    "pluralName": "storage-jobs",
+    "displayName": "Storage job",
+    "description": "Durable media work (verify an upload, clean up staging, purge an asset) claimed with a lease, retried with backoff."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "type": { "type": "enumeration", "enum": ["verify", "cleanup_staging", "purge_asset"], "required": true },
+    "operationKey": { "type": "string", "unique": true, "required": true },
+    "payload": { "type": "json" },
+    "status": { "type": "enumeration", "enum": ["queued", "running", "done", "failed"], "default": "queued", "required": true },
+    "attempts": { "type": "integer", "default": 0 },
+    "leaseUntil": { "type": "datetime" },
+    "nextRunAt": { "type": "datetime", "required": true },
+    "lastError": { "type": "string", "maxLength": 500 }
+  }
+}

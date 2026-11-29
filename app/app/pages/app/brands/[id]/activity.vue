@@ -10,7 +10,7 @@ const id = computed(() => String(route.params.id))
 const brandQ = useQuery(() => api.brands.get(id.value), { watch: [id] })
 useSeoMeta({ title: () => `${t('activity.title')} · ${brandQ.data.value?.name ?? ''}` })
 
-const filters: (ActivityEntityType | 'all')[] = ['all', 'brand', 'content', 'member']
+const filters: (ActivityEntityType | 'all')[] = ['all', 'brand', 'content', 'member', 'media']
 const filter = ref<ActivityEntityType | 'all'>('all')
 </script>
 

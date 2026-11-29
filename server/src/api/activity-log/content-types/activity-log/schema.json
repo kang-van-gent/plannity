@@ -14,7 +14,7 @@
     "actor": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
     "actorName": { "type": "string", "required": true, "description": "Snapshot, so history stays readable after renames or removal." },
     "action": { "type": "string", "required": true, "maxLength": 60 },
-    "entityType": { "type": "enumeration", "enum": ["brand", "content", "member"], "required": true },
+    "entityType": { "type": "enumeration", "enum": ["brand", "content", "member", "media"], "required": true },
     "entityId": { "type": "string", "required": true },
     "entityTitle": { "type": "string", "maxLength": 200, "description": "Snapshot of the content title / brand name / email at the time." },
     "changes": { "type": "json", "description": "[{ field, from, to }] — long text truncated." }

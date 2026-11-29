@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "media_versions",
+  "info": {
+    "singularName": "media-version",
+    "pluralName": "media-versions",
+    "displayName": "Media version",
+    "description": "One verified, immutable file of a media asset (original + thumbnail objects). A new version always gets new keys."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "uuid": { "type": "string", "unique": true, "required": true },
+    "asset": { "type": "relation", "relation": "manyToOne", "target": "api::media.media-asset", "inversedBy": "versions" },
+    "storageProvider": { "type": "enumeration", "enum": ["r2", "local"], "required": true },
+    "bucket": { "type": "string", "required": true },
+    "objectKey": { "type": "string", "unique": true, "required": true },
+    "thumbnailKey": { "type": "string", "unique": true },
+    "bytes": { "type": "biginteger", "required": true },
+    "thumbnailBytes": { "type": "integer", "default": 0 },
+    "mime": { "type": "string", "required": true },
+    "width": { "type": "integer" },
+    "height": { "type": "integer" },
+    "sha256": { "type": "string" },
+    "etag": { "type": "string" },
+    "status": { "type": "enumeration", "enum": ["ready", "deleting", "deleted"], "default": "ready", "required": true },
+    "uploadedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

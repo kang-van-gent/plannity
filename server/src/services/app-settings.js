@@ -5,7 +5,7 @@
  *
  * A filled field wins; an empty field falls back to the value .env had when the
  * server started. Applied to process.env at boot and right after every save,
- * so the existing readers (Slip2Go, PromptPay, Meta/TikTok, mail) pick them up with
+ * so the existing readers (Slip2Go, PromptPay, Meta/TikTok, mail, media storage) pick them up with
  * no restart. Secret fields are encrypted with SOCIAL_TOKEN_KEY (utils/secret-box)
  * before they are stored and decrypted only here, in memory.
  * SOCIAL_TOKEN_KEY itself must stay in .env: it can't protect the database from inside it.
@@ -43,8 +43,22 @@ const MAP = {
   mailFromEmail: 'MAIL_FROM_EMAIL',
   mailFromName: 'MAIL_FROM_NAME',
   mailReplyTo: 'MAIL_REPLY_TO',
+  mediaUploadEnabled: 'MEDIA_UPLOAD_ENABLED',
+  mediaStorageProvider: 'MEDIA_STORAGE_PROVIDER',
+  r2AccountId: 'R2_ACCOUNT_ID',
+  r2Endpoint: 'R2_ENDPOINT',
+  r2AccessKeyId: 'R2_ACCESS_KEY_ID',
+  r2SecretAccessKey: 'R2_SECRET_ACCESS_KEY',
+  r2MediaBucket: 'R2_MEDIA_BUCKET',
+  r2QuarantineBucket: 'R2_QUARANTINE_BUCKET',
+  mediaMaxImageMb: 'MEDIA_MAX_IMAGE_MB',
+  mediaQuotaSoloGb: 'MEDIA_QUOTA_SOLO_GB',
+  mediaQuotaTeamGb: 'MEDIA_QUOTA_TEAM_GB',
+  mediaQuotaStudioGb: 'MEDIA_QUOTA_STUDIO_GB',
+  mediaGlobalBudgetGb: 'MEDIA_GLOBAL_BUDGET_GB',
+  mediaTrashDays: 'MEDIA_TRASH_DAYS',
 };
-const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey'];
+const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey'];
 
 // .env as it was at startup, so clearing a field in the admin restores it.
 const BOOT_ENV = Object.fromEntries(Object.values(MAP).map((k) => [k, process.env[k]]));

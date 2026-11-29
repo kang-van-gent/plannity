@@ -2,7 +2,7 @@
 
 const { requireBrand } = require('../../../utils/brand-access');
 
-const TYPES = ['brand', 'content', 'member'];
+const TYPES = ['brand', 'content', 'member', 'media'];
 
 module.exports = {
   /** GET /brands/:brandId/activity?entityType=content&entityId=…&page=1&pageSize=30 — any member may read. */

@@ -43,6 +43,14 @@ export interface MockContentImage {
   width: number | null; height: number | null; sortOrder: number; uploadedBy: string; createdAt: string; updatedAt: string
 }
 
+/** Media library file (blobs in IndexedDB: `media_<id>` original, `mediathumb_<id>` thumbnail). */
+export interface MockMediaAsset {
+  id: string; brandId: string; ownerId: string; versionId: string; status: 'ready' | 'trashed'
+  displayName: string; filename: string; mime: string; bytes: number; thumbBytes: number
+  width: number | null; height: number | null; platformTags: ('facebook' | 'instagram' | 'tiktok')[]
+  revision: number; uploadedBy: string; createdAt: string; trashedAt: string | null
+}
+
 export interface MockJob extends Owned<GenerationJob> {
   idempotencyKey: string
   startedAt: number
@@ -56,6 +64,8 @@ export interface MockDB {
   memberships: MockMembership[]
   invitations: MockInvitation[]
   contentImages: MockContentImage[]
+  /** Media library (added later — may be missing in saved demo data). */
+  mediaAssets?: MockMediaAsset[]
   /** Multi-platform content: one row per post and platform (added later — may be missing in saved demo data). */
   destinations: (PublishDestination & { brandId: string })[]
   /** Demo social accounts (connected instantly, never contact a real platform). May be missing in saved demo data. */

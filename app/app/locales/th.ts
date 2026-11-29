@@ -72,7 +72,7 @@ const th = {
   activity: {
     tab: 'กิจกรรม', title: 'กิจกรรม', subtitle: 'ใครทำอะไร เมื่อไหร่ ใน {brand}', postTitle: 'กิจกรรมของโพสต์',
     empty: 'ยังไม่มีกิจกรรม', emptyBody: 'การเปลี่ยนแปลงของแบรนด์และคอนเทนต์จะแสดงที่นี่',
-    filters: { all: 'ทั้งหมด', brand: 'แบรนด์', content: 'คอนเทนต์', member: 'ทีม' },
+    filters: { all: 'ทั้งหมด', brand: 'แบรนด์', content: 'คอนเทนต์', member: 'ทีม', media: 'คลังสื่อ' },
     loadMore: 'ดูเพิ่มเติม', today: 'วันนี้', yesterday: 'เมื่อวาน', changes: 'เปลี่ยน {n} รายการ', emptyValue: 'ว่าง', open: 'เปิดโพสต์',
     actions: {
       brand_created: 'สร้างแบรนด์', brand_updated: 'แก้ไขข้อมูลแบรนด์', brand_archived: 'เก็บถาวรแบรนด์', brand_restored: 'กู้คืนแบรนด์',
@@ -91,6 +91,8 @@ const th = {
       content_platform_unpublished: 'เปลี่ยน “{title}” เป็นยังไม่ได้โพสต์บนแพลตฟอร์ม',
       social_connected: 'เชื่อมต่อ {title}', social_disconnected: 'ยกเลิกการเชื่อมต่อ {title}',
       member_removed: 'นำ {title} ออกจากแบรนด์', member_left: 'ออกจากแบรนด์', unknown: 'ทำการเปลี่ยนแปลง',
+      media_uploaded: 'อัปโหลด “{title}” ไปยังคลังสื่อ', media_updated: 'แก้ไข “{title}” ในคลังสื่อ', media_trashed: 'ย้าย “{title}” ไปถังขยะ',
+      media_restored: 'กู้คืน “{title}” จากถังขยะ', media_deleted: 'ลบ “{title}” ถาวร',
     },
     fields: {
       title: 'ชื่อ', concept: 'คอนเซ็ปต์', pillar: 'Pillar', objective: 'เป้าหมาย', platform: 'แพลตฟอร์ม', format: 'รูปแบบ', hook: 'Hook',
@@ -102,6 +104,7 @@ const th = {
       profile_platforms: 'แพลตฟอร์ม', profile_guidelines: 'แนวทางแบรนด์', profile_forbiddenWords: 'คำต้องห้าม', profile_competitors: 'คู่แข่ง',
       profile_pillars: 'Content pillars', profile_ctaPreferences: 'CTA ที่ชอบใช้', profile_goals: 'เป้าหมายหลัก',
       positions: 'ตำแหน่ง', assignee: 'ผู้รับงาน', dueDate: 'กำหนดส่ง', taskStatus: 'งาน',
+      file: 'ไฟล์', displayName: 'ชื่อไฟล์', platformTags: 'ทำไว้สำหรับ',
     },
   },
   positions: {
@@ -184,6 +187,37 @@ const th = {
     events: { assigned: 'มอบหมายงาน', reassigned: 'มอบหมายใหม่', updated: 'แก้ไขงาน', start: 'เริ่มทำงาน', submit: 'ส่งรีวิว', approve: 'อนุมัติ', request_changes: 'ขอให้แก้ไข', cancel: 'ยกเลิกงาน' },
   },
 
+  media: {
+    tab: 'คลังสื่อ', title: 'คลังสื่อ', subtitle: 'รูปภาพของ {brand} เห็นได้เฉพาะทีม และใช้ซ้ำในโพสต์ไหนก็ได้',
+    upload: 'อัปโหลดรูป', drop: 'ลากรูปมาวางที่นี่ หรือเลือกไฟล์', dropHere: 'ปล่อยเพื่ออัปโหลด',
+    rules: 'JPG, PNG หรือ WebP · ไม่เกิน {mb} MB ต่อรูป · ครั้งละ {n} ไฟล์',
+    storage: 'พื้นที่จัดเก็บ', storageOf: '{used} จาก {limit}', storageShared: 'ใช้ร่วมกันทุกแบรนด์ในแพ็กเกจ {plan}', storageFull: 'พื้นที่เต็มแล้ว ลบไฟล์หรืออัปเกรดแพ็กเกจเพื่ออัปโหลดเพิ่ม', storageAlmost: 'ใกล้เต็มแล้ว',
+    disabled: 'ยังไม่ได้เปิดการอัปโหลดไปยังคลังสื่อ ไฟล์ที่มีอยู่ยังดูและดาวน์โหลดได้ตามปกติ',
+    viewOnly: 'คุณดูและดาวน์โหลดไฟล์ได้ แต่บทบาทของคุณอัปโหลดไม่ได้', archived: 'แบรนด์นี้ถูกเก็บถาวรแล้ว จึงอัปโหลดไฟล์ใหม่ไม่ได้',
+    privateNote: 'ไฟล์เห็นได้เฉพาะทีมของแบรนด์นี้ และลิงก์รูปจะหมดอายุภายในไม่กี่นาที',
+    queue: {
+      title: 'การอัปโหลด', waiting: 'รอคิว…', uploading: 'กำลังอัปโหลด {pct}%', verifying: 'กำลังตรวจสอบรูป…', ready: 'เพิ่มแล้ว', failed: 'ไม่สำเร็จ', cancelled: 'ยกเลิกแล้ว',
+      retry: 'ลองอีกครั้ง', retryFailed: 'ลองไฟล์ที่ไม่สำเร็จอีกครั้ง', cancel: 'ยกเลิก', clear: 'ล้างรายการที่เสร็จแล้ว', summary: 'เพิ่มแล้ว {done} จาก {total}',
+    },
+    tooMany: 'อัปโหลดได้ครั้งละ {n} ไฟล์ — เพิ่ม {n} ไฟล์แรกให้แล้ว', leaveConfirm: 'ยังอัปโหลดไม่เสร็จ ออกจากหน้านี้และยกเลิกการอัปโหลดไหม?',
+    library: 'คลัง', trash: 'ถังขยะ', search: 'ค้นหาจากชื่อ', untagged: 'ไม่ระบุแพลตฟอร์ม',
+    empty: 'ยังไม่มีรูป', emptyBody: 'อัปโหลดรูปสินค้า งานออกแบบ และภาพถ่ายไว้ครั้งเดียว แล้วใช้ซ้ำในโพสต์ไหนก็ได้',
+    emptyFiltered: 'ไม่พบไฟล์ที่ตรงกัน', emptyFilteredBody: 'ลองเลือกแพลตฟอร์มอื่นหรือค้นหาใหม่',
+    emptyTrash: 'ถังขยะว่าง', emptyTrashBody: 'ไฟล์ที่ลบจะอยู่ที่นี่ {n} วัน แล้วจึงถูกลบถาวร',
+    loadMore: 'โหลดเพิ่ม', count: '{n} ไฟล์',
+    details: 'รายละเอียดไฟล์', name: 'ชื่อ', platforms: 'ทำไว้สำหรับ', platformsHint: 'ป้ายช่วยให้หาไฟล์ง่ายขึ้น ไม่ได้จำกัดว่าจะโพสต์ที่ไหนได้',
+    info: { size: 'ขนาดไฟล์', dimensions: 'ขนาดภาพ', type: 'ประเภท', uploaded: 'อัปโหลดเมื่อ', by: 'โดย {name}' },
+    fit: { facebook: 'ฟีด Facebook · แนะนำ 1:1', instagram: 'ฟีด Instagram · แนะนำ 4:5', tiktok: 'TikTok · แนะนำ 9:16', ok: 'สัดส่วนเหมาะ', off: 'สัดส่วนต่างจากที่แนะนำ อาจถูกครอป' },
+    save: 'บันทึก', saved: 'บันทึกแล้ว', download: 'ดาวน์โหลดไฟล์ต้นฉบับ', preview: 'เปิดดูภาพ', close: 'ปิด',
+    toTrash: 'ย้ายไปถังขยะ', trashConfirm: 'ย้ายไปถังขยะไหม?', trashConfirmBody: '{name} จะอยู่ในถังขยะ {n} วัน และยังนับรวมในพื้นที่จัดเก็บ', trashed: 'ย้ายไปถังขยะแล้ว',
+    restore: 'กู้คืน', restored: 'กู้คืนแล้ว', inTrash: 'อยู่ในถังขยะ', purgeOn: 'จะถูกลบถาวรวันที่ {date}',
+    deleteForever: 'ลบถาวร', deleteConfirm: 'ลบไฟล์นี้ถาวรไหม?', deleteConfirmBody: '{name} จะถูกลบออกจากพื้นที่จัดเก็บ และกู้คืนไม่ได้', deleted: 'ลบแล้ว',
+    errors: {
+      QUOTA_EXCEEDED: 'พื้นที่จัดเก็บเต็ม', UNSUPPORTED_TYPE: 'รองรับเฉพาะ JPG, PNG หรือ WebP', FILE_TOO_LARGE: 'ใหญ่เกิน {mb} MB', INVALID_MEDIA: 'ไฟล์เสียหรือไม่รองรับ',
+      SIZE_MISMATCH: 'อัปโหลดไม่ครบ ลองอีกครั้ง', UPLOAD_EXPIRED: 'ใช้เวลานานเกินไป ลองอีกครั้ง', PROCESSING_FAILED: 'ตรวจสอบไม่สำเร็จ ลองอีกครั้ง',
+      STORAGE_UNAVAILABLE: 'พื้นที่จัดเก็บใช้งานไม่ได้ชั่วคราว ลองอีกครั้ง', RATE_LIMITED: 'อัปโหลดถี่เกินไป รอสักครู่', FORBIDDEN: 'ไม่มีสิทธิ์', UPLOADS_DISABLED: 'ปิดการอัปโหลดอยู่', generic: 'อัปโหลดไม่สำเร็จ',
+    },
+  },
   channels: {
     tab: 'ช่องทางโซเชียล', title: 'ช่องทางโซเชียล', subtitle: 'เชื่อมต่อบัญชีเพื่อให้ Plannity โพสต์ให้แบรนด์นี้',
     notConnected: 'ยังไม่เชื่อมต่อ', locked: 'ล็อก', connectSoon: 'เชื่อมต่อ · เร็ว ๆ นี้', connectLocked: 'Team และ Studio',
@@ -383,6 +417,8 @@ const th = {
       EMAIL_MISMATCH: 'บัญชีไม่ตรงกัน', LAST_OWNER: 'แบรนด์ต้องมีเจ้าของอย่างน้อย 1 คน', FILE_TYPE: 'ไฟล์ไม่รองรับ',
       FILE_TOO_LARGE: 'ไฟล์ใหญ่เกินไป', TOO_MANY_IMAGES: 'รูปเกินจำนวน', STORAGE: 'อัปโหลดไม่สำเร็จ',
       PLAN_REQUIRED: 'ต้องใช้แพ็กเกจ Team หรือ Studio', BRAND_LIMIT: 'พื้นที่แบรนด์เต็ม',
+      QUOTA_EXCEEDED: 'พื้นที่จัดเก็บเต็ม', UNSUPPORTED_TYPE: 'ไฟล์ไม่รองรับ', INVALID_MEDIA: 'ไฟล์เสียหรือไม่รองรับ', UPLOAD_EXPIRED: 'การอัปโหลดหมดอายุ',
+      UPLOADS_DISABLED: 'ปิดการอัปโหลดอยู่', STORAGE_UNAVAILABLE: 'พื้นที่จัดเก็บใช้งานไม่ได้', PROCESSING_FAILED: 'ตรวจสอบไฟล์ไม่สำเร็จ', SIZE_MISMATCH: 'อัปโหลดไม่ครบ',
     },
     generic: 'เกิดข้อผิดพลาด', loadFailed: 'โหลดข้อมูลไม่สำเร็จ', notFound: 'ไม่พบข้อมูลนี้ หรือคุณไม่มีสิทธิ์เข้าถึง',
     insufficientCredits: 'เครดิตไม่พอ', insufficientCreditsHint: 'เติมเครดิตก่อน แล้วลองอีกครั้ง — ยังไม่มีการหักเครดิต',

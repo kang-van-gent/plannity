@@ -10,6 +10,7 @@ const appSettings = require('./services/app-settings');
 const mail = require('./services/mail');
 const { resetWarning: resetSlip2goWarning } = require('./services/slip2go');
 const publisher = require('./services/publisher');
+const media = require('./services/media');
 
 /**
  * Actions the signed-in ("authenticated") role may call.
@@ -37,6 +38,7 @@ const AUTHENTICATED_ACTIONS = {
   'api::subscription.subscription': ['me'],
   'api::account.account': ['dashboard', 'verify', 'me', 'updateMe', 'avatarUpload', 'avatarSet', 'exportCsv'],
   'api::task.task': ['forContent', 'create', 'mine', 'forBrand', 'updateAssignment', 'transition'],
+  'api::media.media': ['list', 'usage', 'initiate', 'uploadStatus', 'renew', 'complete', 'cancel', 'readUrls', 'update', 'remove', 'restore', 'readUrl', 'download'],
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -114,6 +116,7 @@ module.exports = {
       const keys = await appSettings.apply(strapi);
       strapi.log.info(`[settings] App settings saved and applied${keys.length ? `: ${keys.join(', ')}` : ' (all from .env)'}`);
       resetSlip2goWarning();
+      media.bootstrap(strapi); // storage settings apply at once (and the worker starts if it wasn't running)
       payments.healthCheck().catch((e) => strapi.log.error(`[slip2go] health check error: ${e.message}`));
     }
     await grantPermissions(strapi, 'authenticated', AUTHENTICATED_ACTIONS);
@@ -162,6 +165,9 @@ module.exports = {
       const t = setInterval(() => publisher.runDue(strapi).catch((e) => strapi.log.error(`[publish] worker failed: ${e.message}`)), 60_000);
       t.unref?.();
     }
+
+    // Media library storage (R2): report the config, then verify uploads / clean up / purge in the background.
+    media.bootstrap(strapi);
 
     // Staff can also grant, extend or cancel plans/add-ons in the admin; entitlements follow at once.
     strapi.db.lifecycles.subscribe({

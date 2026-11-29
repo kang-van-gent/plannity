@@ -1,4 +1,4 @@
-import type { Brand, BrandInput, Content, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome } from '~/types'
+import type { Brand, BrandInput, Content, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, MediaAsset, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
 
 /**
  * The single seam between UI and backend. Pages only talk to this interface,
@@ -68,6 +68,32 @@ export interface DataSource {
     remove(contentId: string, imageId: string): Promise<ContentImage[]>
     reorder(contentId: string, imageIds: string[]): Promise<ContentImage[]>
     download(contentId: string, imageId: string): Promise<Blob>
+  }
+
+  /**
+   * Brand media library. Files go straight from the browser to private storage
+   * (a short-lived signed upload), are verified on the server, then appear here.
+   * Images are shown through short-lived URLs only.
+   */
+  media: {
+    list(brandId: string, q?: MediaListQuery): Promise<{ data: MediaAsset[]; nextCursor: string | null }>
+    /** Upload limits for this member, plus pooled storage usage for owners/admins. */
+    policy(brandId: string): Promise<MediaPolicy>
+    /**
+     * Uploads one image: reserve → direct upload (progress) → verification. Resolves with the
+     * verified asset. `signal` cancels it (the reservation is released).
+     */
+    upload(brandId: string, file: File, opts?: { platformTags?: MediaPlatform[]; idempotencyKey?: string; signal?: AbortSignal; onProgress?: (pct: number) => void; onState?: (state: MediaUploadState) => void }): Promise<MediaAsset>
+    /** Short-lived image URLs (thumb for grids, original for previews). */
+    readUrls(items: { id: string; variant?: 'thumb' | 'original' }[]): Promise<MediaSignedUrl[]>
+    /** A short-lived URL that downloads the exact original. */
+    downloadUrl(asset: Pick<MediaAsset, 'id' | 'versionId'>): Promise<{ url: string; filename?: string }>
+    update(assetId: string, patch: { displayName?: string; platformTags?: MediaPlatform[]; revision: number }): Promise<MediaAsset>
+    /** To the trash (kept for policy.trashDays, still counts toward storage). */
+    trash(assetId: string): Promise<MediaAsset>
+    restore(assetId: string): Promise<MediaAsset>
+    /** Delete for good, from the trash (owners/admins). */
+    purge(assetId: string): Promise<void>
   }
 
   brands: {
@@ -211,6 +237,8 @@ export type ApiErrorCode =
   | 'FILE_TYPE' | 'FILE_TOO_LARGE' | 'TOO_MANY_IMAGES' | 'STORAGE'
   // Mobile payment hand-off
   | 'LINK_EXPIRED'
+  // Media library
+  | 'QUOTA_EXCEEDED' | 'UPLOAD_EXPIRED' | 'UNSUPPORTED_TYPE' | 'INVALID_MEDIA' | 'SIZE_MISMATCH' | 'PROCESSING_FAILED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

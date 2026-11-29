@@ -16,6 +16,8 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
     "@strapi/database": "5.63.0",
     "@strapi/plugin-cloud": "5.63.0",
     "@strapi/plugin-users-permissions": "5.63.0",
@@ -26,7 +28,6 @@
     "react-router-dom": "^6.30.3",
     "styled-components": "^6.0.0"
   },
-  "devDependencies": {},
   "engines": {
     "node": ">=22.0.0 <=26.x.x",
     "npm": ">=6.0.0"
