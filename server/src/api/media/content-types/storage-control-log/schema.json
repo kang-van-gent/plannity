@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "storage_control_logs",
+  "info": {
+    "singularName": "storage-control-log",
+    "pluralName": "storage-control-logs",
+    "displayName": "Storage control log",
+    "description": "Audit trail of the platform storage guard: who changed the mode, cap or upload switch in App settings, when, and why. Written by the server only."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-type-builder": { "visible": false } },
+  "attributes": {
+    "field": { "type": "string", "required": true },
+    "fromValue": { "type": "string" },
+    "toValue": { "type": "string" },
+    "reason": { "type": "text" },
+    "changedBy": { "type": "string", "description": "Admin email (or 'system')." }
+  }
+}

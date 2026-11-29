@@ -18,6 +18,7 @@
     "status": { "type": "enumeration", "enum": ["processing", "ready", "quarantined", "trashed", "deleting", "deleted", "error"], "default": "ready", "required": true },
     "currentVersionUuid": { "type": "string" },
     "versions": { "type": "relation", "relation": "oneToMany", "target": "api::media.media-version", "mappedBy": "asset" },
+    "folderUuid": { "type": "string", "description": "Folder it is in (null = top level). Moving changes only this — never the storage keys." },
     "platformTags": { "type": "json", "description": "facebook | instagram | tiktok — what it is meant for, not a validation." },
     "revision": { "type": "integer", "default": 1, "required": true, "description": "Optimistic concurrency for rename/tags." },
     "uploadedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },

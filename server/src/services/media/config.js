@@ -70,11 +70,30 @@ function mediaConfig() {
     thumbnailBudget: num('MEDIA_THUMBNAIL_BUDGET_BYTES', 256_000),
     thumbnailSize: num('MEDIA_THUMBNAIL_SIZE', 480),
     quotas: {
-      solo: size('MEDIA_QUOTA_SOLO_BYTES', 'MEDIA_QUOTA_SOLO_GB', GB, 1 * GB),
-      team: size('MEDIA_QUOTA_TEAM_BYTES', 'MEDIA_QUOTA_TEAM_GB', GB, 10 * GB),
-      studio: size('MEDIA_QUOTA_STUDIO_BYTES', 'MEDIA_QUOTA_STUDIO_GB', GB, 30 * GB),
+      // plannity-context-storage-quota.md §2: Solo 100 MB, Team 5 GB, Studio 20 GB (pooled per billing owner).
+      solo: size('MEDIA_QUOTA_SOLO_BYTES', 'MEDIA_QUOTA_SOLO_GB', GB, 100 * MB),
+      team: size('MEDIA_QUOTA_TEAM_BYTES', 'MEDIA_QUOTA_TEAM_GB', GB, 5 * GB),
+      studio: size('MEDIA_QUOTA_STUDIO_BYTES', 'MEDIA_QUOTA_STUDIO_GB', GB, 20 * GB),
     },
+    /**
+     * Platform-wide guard (§7). beta_free_guard: never past the R2 free 10 GB;
+     * paid_capacity: an explicit cap an operator approved; uploads_paused: no new
+     * uploads. Reads, downloads, deletes and cleanup continue in every mode.
+     */
+    globalMode: ['beta_free_guard', 'paid_capacity', 'uploads_paused'].includes(str('MEDIA_GLOBAL_MODE')) ? str('MEDIA_GLOBAL_MODE') : str('MEDIA_GLOBAL_MODE') ? 'invalid' : 'beta_free_guard',
     globalBudget: size('MEDIA_GLOBAL_BUDGET_BYTES', 'MEDIA_GLOBAL_BUDGET_GB', GB, 10 * GB),
+    globalBudgetSet: !!(str('MEDIA_GLOBAL_BUDGET_BYTES') || str('MEDIA_GLOBAL_BUDGET_GB')),
+    globalWarnPercent: num('MEDIA_GLOBAL_WARN_PERCENT', 70),
+    globalCriticalPercent: num('MEDIA_GLOBAL_CRITICAL_PERCENT', 90),
+    /** Per-account warnings in the app (§9). */
+    ownerWarnPercent: num('MEDIA_OWNER_WARN_PERCENT', 80),
+    ownerCriticalPercent: num('MEDIA_OWNER_CRITICAL_PERCENT', 95),
+    alertEmail: str('MEDIA_ALERT_EMAIL'),
+    /** Uploads pause if the books haven't been checked for this long (§7: "if accounting is unknown, pause"). */
+    reconcileMaxAgeHours: num('MEDIA_RECONCILE_MAX_AGE_HOURS', 48),
+    /** Monthly storage packs (§2) — off until billing for them is approved. */
+    addonsEnabled: bool('MEDIA_STORAGE_ADDONS_ENABLED', false),
+    addonPacks: packs(str('MEDIA_STORAGE_ADDON_PACKS') || DEFAULT_PACKS),
     maxActiveSessions: num('MEDIA_MAX_ACTIVE_UPLOADS_PER_USER', 5),
     maxInitiationsPerHour: num('MEDIA_MAX_UPLOADS_PER_USER_HOUR', 60),
     trashDays: num('MEDIA_TRASH_DAYS', 7),
@@ -90,8 +109,34 @@ function mediaConfig() {
   return c;
 }
 
+/** R2 Standard free allowance; beta_free_guard never goes above it. */
+const FREE_TIER_BYTES = 10 * GB;
+const DEFAULT_PACKS = '1gb:1000000000:1900,5gb:5000000000:4900,10gb:10000000000:7900,50gb:50000000000:19900';
+
+/** "key:bytes:priceSatang,…" → [{ key, bytes, priceSatang }] (null entries = malformed). */
+function packs(raw) {
+  return raw.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [key, bytes, price] = x.split(':');
+    const b = Number(bytes);
+    const p = Number(price);
+    return /^[a-z0-9_-]{1,20}$/.test(key || '') && Number.isSafeInteger(b) && b > 0 && Number.isInteger(p) && p > 0 ? { key, bytes: b, priceSatang: p } : null;
+  });
+}
+
+/** The cap new uploads must stay under, for the current mode (null = paused). */
+function globalCap(c) {
+  if (c.globalMode === 'uploads_paused') return null;
+  if (c.globalMode === 'beta_free_guard') return Math.min(c.globalBudget, FREE_TIER_BYTES);
+  return c.globalBudget;
+}
+
 function problemsOf(c) {
   const out = [];
+  if (c.globalMode === 'invalid') out.push('MEDIA_GLOBAL_MODE must be beta_free_guard, paid_capacity or uploads_paused');
+  if (c.globalMode === 'paid_capacity' && !c.globalBudgetSet) out.push('paid_capacity needs an explicit global cap (Media global budget GB in App settings) approved by an operator');
+  if (c.addonPacks.some((p) => !p)) out.push('MEDIA_STORAGE_ADDON_PACKS must look like 1gb:1000000000:1900,5gb:5000000000:4900');
+  if (!(c.globalWarnPercent < c.globalCriticalPercent && c.globalCriticalPercent <= 100)) out.push('MEDIA_GLOBAL_WARN_PERCENT must be below MEDIA_GLOBAL_CRITICAL_PERCENT (≤ 100)');
+  if (!(c.ownerWarnPercent < c.ownerCriticalPercent && c.ownerCriticalPercent <= 100)) out.push('MEDIA_OWNER_WARN_PERCENT must be below MEDIA_OWNER_CRITICAL_PERCENT (≤ 100)');
   if (!['r2', 'local'].includes(c.provider)) out.push(`MEDIA_STORAGE_PROVIDER must be "r2" or "local" (got "${c.provider}")`);
   if (c.provider === 'local' && c.production) out.push('MEDIA_STORAGE_PROVIDER=local is for development only; production must use r2');
   if (c.provider === 'r2') {
@@ -116,6 +161,11 @@ function problemsOf(c) {
     MEDIA_MAX_ACTIVE_UPLOADS_PER_USER: [c.maxActiveSessions, 1, 100],
     MEDIA_MAX_UPLOADS_PER_USER_HOUR: [c.maxInitiationsPerHour, 1, 10_000],
     MEDIA_TRASH_DAYS: [c.trashDays, 0, 365],
+    MEDIA_GLOBAL_WARN_PERCENT: [c.globalWarnPercent, 1, 100],
+    MEDIA_GLOBAL_CRITICAL_PERCENT: [c.globalCriticalPercent, 1, 100],
+    MEDIA_OWNER_WARN_PERCENT: [c.ownerWarnPercent, 1, 100],
+    MEDIA_OWNER_CRITICAL_PERCENT: [c.ownerCriticalPercent, 1, 100],
+    MEDIA_RECONCILE_MAX_AGE_HOURS: [c.reconcileMaxAgeHours, 1, 720],
   };
   for (const [name, [v, min, max]] of Object.entries(numbers)) {
     if (!Number.isFinite(v) || v < min || v > max) out.push(`${name} must be a number between ${min} and ${max}`);
@@ -129,4 +179,4 @@ function quotaFor(c, planKey) {
   return c.quotas[planKey] ?? c.quotas.solo;
 }
 
-module.exports = { mediaConfig, quotaFor, MB, GB };
+module.exports = { mediaConfig, quotaFor, globalCap, packs, MB, GB, FREE_TIER_BYTES };

@@ -1,4 +1,4 @@
-import type { Brand, BrandInput, Content, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, MediaAsset, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
+import type { Brand, BrandInput, Content, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
 
 /**
  * The single seam between UI and backend. Pages only talk to this interface,
@@ -77,13 +77,15 @@ export interface DataSource {
    */
   media: {
     list(brandId: string, q?: MediaListQuery): Promise<{ data: MediaAsset[]; nextCursor: string | null }>
-    /** Upload limits for this member, plus pooled storage usage for owners/admins. */
+    /** Upload limits and status for this member, plus pooled storage usage for the billing owner. */
     policy(brandId: string): Promise<MediaPolicy>
+    /** Settings → Storage: the signed-in user's own pool (plan + storage packs, per-brand usage). */
+    accountStorage(): Promise<AccountStorage>
     /**
      * Uploads one image: reserve → direct upload (progress) → verification. Resolves with the
      * verified asset. `signal` cancels it (the reservation is released).
      */
-    upload(brandId: string, file: File, opts?: { platformTags?: MediaPlatform[]; idempotencyKey?: string; signal?: AbortSignal; onProgress?: (pct: number) => void; onState?: (state: MediaUploadState) => void }): Promise<MediaAsset>
+    upload(brandId: string, file: File, opts?: { folderId?: string | null; platformTags?: MediaPlatform[]; idempotencyKey?: string; signal?: AbortSignal; onProgress?: (pct: number) => void; onState?: (state: MediaUploadState) => void }): Promise<MediaAsset>
     /** Short-lived image URLs (thumb for grids, original for previews). */
     readUrls(items: { id: string; variant?: 'thumb' | 'original' }[]): Promise<MediaSignedUrl[]>
     /** A short-lived URL that downloads the exact original. */
@@ -94,6 +96,18 @@ export interface DataSource {
     restore(assetId: string): Promise<MediaAsset>
     /** Delete for good, from the trash (owners/admins). */
     purge(assetId: string): Promise<void>
+    /** Every folder of the brand (flat; build the tree from parentId), with counts. */
+    folders(brandId: string): Promise<MediaFolder[]>
+    createFolder(brandId: string, input: { name: string; parentId?: string | null }): Promise<MediaFolder>
+    /** Rename and/or move (parentId null = top level). */
+    updateFolder(folderId: string, patch: { name?: string; parentId?: string | null; revision: number }): Promise<MediaFolder>
+    /**
+     * Deletes a folder. If files are inside, `files` must say what happens to them
+     * ('move' = up one level, 'trash'); otherwise it fails with FOLDER_NOT_EMPTY.
+     */
+    deleteFolder(folderId: string, files?: 'move' | 'trash'): Promise<void>
+    /** Moves files into a folder (null = top level). */
+    move(brandId: string, assetIds: string[], folderId: string | null): Promise<MediaAsset[]>
   }
 
   brands: {
@@ -238,7 +252,7 @@ export type ApiErrorCode =
   // Mobile payment hand-off
   | 'LINK_EXPIRED'
   // Media library
-  | 'QUOTA_EXCEEDED' | 'UPLOAD_EXPIRED' | 'UNSUPPORTED_TYPE' | 'INVALID_MEDIA' | 'SIZE_MISMATCH' | 'PROCESSING_FAILED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE'
+  | 'QUOTA_EXCEEDED' | 'GLOBAL_STORAGE_LIMIT' | 'UPLOADS_PAUSED' | 'FOLDER_NOT_EMPTY' | 'UPLOAD_EXPIRED' | 'UNSUPPORTED_TYPE' | 'INVALID_MEDIA' | 'SIZE_MISMATCH' | 'PROCESSING_FAILED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

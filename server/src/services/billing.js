@@ -26,6 +26,7 @@ async function deliver(strapi, order) {
 
   const orderKey = `order:${order.documentId}`;
   const ownerId = order.user.id;
+  if (kind === 'storage_addon') return grantStorage(strapi, order, ownerId);
   // Brand renewals extend each brand from where its current cover ends.
   if (kind === 'renewal') invalidate(ownerId);
   const before = kind === 'renewal' ? await planOf(strapi, ownerId) : null;
@@ -70,4 +71,33 @@ async function deliver(strapi, order) {
   return done;
 }
 
-module.exports = { fulfillOrder };
+/**
+ * A paid storage pack: one grant per order line (unique grantKey), +N bytes for one
+ * month from now. Stacks with other packs; ends without renewing; when it ends the
+ * capacity goes, never the files (plannity-context-storage-quota.md §2).
+ */
+async function grantStorage(strapi, order, ownerId) {
+  const GRANT = 'api::media.storage-grant';
+  const grantKey = `order:${order.documentId}:storage`;
+  const bytes = Number(order.storageBytes);
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) {
+    strapi.log.error(`[billing] storage order ${order.reference} has no pack size — not granted`);
+    return false;
+  }
+  let created = false;
+  await strapi.db.transaction(async () => {
+    if (await strapi.documents(GRANT).findFirst({ filters: { grantKey } })) return; // already granted
+    const now = new Date().toISOString();
+    try {
+      await strapi.documents(GRANT).create({ data: { ownerId, packKey: order.storagePack, bytes: String(bytes), startsAt: now, expiresAt: P.addMonths(now, 1), status: 'active', grantKey, orderReference: order.reference } });
+      created = true;
+    } catch (e) {
+      if (!/unique|duplicate|constraint/i.test(e.message)) throw e; // a parallel delivery won
+    }
+    if (created && !order.paidAt) await strapi.documents(ORDER).update({ documentId: order.documentId, data: { paidAt: now } });
+  });
+  if (created) strapi.log.info(`[billing] +${bytes} bytes storage (${order.storagePack}) for user ${ownerId} (${order.reference})`);
+  return created;
+}
+
+module.exports = { fulfillOrder, grantStorage };

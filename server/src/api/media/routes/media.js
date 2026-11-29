@@ -6,6 +6,12 @@ module.exports = {
   routes: [
     { method: 'GET', path: '/brands/:brandId/media', handler: 'media.list' },
     { method: 'GET', path: '/brands/:brandId/storage-usage', handler: 'media.usage' },
+    { method: 'GET', path: '/account/storage', handler: 'media.accountStorage' },
+    { method: 'GET', path: '/brands/:brandId/media/folders', handler: 'media.folders' },
+    { method: 'POST', path: '/brands/:brandId/media/folders', handler: 'media.createFolder' },
+    { method: 'POST', path: '/brands/:brandId/media/move', handler: 'media.move' },
+    { method: 'PATCH', path: '/media/folders/:folderId', handler: 'media.updateFolder' },
+    { method: 'DELETE', path: '/media/folders/:folderId', handler: 'media.deleteFolder' },
     { method: 'POST', path: '/brands/:brandId/media/uploads', handler: 'media.initiate' },
     { method: 'GET', path: '/media/uploads/:sessionId', handler: 'media.uploadStatus' },
     { method: 'POST', path: '/media/uploads/:sessionId/url', handler: 'media.renew' },

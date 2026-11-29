@@ -49,7 +49,9 @@ export interface MockMediaAsset {
   displayName: string; filename: string; mime: string; bytes: number; thumbBytes: number
   width: number | null; height: number | null; platformTags: ('facebook' | 'instagram' | 'tiktok')[]
   revision: number; uploadedBy: string; createdAt: string; trashedAt: string | null
+  folderId?: string | null
 }
+export interface MockMediaFolder { id: string; brandId: string; parentId: string | null; name: string; revision: number; createdAt: string }
 
 export interface MockJob extends Owned<GenerationJob> {
   idempotencyKey: string
@@ -66,6 +68,7 @@ export interface MockDB {
   contentImages: MockContentImage[]
   /** Media library (added later — may be missing in saved demo data). */
   mediaAssets?: MockMediaAsset[]
+  mediaFolders?: MockMediaFolder[]
   /** Multi-platform content: one row per post and platform (added later — may be missing in saved demo data). */
   destinations: (PublishDestination & { brandId: string })[]
   /** Demo social accounts (connected instantly, never contact a real platform). May be missing in saved demo data. */

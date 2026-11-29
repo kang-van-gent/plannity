@@ -14,14 +14,15 @@
  * times a request or job repeats. Nothing here holds a DB transaction open
  * across a network call.
  */
-const { mediaConfig, quotaFor } = require('./config');
+const { mediaConfig, globalCap } = require('./config');
 const { MediaError, StorageUnavailable, isMediaError } = require('./errors');
 const keys = require('./keys');
 const { inspectImage, ALLOWED } = require('./image');
 const { storage } = require('./providers');
 const quota = require('./quota');
 const jobs = require('./jobs');
-const { ownerOfBrand, planOf } = require('../entitlements');
+const { ownerOfBrand } = require('../entitlements');
+const capacity = require('./capacity');
 const { roleFor } = require('../../utils/brand-access');
 const { roleCan } = require('../../utils/permissions');
 const { record } = require('../activity');
@@ -149,9 +150,10 @@ async function initiate(strapi, { user, brand, input }) {
   const body = input && typeof input === 'object' ? input : {};
   const unknown = Object.keys(body).filter((k) => !INPUT_FIELDS.has(k));
   if (unknown.length) throw new MediaError('INVALID_INPUT', `Unknown field: ${unknown[0]}`, { fieldErrors: { [unknown[0]]: 'unknown' } });
-  if (body.folderId || (Array.isArray(body.productIds) && body.productIds.length)) {
-    throw new MediaError('INVALID_INPUT', 'Folders and products are not available yet.', { fieldErrors: { folderId: 'unsupported' } });
+  if (Array.isArray(body.productIds) && body.productIds.length) {
+    throw new MediaError('INVALID_INPUT', 'Products are not available yet.', { fieldErrors: { productIds: 'unsupported' } });
   }
+  const folderUuid = body.folderId ? (await require('./folders').inBrand(strapi, brand.documentId, String(body.folderId))).uuid : null;
   const idem = String(body.idempotencyKey ?? '');
   if (!/^[\w-]{8,80}$/.test(idem)) throw new MediaError('INVALID_INPUT', 'idempotencyKey is required', { fieldErrors: { idempotencyKey: 'invalid' } });
   if (typeof body.filename !== 'string' || !body.filename.trim() || body.filename.length > 255) {
@@ -170,15 +172,18 @@ async function initiate(strapi, { user, brand, input }) {
   if (again) return resume(strapi, again, brand, c);
 
   await checkRate(strapi, user, c);
+  // The brand's billing owner pays — never the uploader, never a client-sent id (§3).
   const ownerId = await ownerOfBrand(strapi, brand.documentId);
   if (!ownerId) throw new MediaError('FORBIDDEN', 'This brand has no owner account.');
-  const plan = await planOf(strapi, ownerId);
+  const reservedBytes = bytes + c.thumbnailBudget;
+  const gate = await capacity.uploadGate(strapi, ownerId, { bytes: reservedBytes }, c);
+  if (gate) throw gate;
+  const cap = await capacity.ownerCapacity(strapi, ownerId, c);
   const ownerKey = quota.ownerKeyOf(ownerId);
-  await quota.ensureAccount(strapi, ownerKey, quotaFor(c, plan.planKey), c.policyVersion);
-  await quota.ensureAccount(strapi, quota.GLOBAL, c.globalBudget, c.policyVersion);
+  await quota.ensureAccount(strapi, quota.GLOBAL, globalCap(c) ?? 0, c.policyVersion);
+  await quota.ensureAccount(strapi, ownerKey, cap.limitBytes, c.policyVersion);
 
   const sessionId = keys.uuid();
-  const reservedBytes = bytes + c.thumbnailBudget;
   const now = Date.now();
   const data = {
     uuid: sessionId, actor: user.id, brand: brand.documentId, ownerId,
@@ -186,20 +191,20 @@ async function initiate(strapi, { user, brand, input }) {
     stagingKey: keys.stagingKey({ ownerId, brandId: brand.documentId, sessionId }),
     assetUuid: keys.uuid(), versionUuid: keys.uuid(),
     filename, expectedBytes: String(bytes), expectedMime: body.mime, reservedBytes: String(reservedBytes),
-    platformTags: tags, state: 'reserved', idempotencyKey,
+    platformTags: tags, folderUuid, state: 'reserved', idempotencyKey,
     expiresAt: new Date(now + c.sessionTtl * 1000), urlExpiresAt: new Date(now + c.uploadUrlTtl * 1000),
   };
 
   let created;
   try {
+    // Same lock order everywhere: platform guard row, then the owner's account (§6).
     await strapi.db.transaction(async ({ trx }) => {
-      const mine = await quota.applyDelta(strapi, trx, { ownerKey, reservedDelta: reservedBytes, eventId: `reserve:${sessionId}`, reason: 'upload_reserved', ref: sessionId, withinLimit: true });
-      if (mine === 'over_limit') throw new MediaError('QUOTA_EXCEEDED', 'Your storage is full. Delete files or upgrade your plan to upload more.');
       const all = await quota.applyDelta(strapi, trx, { ownerKey: quota.GLOBAL, reservedDelta: reservedBytes, eventId: `reserve:${sessionId}:global`, reason: 'upload_reserved', ref: sessionId, withinLimit: true });
       if (all === 'over_limit') {
-        strapi.log.error('[media] global storage budget reached — new uploads are paused (MEDIA_GLOBAL_BUDGET_BYTES)');
-        throw new MediaError('STORAGE_UNAVAILABLE', 'Uploads are paused right now. Please try again later.', { permanent: false });
+        throw new MediaError('GLOBAL_STORAGE_LIMIT', 'Plannity has reached its storage limit for now, so new uploads are paused. Your files are safe.', { permanent: false });
       }
+      const mine = await quota.applyDelta(strapi, trx, { ownerKey, reservedDelta: reservedBytes, eventId: `reserve:${sessionId}`, reason: 'upload_reserved', ref: sessionId, withinLimit: true });
+      if (mine === 'over_limit') throw new MediaError('QUOTA_EXCEEDED', 'Your storage is full. Delete files or add storage to upload more.');
       created = await strapi.documents(SESSION).create({ data });
     });
   } catch (e) {
@@ -209,7 +214,7 @@ async function initiate(strapi, { user, brand, input }) {
     if (winner) return resume(strapi, winner, brand, c);
     throw e;
   }
-  await budgetWarning(strapi);
+  require('./monitor').checkSoon(strapi);
 
   const s = { ...created, ...data, uuid: sessionId };
   try {
@@ -324,6 +329,18 @@ async function verify(strapi, { sessionId }, job) {
   if (!brand || brand.archivedAt || !roleCan(role, 'media.upload')) return fail('FORBIDDEN', [objectKey, thumbnailKey]);
 
   const thumbBytes = thumb.bytes;
+  // Commit-time recheck (§6.5): the owner's entitlement may have dropped (plan or grant ended), or an operator lowered
+  // the platform cap, while the file was uploading. The reservation already counts this upload, so compare with `used`.
+  const c2 = mediaConfig();
+  const [capNow, ownerAcc, globalAcc] = await Promise.all([
+    capacity.ownerCapacity(strapi, s.ownerId, c2), quota.readAccount(strapi, quota.ownerKeyOf(s.ownerId)), quota.readAccount(strapi, quota.GLOBAL),
+  ]);
+  const actual = info.bytes + thumbBytes;
+  if ((ownerAcc?.usedBytes ?? 0) + actual > capNow.limitBytes) return fail('QUOTA_EXCEEDED', [objectKey, thumbnailKey]);
+  const capGlobal = globalCap(c2);
+  if (capGlobal !== null && (globalAcc?.usedBytes ?? 0) + actual > capGlobal) return fail('GLOBAL_STORAGE_LIMIT', [objectKey, thumbnailKey]);
+  // The folder may have been deleted while the file was being checked: then it goes to the top level.
+  const folderUuid = s.folderUuid && (await require('./folders').find(strapi, s.folderUuid)) ? s.folderUuid : null;
   const used = info.bytes + thumbBytes;
   let committed = false;
   await strapi.db.transaction(async ({ trx }) => {
@@ -333,7 +350,7 @@ async function verify(strapi, { sessionId }, job) {
     const asset = await strapi.documents(ASSET).create({
       data: {
         uuid: s.assetUuid, brand: brand.documentId, ownerId: s.ownerId,
-        displayName: s.filename.replace(/\.[a-z0-9]{2,5}$/i, '') || s.filename, originalFilename: s.filename,
+        displayName: s.filename.replace(/\.[a-z0-9]{2,5}$/i, '') || s.filename, originalFilename: s.filename, folderUuid,
         status: 'ready', currentVersionUuid: s.versionUuid, platformTags: s.platformTags ?? [], revision: 1, uploadedBy: s.actor.id,
       },
     });
@@ -400,18 +417,6 @@ async function expireAbandoned(strapi, limit = 200) {
   const due = await strapi.documents(SESSION).findMany({ filters: { state: { $in: PENDING }, expiresAt: { $lt: iso(Date.now()) } }, limit });
   for (const s of due) await endSession(strapi, s, PENDING, 'expired', 'UPLOAD_EXPIRED');
   return due.length;
-}
-
-const warned = { at: 0 };
-async function budgetWarning(strapi) {
-  if (Date.now() - warned.at < 3600_000) return;
-  const g = await quota.readAccount(strapi, quota.GLOBAL);
-  if (!g || !g.limitBytes) return;
-  const pct = ((g.usedBytes + g.reservedBytes) / g.limitBytes) * 100;
-  if (pct >= 70) {
-    warned.at = Date.now();
-    strapi.log.warn(`[media] global storage budget ${pct.toFixed(0)}% used (${g.usedBytes + g.reservedBytes} of ${g.limitBytes} bytes)`);
-  }
 }
 
 jobs.register('verify', { run: verify, gaveUp: verifyGaveUp });

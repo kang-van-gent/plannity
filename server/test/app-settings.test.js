@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toEnv, sealSecrets, MAP } = require('../src/services/app-settings');
+const { toEnv, sealSecrets, MAP, NOT_ENV } = require('../src/services/app-settings');
 const { open } = require('../src/utils/secret-box');
 
 const boot = { META_APP_ID: '111', SLIP2GO_API_URL: 'https://env.example', SLIP2GO_AUTO_APPROVE: 'false', PROMPTPAY_ID: '0811111111' };
@@ -39,5 +39,5 @@ test('secrets are encrypted on save, once, and decrypted for use', () => {
 
 test('every schema field is mapped', () => {
   const schema = require('../src/api/app-setting/content-types/app-setting/schema.json');
-  assert.deepEqual(Object.keys(schema.attributes).sort(), Object.keys(MAP).sort());
+  assert.deepEqual(Object.keys(schema.attributes).sort(), [...Object.keys(MAP), ...NOT_ENV].sort());
 });

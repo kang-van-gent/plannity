@@ -55,8 +55,9 @@ test('config: R2 settings validated, local refused in production, no silent fall
     assert.equal(c.r2.endpoint, 'https://acc123.r2.cloudflarestorage.com');
     assert.equal(c.r2.quarantineBucket, 'plannity-media-test');
     assert.equal(c.canUpload, true);
-    assert.equal(quotaFor(c, 'team'), 10_000_000_000);
-    assert.equal(quotaFor(c, 'unknown'), 1_000_000_000);
+    assert.equal(quotaFor(c, 'team'), 5_000_000_000);
+    assert.equal(quotaFor(c, 'studio'), 20_000_000_000);
+    assert.equal(quotaFor(c, 'unknown'), 100_000_000);
   });
   withEnv({ ...R2_ENV, R2_SECRET_ACCESS_KEY: undefined }, () => {
     const c = mediaConfig();
@@ -178,7 +179,7 @@ test('config: App settings sizes in MB/GB win over byte values from .env', () =>
     assert.equal(c.maxImageBytes, 12_500_000);
     assert.equal(c.quotas.team, 25_000_000_000);
     assert.equal(c.globalBudget, 500_000_000);
-    assert.equal(c.quotas.solo, 1_000_000_000);
+    assert.equal(c.quotas.solo, 100_000_000);
   });
   withEnv({ ...R2_ENV, MEDIA_QUOTA_SOLO_GB: 'lots' }, () => assert.ok(mediaConfig().problems.some((p) => p.startsWith('MEDIA_QUOTA_SOLO_BYTES'))));
 });
@@ -198,4 +199,81 @@ test('App settings: R2 fields map to the media config, the secret key is stored 
     assert.equal(c.canUpload, true);
     assert.equal(c.r2.endpoint, `https://${'a'.repeat(32)}.r2.cloudflarestorage.com`);
   });
+});
+
+test('folders: names cleaned, same-name check ignores case, cycles and depth detected', () => {
+  const folders = require('../src/services/media/folders');
+  assert.equal(folders.cleanName('  สินค้า /  ใหม่\n '), 'สินค้า ใหม่');
+  assert.throws(() => folders.cleanName(' / '), (e) => e.code === 'INVALID_INPUT');
+  assert.equal(folders.siblingKey('b1', null, 'Menu'), folders.siblingKey('b1', null, 'MENU'));
+  assert.notEqual(folders.siblingKey('b1', null, 'Menu'), folders.siblingKey('b1', 'f1', 'Menu'));
+
+  // a > b > c ; d at top level
+  const rows = [{ uuid: 'a', parentUuid: null }, { uuid: 'b', parentUuid: 'a' }, { uuid: 'c', parentUuid: 'b' }, { uuid: 'd', parentUuid: null }];
+  const byId = new Map(rows.map((r) => [r.uuid, r]));
+  assert.equal(folders.pathInfo(byId, 'c').depth, 3);
+  assert.equal(folders.pathInfo(byId, 'c', 'a').hit, true); // moving a into c would be a cycle
+  assert.equal(folders.pathInfo(byId, 'd', 'a').hit, false);
+  assert.deepEqual(folders.subtreeOf(rows, 'a').sort(), ['a', 'b', 'c']);
+  const looped = new Map([['x', { uuid: 'x', parentUuid: 'y' }], ['y', { uuid: 'y', parentUuid: 'x' }]]);
+  assert.equal(folders.pathInfo(looped, 'x').depth, Infinity);
+
+  const siblings = [{ uuid: 's1', siblingKey: folders.siblingKey('b1', null, 'Photos') }, { uuid: 's2', siblingKey: folders.siblingKey('b1', null, 'Photos (2)') }];
+  assert.equal(folders.freeName(siblings, 'b1', null, 'Photos', 'x').name, 'Photos (3)');
+  assert.equal(folders.freeName(siblings, 'b1', null, 'Logos', 'x').name, 'Logos');
+});
+
+test('quota policy: plan + grants, levels and available space (§4, §12)', () => {
+  const capacity = require('../src/services/media/capacity');
+  const c = { ownerWarnPercent: 80, ownerCriticalPercent: 95 };
+  // Team uses 3.2 GB across three brands → 1.8 GB left before reservations.
+  const team = capacity.summarize({ limitBytes: 5_000_000_000, usedBytes: 2_100_000_000 + 800_000_000 + 300_000_000, reservedBytes: 0 }, c);
+  assert.equal(team.availableBytes, 1_800_000_000);
+  assert.equal(team.level, 'ok');
+  // Solo at 99 MB: a 2 MB upload (+ thumbnail budget) doesn't fit.
+  const solo = capacity.summarize({ limitBytes: 100_000_000, usedBytes: 99_000_000, reservedBytes: 0 }, c);
+  assert.ok(2_000_000 + 256_000 > solo.availableBytes);
+  assert.equal(solo.level, 'critical');
+  // Reservations count; over the limit after a downgrade → full, with how much to free.
+  assert.equal(capacity.summarize({ limitBytes: 100, usedBytes: 70, reservedBytes: 15 }, c).level, 'warning');
+  const over = capacity.summarize({ limitBytes: 100_000_000, usedBytes: 140_000_000, reservedBytes: 0 }, c);
+  assert.deepEqual([over.overLimit, over.overByBytes, over.availableBytes, over.level], [true, 40_000_000, 0, 'full']);
+});
+
+test('platform guard: modes, free-tier cap and alert hysteresis (§7)', () => {
+  const { globalCap } = require('../src/services/media/config');
+  const { nextLevel } = require('../src/services/media/monitor');
+  assert.equal(globalCap({ globalMode: 'beta_free_guard', globalBudget: 50_000_000_000 }), 10_000_000_000); // never past the free tier
+  assert.equal(globalCap({ globalMode: 'beta_free_guard', globalBudget: 5_000_000_000 }), 5_000_000_000);
+  assert.equal(globalCap({ globalMode: 'paid_capacity', globalBudget: 50_000_000_000 }), 50_000_000_000);
+  assert.equal(globalCap({ globalMode: 'uploads_paused', globalBudget: 50_000_000_000 }), null);
+  withEnv({ ...R2_ENV, MEDIA_GLOBAL_MODE: 'paid_capacity', MEDIA_GLOBAL_BUDGET_BYTES: undefined, MEDIA_GLOBAL_BUDGET_GB: undefined }, () => {
+    assert.ok(mediaConfig().problems.some((p) => p.includes('paid_capacity needs an explicit global cap')));
+  });
+  const c = { globalWarnPercent: 70, globalCriticalPercent: 90 };
+  assert.equal(nextLevel('ok', 'warning', 72, c), 'warning'); // rises at once
+  assert.equal(nextLevel('warning', 'ok', 68, c), 'warning'); // 68% is within 5 points: stays
+  assert.equal(nextLevel('warning', 'ok', 64, c), 'ok'); // clearly below: back to ok
+  assert.equal(nextLevel('critical', 'warning', 87, c), 'critical');
+});
+
+test('storage packs: priced from server config, only when enabled (§2)', () => {
+  const P = require('../src/utils/pricing');
+  withEnv({ MEDIA_STORAGE_ADDONS_ENABLED: undefined }, () => assert.equal(P.orderAmount({ kind: 'storage_addon', storagePack: '5gb' }), null));
+  withEnv({ MEDIA_STORAGE_ADDONS_ENABLED: 'true', MEDIA_STORAGE_ADDON_PACKS: undefined }, () => {
+    assert.equal(P.orderAmount({ kind: 'storage_addon', storagePack: '1gb' }), 1900);
+    assert.equal(P.orderAmount({ kind: 'storage_addon', storagePack: '50gb' }), 19900);
+    assert.equal(P.orderAmount({ kind: 'storage_addon', storagePack: '2tb' }), null);
+  });
+  withEnv({ MEDIA_STORAGE_ADDONS_ENABLED: 'true', MEDIA_STORAGE_ADDON_PACKS: '3gb:3000000000:2900' }, () => assert.equal(P.orderAmount({ kind: 'storage_addon', storagePack: '3gb' }), 2900));
+});
+
+test('storage control: changing mode/cap/upload switch is detected for the audit log', () => {
+  const { changesOf } = require('../src/services/media/control');
+  const before = { mediaGlobalMode: 'beta_free_guard', mediaGlobalBudgetGb: '10', mediaUploadEnabled: true, mailEnabled: true };
+  assert.deepEqual(changesOf(before, { mediaGlobalMode: 'beta_free_guard', mediaGlobalBudgetGb: 10, mediaUploadEnabled: true, mailEnabled: false }), []);
+  assert.deepEqual(changesOf(before, { mediaGlobalMode: 'paid_capacity', mediaGlobalBudgetGb: '50.0' }), [
+    { field: 'mediaGlobalMode', from: 'beta_free_guard', to: 'paid_capacity' },
+    { field: 'mediaGlobalBudgetGb', from: '10', to: '50' },
+  ]);
 });

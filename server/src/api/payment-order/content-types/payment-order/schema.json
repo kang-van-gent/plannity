@@ -100,7 +100,8 @@
         "credits",
         "plan",
         "brand_addon",
-        "renewal"
+        "renewal",
+        "storage_addon"
       ],
       "default": "credits",
       "required": true
@@ -160,6 +161,15 @@
         "local"
       ],
       "default": "local"
+    },
+    "storagePack": {
+      "type": "string",
+      "maxLength": 20,
+      "description": "kind = storage_addon: the storage pack bought for one month (1gb, 5gb, 10gb, 50gb)."
+    },
+    "storageBytes": {
+      "type": "biginteger",
+      "description": "kind = storage_addon: bytes of the pack, frozen at checkout (granted for one month once paid)."
     }
   }
 }

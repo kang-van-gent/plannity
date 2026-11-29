@@ -91,7 +91,7 @@ export function useNotify() {
         // Team Workspace / post images: short title + the server's specific explanation.
         case 'FORBIDDEN': case 'SEAT_LIMIT': case 'ALREADY_MEMBER': case 'DUPLICATE_INVITE': case 'INVITE_EXPIRED':
         case 'INVITE_INVALID': case 'EMAIL_MISMATCH': case 'LAST_OWNER': case 'FILE_TYPE': case 'FILE_TOO_LARGE':
-        case 'TOO_MANY_IMAGES': case 'QUOTA_EXCEEDED': case 'UNSUPPORTED_TYPE': case 'INVALID_MEDIA': case 'UPLOAD_EXPIRED': case 'UPLOADS_DISABLED':
+        case 'TOO_MANY_IMAGES': case 'QUOTA_EXCEEDED': case 'GLOBAL_STORAGE_LIMIT': case 'UPLOADS_PAUSED': case 'UNSUPPORTED_TYPE': case 'INVALID_MEDIA': case 'UPLOAD_EXPIRED': case 'UPLOADS_DISABLED':
           return push('warning', opts.title ?? t(`errors.codes.${e.code}`), e.message)
         case 'STORAGE_UNAVAILABLE': case 'PROCESSING_FAILED': case 'SIZE_MISMATCH':
           return push('error', opts.title ?? t(`errors.codes.${e.code}`), e.message, { action })

@@ -57,7 +57,12 @@ const MAP = {
   mediaQuotaStudioGb: 'MEDIA_QUOTA_STUDIO_GB',
   mediaGlobalBudgetGb: 'MEDIA_GLOBAL_BUDGET_GB',
   mediaTrashDays: 'MEDIA_TRASH_DAYS',
+  mediaGlobalMode: 'MEDIA_GLOBAL_MODE',
+  mediaStorageAddonsEnabled: 'MEDIA_STORAGE_ADDONS_ENABLED',
+  mediaAlertEmail: 'MEDIA_ALERT_EMAIL',
 };
+/** App settings fields that are not environment values. */
+const NOT_ENV = ['mediaControlReason'];
 const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey'];
 
 // .env as it was at startup, so clearing a field in the admin restores it.
@@ -109,4 +114,4 @@ async function apply(strapi) {
   return fromAdmin;
 }
 
-module.exports = { apply, sealSecrets, toEnv, MAP, SECRETS, UID };
+module.exports = { apply, sealSecrets, toEnv, MAP, SECRETS, NOT_ENV, UID };

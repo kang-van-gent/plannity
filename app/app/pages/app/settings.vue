@@ -210,6 +210,9 @@ async function requestDeletion() {
       </form>
     </section>
 
+    <!-- Media storage (as the owner of brands) -->
+    <MediaAccountStorage />
+
     <section v-anim class="card card-pad mt-5 space-y-4">
       <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Palette class="size-5 text-pink" />{{ t('settings.appearance') }}</h2>
       <div>

@@ -5,15 +5,78 @@
     "singularName": "storage-account",
     "pluralName": "storage-accounts",
     "displayName": "Storage account",
-    "description": "Pooled media storage of a billing owner (ownerKey user:<id>), plus one 'global' row for the operational budget. Changed only by src/services/media/quota.js with a ledger entry — do not edit by hand."
+    "description": "Pooled media storage of a billing owner (ownerKey user:<id>), plus one 'global' row for the operational budget. Changed only by src/services/media/quota.js with a ledger entry — do not edit by hand. The global row also keeps the guard's state (last reconciliation, drift, orphans, alert level)."
   },
-  "options": { "draftAndPublish": false },
-  "pluginOptions": { "content-type-builder": { "visible": false } },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-type-builder": {
+      "visible": false
+    }
+  },
   "attributes": {
-    "ownerKey": { "type": "string", "unique": true, "required": true },
-    "limitBytes": { "type": "biginteger", "default": "0" },
-    "usedBytes": { "type": "biginteger", "default": "0" },
-    "reservedBytes": { "type": "biginteger", "default": "0" },
-    "policyVersion": { "type": "string" }
+    "ownerKey": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "limitBytes": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "usedBytes": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "reservedBytes": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "policyVersion": {
+      "type": "string"
+    },
+    "lastReconciledAt": {
+      "type": "datetime",
+      "description": "global row: last time counters were checked against versions and sessions."
+    },
+    "reconcileStatus": {
+      "type": "enumeration",
+      "enum": [
+        "unknown",
+        "ok",
+        "drift"
+      ],
+      "default": "unknown",
+      "description": "global row: drift pauses new uploads until fixed (scripts/media-reconcile.js --repair-usage)."
+    },
+    "driftBytes": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "inventoryAt": {
+      "type": "datetime",
+      "description": "global row: last bucket listing."
+    },
+    "orphanBytes": {
+      "type": "biginteger",
+      "default": "0",
+      "description": "global row: objects in storage nothing references (older than 48 h)."
+    },
+    "missingObjects": {
+      "type": "integer",
+      "default": 0
+    },
+    "alertLevel": {
+      "type": "enumeration",
+      "enum": [
+        "ok",
+        "warning",
+        "critical",
+        "full"
+      ],
+      "default": "ok",
+      "description": "global row: last alert sent (alerts only when the level rises)."
+    }
   }
 }

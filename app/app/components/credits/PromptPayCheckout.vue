@@ -32,6 +32,7 @@ const paidTitle = computed(() => {
   const o = props.order
   if (o.kind === 'plan' && o.planKey) return t('plan.activated', { plan: t(`plan.names.${o.planKey}`) })
   if (o.kind === 'brand_addon' || o.kind === 'renewal') return t('plan.addonActivated')
+  if (o.kind === 'storage_addon') return t('settings.storage.bought')
   return t('pay.paidTitle', { n: o.credits })
 })
 const expiresIn = computed(() => (props.order.expiresAt ? formatDateTime(props.order.expiresAt, locale.value) : ''))

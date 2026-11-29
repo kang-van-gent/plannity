@@ -1,99 +1,48 @@
-// Media storage reconciliation (plannity-context-cloudflare-r2.md §10). Run daily or by hand:
+// Media storage reconciliation (plannity-context-storage-quota.md §11). The API also runs this
+// by itself (counters every 6 h, bucket listing daily); use the script to look or to repair:
 //
 //   cd server && node scripts/media-reconcile.js                 # report only (default)
-//   cd server && node scripts/media-reconcile.js --repair-usage  # also fix storage-account totals
+//   cd server && node scripts/media-reconcile.js --repair-usage  # fix drifted totals through the ledger
 //
-// 1. Recomputes every owner's used/reserved bytes from versions and open upload
-//    sessions and compares them with the storage accounts (and the ledger).
-// 2. Lists the bucket in pages and compares it with the keys the database expects:
-//    missing objects, and objects nobody references (older than 48h).
-// It NEVER deletes objects: unknown files are only reported, for an operator to
-// check against active sessions and the migration manifest. Repairs go through
-// the ledger like every other change.
+// Repairs skip accounts with uploads in progress and are written to the ledger. It NEVER
+// deletes objects: unreferenced files are only reported. Exit code: 0 ok, 2 drift, 3 missing files.
 'use strict';
 
 const { createStrapi, compileStrapi } = require('@strapi/strapi');
 
 const REPAIR = process.argv.includes('--repair-usage');
-const MIN_AGE_MS = 48 * 3600_000;
-const n = (v) => Number(v ?? 0) || 0;
 
 async function main() {
-  const app = await createStrapi(await compileStrapi()).load();
-  const strapi = app;
+  const strapi = await createStrapi(await compileStrapi()).load();
   try {
     const media = require('../src/services/media');
-    const quota = require('../src/services/media/quota');
     const c = media.mediaConfig();
     if (!c.ready) throw new Error(`storage not configured: ${c.problems.join('; ')}`);
+    const { reconcile } = media;
 
-    // ---- usage
-    const versions = await strapi.db.query('api::media.media-version').findMany({
-      where: { status: { $in: ['ready', 'deleting'] } },
-      select: ['uuid', 'bytes', 'thumbnailBytes', 'objectKey', 'thumbnailKey'],
-      populate: { asset: { select: ['ownerId', 'uuid', 'status'] } },
-    });
-    const sessions = await strapi.db.query('api::media.media-upload').findMany({
-      where: { state: { $in: ['reserved', 'uploading', 'verifying'] } },
-      select: ['uuid', 'ownerId', 'reservedBytes', 'stagingKey', 'state'],
-    });
-    const staging = await strapi.db.query('api::media.media-upload').findMany({
-      where: { stagingReleasedAt: { $null: true } },
-      select: ['reservedBytes', 'stagingKey'],
-    });
-    const expected = new Map(); // ownerKey → { used, reserved }
-    const add = (key, field, v) => { const e = expected.get(key) ?? { used: 0, reserved: 0 }; e[field] += v; expected.set(key, e); };
-    for (const v of versions) if (v.asset) { const b = n(v.bytes) + n(v.thumbnailBytes); add(quota.ownerKeyOf(v.asset.ownerId), 'used', b); add(quota.GLOBAL, 'used', b); }
-    for (const s of sessions) add(quota.ownerKeyOf(s.ownerId), 'reserved', n(s.reservedBytes));
-    for (const s of staging) add(quota.GLOBAL, 'reserved', n(s.reservedBytes));
-
-    const accounts = await strapi.db.query(quota.ACCOUNT).findMany({ select: ['ownerKey', 'usedBytes', 'reservedBytes'] });
-    for (const a of accounts) if (!expected.has(a.ownerKey)) expected.set(a.ownerKey, { used: 0, reserved: 0 });
-    let drift = 0;
+    const rows = await reconcile.diff(strapi);
     console.log('\nStorage accounts (stored → expected):');
-    for (const [ownerKey, e] of expected) {
-      const a = accounts.find((x) => x.ownerKey === ownerKey);
-      const du = e.used - n(a?.usedBytes);
-      const dr = e.reserved - n(a?.reservedBytes);
-      const flag = du || dr ? '  ← DRIFT' : '';
-      if (du || dr) drift++;
-      console.log(`  ${ownerKey.padEnd(14)} used ${n(a?.usedBytes)} → ${e.used}   reserved ${n(a?.reservedBytes)} → ${e.reserved}${flag}`);
-      if ((du || dr) && REPAIR && a) {
-        await strapi.db.transaction(async ({ trx }) => {
-          await quota.applyDelta(strapi, trx, { ownerKey, usedDelta: du, reservedDelta: dr, eventId: `reconcile:${ownerKey}:${Date.now()}`, reason: 'reconcile', ref: null });
-        });
-        console.log('    repaired');
-      }
+    for (const r of rows) {
+      const flag = r.usedDelta || r.reservedDelta ? `  ← DRIFT${r.active ? ' (uploads in progress)' : ''}` : '';
+      console.log(`  ${r.ownerKey.padEnd(14)} used ${r.stored.used} → ${r.expected.used}   reserved ${r.stored.reserved} → ${r.expected.reserved}${flag}`);
     }
+    let drift = rows.filter((r) => r.exists && (r.usedDelta || r.reservedDelta)).length;
+    if (drift && REPAIR) {
+      const { fixed, skipped } = await reconcile.repair(strapi);
+      console.log(`\nRepaired ${fixed.length} account(s) through the ledger${skipped.length ? `; skipped ${skipped.length} with uploads in progress (run again later)` : ''}.`);
+      drift = skipped.length;
+    }
+    const status = await reconcile.counters(strapi, { confirmDelayMs: 0 });
+    console.log(`Platform accounting: ${status.status}${status.status === 'ok' ? ' — new uploads are not blocked by accounting' : ' — new uploads stay paused until repaired'}`);
 
-    // ---- objects
-    const st = media.storage(strapi);
-    const known = new Set();
-    for (const v of versions) { known.add(v.objectKey); if (v.thumbnailKey) known.add(v.thumbnailKey); }
-    const live = new Set(staging.map((s) => s.stagingKey));
-    const found = new Set();
-    const unknown = [];
-    for (const [bucket, prefix, keep] of [[st.media, 'owners/', known], [st.quarantine, 'tmp/', live]]) {
-      let cursor = null;
-      do {
-        const page = await bucket.list({ prefix, cursor, limit: 1000 });
-        for (const o of page.items) {
-          found.add(o.key);
-          const old = o.modifiedAt && Date.now() - Date.parse(o.modifiedAt) > MIN_AGE_MS;
-          if (!keep.has(o.key) && old) unknown.push({ bucket: bucket.name, key: o.key, bytes: o.bytes });
-        }
-        cursor = page.cursor;
-      } while (cursor);
-    }
-    const missing = [...known].filter((k) => !found.has(k));
-    console.log(`\nObjects: ${found.size} listed, ${missing.length} missing, ${unknown.length} unreferenced (older than 48h)`);
-    for (const k of missing.slice(0, 50)) console.log(`  MISSING  ${k}`);
-    for (const o of unknown.slice(0, 50)) console.log(`  UNKNOWN  ${o.bucket}/${o.key} (${o.bytes} bytes)`);
-    if (unknown.length) console.log(`  → ${unknown.reduce((s, o) => s + o.bytes, 0)} bytes in unreferenced objects. Review before removing anything (nothing was deleted).`);
-    console.log(drift ? `\n${drift} account(s) drifted${REPAIR ? ' (repaired)' : ' — run with --repair-usage to fix'}` : '\nAll storage accounts match.');
-    process.exitCode = drift && !REPAIR ? 2 : missing.length ? 3 : 0;
+    const inv = await reconcile.inventory(strapi);
+    console.log(`\nObjects: ${inv.listed} listed, ${inv.missing.length} missing, ${inv.orphans.length} unreferenced older than 48h (${inv.orphanBytes} bytes)`);
+    for (const k of inv.missing.slice(0, 50)) console.log(`  MISSING  ${k}`);
+    for (const o of inv.orphans.slice(0, 50)) console.log(`  UNKNOWN  ${o.bucket}/${o.key} (${o.bytes} bytes)`);
+    if (inv.orphans.length) console.log('  → Review before removing anything (nothing was deleted).');
+    process.exitCode = drift && !REPAIR ? 2 : inv.missing.length ? 3 : 0;
   } finally {
-    await app.destroy();
+    await strapi.destroy();
   }
 }
 

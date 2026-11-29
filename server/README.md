@@ -71,6 +71,18 @@ Spec: `plannity-context-cloudflare-r2.md`. Code: `src/services/media/`, routes i
 - Staging files are deleted once their upload URL has expired.
 - Abandoned uploads expire, and trash is purged after `MEDIA_TRASH_DAYS`.
 
+**Folders** exist only in the database (`media_folders`). Renaming or moving a folder or file never touches storage keys. They can be nested up to 8 levels, and names are unique side by side regardless of case. Deleting a folder that still has files requires choosing to move them up one level or to the trash.
+
+**Storage quota policy** (`plannity-context-storage-quota.md`, which replaces the 1/10/30 GB proposal):
+- **Limits:** Solo 100 MB, Team 5 GB, Studio 20 GB. Each limit is pooled per billing owner (`brand.owner`) across all their brands and the people they invite. Extra brands add nothing.
+- **Formula:** `limit = plan + active storage grants`. Grants are paid storage packs, or ones staff add in Content Manager → Storage grants. When a grant ends, capacity drops but files are never deleted. An account over its limit keeps read, download and delete access, but new uploads are blocked.
+- **Storage packs** (1 / 5 / 10 / 50 GB, one month, no auto-renew) are sold through the normal PromptPay order flow as `kind: storage_addon`. Each order creates exactly one grant (`grantKey`). They stay off until *Media storage addons enabled* is turned on in App settings.
+- **Platform guard:** modes `beta_free_guard` (never above the free 10 GB), `paid_capacity` (an explicit cap an operator approved) and `uploads_paused`. They're set in App settings; a change needs a reason and is recorded in *Storage control logs* with the admin's email. Reads, downloads, deletes and cleanup continue in every mode.
+- **Alerts:** at 70% and 90% of the cap, and when it's full. An alert is sent once per rise (hysteresis), always to the log, and also to `MEDIA_ALERT_EMAIL` when set.
+- **Reconciliation:** the worker checks counters every 6 h and lists the bucket daily. If a drift is confirmed, or the last check is older than 48 h, new uploads pause until `node scripts/media-reconcile.js --repair-usage` fixes the totals (through the ledger).
+- **API:** `GET /account/storage` is the owner's pool: plan, packs, per-brand use, trash and upload availability. `GET /brands/:brandId/storage-usage` gives collaborators the upload status only; billing details are for the owner.
+- **Error codes:** `QUOTA_EXCEEDED` (your pool is full), `GLOBAL_STORAGE_LIMIT` and `UPLOADS_PAUSED` (platform-wide), `UPLOADS_DISABLED`.
+
 **Quota accounting**
 
 - Quota is pooled per billing owner (`brand.owner`), plus one `global` budget row in `storage_accounts`.
@@ -80,8 +92,13 @@ Spec: `plannity-context-cloudflare-r2.md`. Code: `src/services/media/`, routes i
 
 | Route | Notes |
 |---|---|
-| `GET /brands/:brandId/media` | `status`, `platform`, `q`, `cursor`, `limit`; never includes URLs |
-| `GET /brands/:brandId/storage-usage` | |
+| `GET /brands/:brandId/media` | `status`, `folder` (id \| `root` \| `all`), `platform`, `q`, `cursor`, `limit`; never includes URLs |
+| `GET /brands/:brandId/storage-usage` | upload status for members; pooled numbers for the billing owner |
+| `GET /account/storage` | the signed-in user's own pool (Settings → Storage) |
+| `GET/POST /brands/:brandId/media/folders` | list / create folders |
+| `PATCH /media/folders/:folderId` | rename / move (`revision` required) |
+| `DELETE /media/folders/:folderId[?files=move\|trash]` | 409 `FOLDER_NOT_EMPTY` if files are inside and no choice was given |
+| `POST /brands/:brandId/media/move` | move files into a folder (`folderId: null` = top level) |
 | `POST /brands/:brandId/media/uploads` | |
 | `GET /media/uploads/:id` | |
 | `POST /media/uploads/:id/url` | |
@@ -100,8 +117,9 @@ For trusted backend code only (the publisher), `library.issueProviderReadUrl({ v
 
 | Who | Can do |
 |---|---|
-| Editors and up | upload, rename/tag, move to trash, restore |
-| Owners and admins | delete for good; see pooled usage |
+| Editors and up | upload, rename/tag, folders (create, rename, move, delete), move files, move to trash, restore |
+| Owners and admins | delete for good |
+| Billing owner | sees the pooled storage numbers, buys storage packs |
 | Viewers | view and download |
 
 **Turning it on (operator)**
@@ -126,7 +144,7 @@ For trusted backend code only (the publisher), `library.issueProviderReadUrl({ v
    - *Media upload enabled*: turn it on last.
 
    The API log then says `[media] uploads on (r2: …)`. If something is missing, it names the field and uploads stay off; there is no local fallback.
-7. Run `node scripts/media-reconcile.js` daily. It compares usage with versions and sessions, and the bucket with database keys. It is report-only; `--repair-usage` fixes totals through the ledger. It never deletes objects.
+7. Reconciliation runs by itself: counters every 6 h, the bucket listing daily. Run `node scripts/media-reconcile.js` to look, or `--repair-usage` to fix drifted totals through the ledger. It never deletes objects. Set *Media alert email* to get alerts.
 
 **Local development:** in App settings set *Media storage provider* to `local` and turn on *Media upload enabled*. You can instead put `MEDIA_UPLOAD_ENABLED=true` and `MEDIA_STORAGE_PROVIDER=local` in `.env`. Files go to `server/.private/media` and are served through signed, expiring `/api/media/local/:token` URLs. This provider is refused when `NODE_ENV=production`.
 

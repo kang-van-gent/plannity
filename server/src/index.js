@@ -11,6 +11,7 @@ const mail = require('./services/mail');
 const { resetWarning: resetSlip2goWarning } = require('./services/slip2go');
 const publisher = require('./services/publisher');
 const media = require('./services/media');
+const mediaControl = require('./services/media/control');
 
 /**
  * Actions the signed-in ("authenticated") role may call.
@@ -38,7 +39,7 @@ const AUTHENTICATED_ACTIONS = {
   'api::subscription.subscription': ['me'],
   'api::account.account': ['dashboard', 'verify', 'me', 'updateMe', 'avatarUpload', 'avatarSet', 'exportCsv'],
   'api::task.task': ['forContent', 'create', 'mine', 'forBrand', 'updateAssignment', 'transition'],
-  'api::media.media': ['list', 'usage', 'initiate', 'uploadStatus', 'renew', 'complete', 'cancel', 'readUrls', 'update', 'remove', 'restore', 'readUrl', 'download'],
+  'api::media.media': ['list', 'usage', 'accountStorage', 'folders', 'createFolder', 'updateFolder', 'deleteFolder', 'move', 'initiate', 'uploadStatus', 'renew', 'complete', 'cancel', 'readUrls', 'update', 'remove', 'restore', 'readUrl', 'download'],
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -107,10 +108,10 @@ module.exports = {
     const payments = createPayments({ strapi });
     strapi.db.lifecycles.subscribe({
       models: [appSettings.UID],
-      beforeCreate(event) { appSettings.sealSecrets(event.params.data); },
-      beforeUpdate(event) { appSettings.sealSecrets(event.params.data); },
-      async afterCreate() { await reapply(); },
-      async afterUpdate() { await reapply(); },
+      async beforeCreate(event) { await mediaControl.beforeSave(strapi, event); appSettings.sealSecrets(event.params.data); },
+      async beforeUpdate(event) { await mediaControl.beforeSave(strapi, event); appSettings.sealSecrets(event.params.data); },
+      async afterCreate(event) { await mediaControl.afterSave(strapi, event); await reapply(); },
+      async afterUpdate(event) { await mediaControl.afterSave(strapi, event); await reapply(); },
     });
     async function reapply() {
       const keys = await appSettings.apply(strapi);

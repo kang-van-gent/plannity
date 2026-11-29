@@ -42,6 +42,19 @@ async function requireAsset(ctx, perm) {
   return { asset, role };
 }
 
+/** Loads a folder the user may act on (404 across brands). */
+async function requireFolder(ctx, perm) {
+  const user = ctx.state.user;
+  if (!user) return fail(ctx, 401, 'UNAUTHENTICATED', 'Please sign in');
+  const folder = await media.folders.find(strapi, ctx.params.folderId);
+  const role = folder?.brand ? await roleFor(strapi, folder.brand.documentId, user.id) : null;
+  if (!folder || !role) return fail(ctx, 404, 'NOT_FOUND', 'Folder not found');
+  if (!roleCan(role, perm)) return fail(ctx, 403, 'FORBIDDEN', 'Your role in this brand does not allow this');
+  const brand = await strapi.documents('api::brand.brand').findOne({ documentId: folder.brand.documentId, fields: ['archivedAt'] });
+  if (brand?.archivedAt) return fail(ctx, 403, 'FORBIDDEN', 'This brand is archived.');
+  return { folder, role };
+}
+
 const noStore = (ctx) => { ctx.set('Cache-Control', 'no-store'); ctx.set('Referrer-Policy', 'no-referrer'); };
 
 let localImpl = null;
@@ -58,24 +71,46 @@ module.exports = {
     const ok = await requireBrand(ctx, ctx.params.brandId, 'media.read');
     if (!ok) return;
     await run(ctx, async () => {
-      const { status, platform, q, cursor, limit } = ctx.query;
-      ctx.body = await media.library.list(strapi, ok.brand.documentId, { status, platform, q, cursor, limit });
+      const { status, platform, q, cursor, limit, folder } = ctx.query;
+      ctx.body = await media.library.list(strapi, ok.brand.documentId, { status, platform, q, cursor, limit, folder });
     });
   },
 
-  /** GET /brands/:brandId/storage-usage — pooled numbers only for owners/admins. */
+  /**
+   * GET /brands/:brandId/storage-usage — upload limits and whether uploading works right now
+   * for everyone in the brand; the pooled numbers only for the billing owner (§9).
+   */
   async usage(ctx) {
     const ok = await requireBrand(ctx, ctx.params.brandId, 'media.read');
     if (!ok) return;
     await run(ctx, async () => {
+      const capacity = require('../../../services/media/capacity');
       const policy = media.library.uploadPolicy();
       const canUpload = roleCan(ok.role, 'media.upload') && !ok.brand.archivedAt;
-      let usage = null;
-      if (roleCan(ok.role, 'media.usage')) {
-        const ownerId = await ownerOfBrand(strapi, ok.brand.documentId);
-        usage = ownerId ? await media.library.usage(strapi, ownerId) : null;
-      }
-      ctx.body = { data: { ...policy, canUpload, usage } };
+      const ownerId = await ownerOfBrand(strapi, ok.brand.documentId);
+      const isOwner = ownerId === ctx.state.user.id;
+      const pool = ownerId ? await capacity.ownerPool(strapi, ownerId) : null;
+      const gate = ownerId ? await capacity.uploadGate(strapi, ownerId) : null;
+      const brandBytes = ownerId ? (await capacity.brandBreakdown(strapi, ownerId)).get(ok.brand.documentId) : null;
+      ctx.body = {
+        data: {
+          ...policy, canUpload,
+          // What uploaders need to know: can I upload, and roughly how much room is left.
+          status: { blockedBy: gate?.code ?? null, level: pool?.level ?? 'ok', availableBytes: canUpload ? pool?.availableBytes ?? 0 : null },
+          brandBytes: brandBytes?.bytes ?? 0,
+          usage: isOwner && pool ? { planKey: pool.planKey, limitBytes: pool.limitBytes, usedBytes: pool.usedBytes, reservedBytes: pool.reservedBytes, availableBytes: pool.availableBytes, overLimit: pool.overLimit, overByBytes: pool.overByBytes, level: pool.level, grantBytes: pool.grantBytes } : null,
+          isBillingOwner: isOwner,
+        },
+      };
+    });
+  },
+
+  /** GET /account/storage — the signed-in user's own storage pool (as a billing owner). */
+  async accountStorage(ctx) {
+    if (!ctx.state.user) return fail(ctx, 401, 'UNAUTHENTICATED', 'Please sign in');
+    await run(ctx, async () => {
+      ctx.set('Cache-Control', 'no-store');
+      ctx.body = { data: await require('../../../services/media/capacity').accountStorage(strapi, ctx.state.user.id) };
     });
   },
 
@@ -200,6 +235,52 @@ module.exports = {
       }
       noStore(ctx);
       ctx.body = { data: out };
+    });
+  },
+
+  /** GET /brands/:brandId/media/folders — every folder of the brand, with counts. */
+  async folders(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.brandId, 'media.read');
+    if (!ok) return;
+    await run(ctx, async () => { ctx.body = { data: await media.folders.list(strapi, ok.brand.documentId) }; });
+  },
+
+  /** POST /brands/:brandId/media/folders { name, parentId? } */
+  async createFolder(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.brandId, 'media.update');
+    if (!ok) return;
+    if (ok.brand.archivedAt) return fail(ctx, 403, 'FORBIDDEN', 'This brand is archived.');
+    await run(ctx, async () => {
+      ctx.status = 201;
+      ctx.body = { data: await media.folders.create(strapi, { brand: ok.brand, user: ctx.state.user, input: bodyOf(ctx) }) };
+    });
+  },
+
+  /** PATCH /media/folders/:folderId { name?, parentId?, revision } */
+  async updateFolder(ctx) {
+    const ok = await requireFolder(ctx, 'media.update');
+    if (!ok) return;
+    await run(ctx, async () => {
+      ctx.body = { data: await media.folders.update(strapi, { folder: ok.folder, user: ctx.state.user, input: bodyOf(ctx) }) };
+    });
+  },
+
+  /** DELETE /media/folders/:folderId?files=move|trash */
+  async deleteFolder(ctx) {
+    const files = ['move', 'trash'].includes(ctx.query.files) ? ctx.query.files : undefined;
+    const ok = await requireFolder(ctx, files === 'trash' ? 'media.delete' : 'media.update');
+    if (!ok) return;
+    await run(ctx, async () => {
+      ctx.body = { data: await media.folders.remove(strapi, { folder: ok.folder, user: ctx.state.user, files }) };
+    });
+  },
+
+  /** POST /brands/:brandId/media/move { assetIds, folderId (null = top level) } */
+  async move(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.brandId, 'media.update');
+    if (!ok) return;
+    await run(ctx, async () => {
+      ctx.body = { data: await media.library.move(strapi, { brand: ok.brand, user: ctx.state.user, input: bodyOf(ctx) }) };
     });
   },
 
