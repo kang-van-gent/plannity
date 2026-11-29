@@ -190,7 +190,8 @@ const en: Messages = {
   },
 
   media: {
-    tab: 'Media', title: 'Media library', subtitle: 'Images for {brand}: private to the team, ready to reuse in any post.',
+    tab: 'Media', title: 'Media library', pageSubtitle: 'Each brand’s images, private to its team and ready to reuse in any post.',
+    chooseBrand: 'Brand', noBrand: 'No brand yet', noBrandBody: 'Create a brand first — each brand has its own media library.', subtitle: 'Images for {brand}: private to the team, ready to reuse in any post.',
     upload: 'Upload images', drop: 'Drop images here, or choose files', dropHere: 'Drop to upload',
     rules: 'JPG, PNG or WebP · up to {mb} MB each · {n} at a time',
     storage: 'Storage', storageOf: '{used} of {limit}', storageShared: 'Shared by every brand on the {plan} plan', storageFull: 'Storage is full — delete files or upgrade to upload more.', storageAlmost: 'Almost full',
@@ -406,7 +407,7 @@ const en: Messages = {
     collapse: 'Collapse sidebar', expand: 'Expand sidebar',
     more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',
     main: 'Main menu', menu: 'Menu', howItWorks: 'How it works', features: 'Features', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', login: 'Log in',
-    tryFree: 'Try free', openApp: 'Open app', dashboard: 'Dashboard', brands: 'Brands', generate: 'Generate with AI',
+    tryFree: 'Try free', openApp: 'Open app', dashboard: 'Dashboard', brands: 'Brands', media: 'Media library', generate: 'Generate with AI',
     library: 'Content library', calendar: 'Calendar', promote: 'Promote', credits: 'Credits', plan: 'Plan & billing', myTasks: 'My Tasks', settings: 'Settings', profile: 'Profile',
   },
 

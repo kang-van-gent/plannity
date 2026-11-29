@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, ClipboardList, Coins, Gem, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, WandSparkles } from '@lucide/vue'
+import { CalendarDays, ClipboardList, Coins, Gem, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, WandSparkles } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -15,6 +15,7 @@ const items = computed(() => ([
   ...(myTasks.visible.value ? [{ to: '/app/tasks', label: t('nav.myTasks'), icon: ClipboardList, section: 'workspace', badge: myTasks.count.value ?? 0 }] : []),
   { to: '/app/generate', label: t('nav.generate'), icon: WandSparkles, also: '/app/jobs', section: 'content' },
   { to: '/app/content', label: t('nav.library'), icon: Library, section: 'content' },
+  { to: '/app/media', label: t('nav.media'), icon: Images, section: 'content' },
   { to: '/app/calendar', label: t('nav.calendar'), icon: CalendarDays, section: 'content' },
   { to: '/app/promote', label: t('nav.promote'), icon: Megaphone, section: 'content' },
   { to: '/app/plan', label: t('nav.plan'), icon: Gem, section: 'account' },

@@ -188,7 +188,8 @@ const th = {
   },
 
   media: {
-    tab: 'คลังสื่อ', title: 'คลังสื่อ', subtitle: 'รูปภาพของ {brand} เห็นได้เฉพาะทีม และใช้ซ้ำในโพสต์ไหนก็ได้',
+    tab: 'คลังสื่อ', title: 'คลังสื่อ', pageSubtitle: 'รูปภาพของแต่ละแบรนด์ เห็นได้เฉพาะทีม และใช้ซ้ำในโพสต์ไหนก็ได้',
+    chooseBrand: 'แบรนด์', noBrand: 'ยังไม่มีแบรนด์', noBrandBody: 'สร้างแบรนด์ก่อน แต่ละแบรนด์มีคลังสื่อของตัวเอง', subtitle: 'รูปภาพของ {brand} เห็นได้เฉพาะทีม และใช้ซ้ำในโพสต์ไหนก็ได้',
     upload: 'อัปโหลดรูป', drop: 'ลากรูปมาวางที่นี่ หรือเลือกไฟล์', dropHere: 'ปล่อยเพื่ออัปโหลด',
     rules: 'JPG, PNG หรือ WebP · ไม่เกิน {mb} MB ต่อรูป · ครั้งละ {n} ไฟล์',
     storage: 'พื้นที่จัดเก็บ', storageOf: '{used} จาก {limit}', storageShared: 'ใช้ร่วมกันทุกแบรนด์ในแพ็กเกจ {plan}', storageFull: 'พื้นที่เต็มแล้ว ลบไฟล์หรืออัปเกรดแพ็กเกจเพื่ออัปโหลดเพิ่ม', storageAlmost: 'ใกล้เต็มแล้ว',
@@ -404,7 +405,7 @@ const th = {
     collapse: 'ย่อแถบเมนู', expand: 'ขยายแถบเมนู',
     more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',
     main: 'เมนูหลัก', menu: 'เมนู', howItWorks: 'วิธีใช้งาน', features: 'ฟีเจอร์', pricing: 'ราคา', faq: 'คำถามที่พบบ่อย', blog: 'บล็อก', login: 'เข้าสู่ระบบ',
-    tryFree: 'ทดลองฟรี', openApp: 'เข้าสู่แอป', dashboard: 'แดชบอร์ด', brands: 'แบรนด์', generate: 'สร้างด้วย AI',
+    tryFree: 'ทดลองฟรี', openApp: 'เข้าสู่แอป', dashboard: 'แดชบอร์ด', brands: 'แบรนด์', media: 'คลังสื่อ', generate: 'สร้างด้วย AI',
     library: 'คลังคอนเทนต์', calendar: 'ปฏิทิน', promote: 'โปรโมต', credits: 'เครดิต', plan: 'แพ็กเกจ', myTasks: 'งานของฉัน', settings: 'ตั้งค่า', profile: 'โปรไฟล์',
   },
 
