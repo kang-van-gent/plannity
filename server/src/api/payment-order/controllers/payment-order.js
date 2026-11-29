@@ -27,6 +27,7 @@ const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // no 0/O/1/I
 function view(o) {
   return {
     id: o.documentId, kind: o.kind || 'credits', credits: o.credits ?? 0, planKey: o.planKey ?? null, quantity: o.quantity ?? null,
+    storagePack: o.storagePack ?? null, storageBytes: o.storageBytes ? Number(o.storageBytes) : null,
     brandIds: Array.isArray(o.brandIds) ? o.brandIds : [], amountSatang: Number(o.amountSatang), currency: o.currency || 'THB', status: o.status,
     provider: o.provider, providerRef: o.providerRef, reference: o.reference, payee: o.provider === 'promptpay' ? payee() : null,
     slipUploadedAt: o.slipUploadedAt ?? null, reviewNote: o.reviewNote ?? null, expiresAt: o.expiresAt ?? null,
@@ -120,7 +121,10 @@ module.exports = factories.createCoreController(UID, ({ strapi }) => {
       // What is being bought: AI credits, one month of a plan, or brand add-ons. Price comes from server config only.
       const body = ctx.request.body?.data ?? ctx.request.body ?? {};
       const kind = body.kind || 'credits';
-      const input = { kind, credits: Number(body.credits), planKey: body.planKey || null, quantity: Number(body.quantity), brandIds: body.brandIds };
+      const input = { kind, credits: Number(body.credits), planKey: body.planKey || null, quantity: Number(body.quantity), brandIds: body.brandIds, storagePack: typeof body.storagePack === 'string' ? body.storagePack : null };
+      if (kind === 'storage_addon' && !require('../../../services/media/config').mediaConfig().addonsEnabled) {
+        return fail(ctx, 409, 'CONFLICT', 'Storage packs are not available yet.');
+      }
       if (kind === 'renewal') {
         // Only the caller's own extra brands (not the 2 free ones) can be renewed.
         const plan = await planOf(strapi, ctx.state.user.id);
@@ -130,7 +134,7 @@ module.exports = factories.createCoreController(UID, ({ strapi }) => {
       }
       const amount = P.orderAmount(input);
       if (amount === null) {
-        const field = kind === 'plan' ? 'planKey' : kind === 'brand_addon' ? 'quantity' : kind === 'renewal' ? 'brandIds' : 'credits';
+        const field = kind === 'plan' ? 'planKey' : kind === 'brand_addon' ? 'quantity' : kind === 'renewal' ? 'brandIds' : kind === 'storage_addon' ? 'storagePack' : 'credits';
         return fail(ctx, 400, 'INVALID_INPUT', 'Invalid order', { [field]: kind === 'credits' ? 'invalid_credits' : 'invalid' });
       }
       if (kind === 'brand_addon' && (await planOf(strapi, ctx.state.user.id)).planKey === 'studio') {
@@ -142,7 +146,9 @@ module.exports = factories.createCoreController(UID, ({ strapi }) => {
       const o = await docs().create({
         data: {
           user: ctx.state.user.id, kind, credits: kind === 'credits' ? input.credits : 0, planKey: kind === 'plan' || kind === 'renewal' ? input.planKey : null,
-          quantity: kind === 'brand_addon' ? input.quantity : kind === 'renewal' && input.brandIds.length ? input.brandIds.length : null, brandIds: kind === 'renewal' ? input.brandIds : null, amountSatang: amount, currency: 'THB', status: 'pending', provider: 'promptpay',
+          quantity: kind === 'brand_addon' ? input.quantity : kind === 'renewal' && input.brandIds.length ? input.brandIds.length : null, brandIds: kind === 'renewal' ? input.brandIds : null,
+          ...(kind === 'storage_addon' ? { storagePack: input.storagePack, storageBytes: String(require('../../../services/media/config').mediaConfig().addonPacks.find((p) => p && p.key === input.storagePack).bytes) } : {}),
+          amountSatang: amount, currency: 'THB', status: 'pending', provider: 'promptpay',
           providerRef: `pp_${code.toLowerCase()}`, reference: `PLN-${code}`, expiresAt: new Date(Date.now() + ttlMs()).toISOString(), receiverSnapshot: createPayments.receiverSnapshot(),
           qrPayload, qrSource: qrPayload ? 'slip2go' : 'local',
         },

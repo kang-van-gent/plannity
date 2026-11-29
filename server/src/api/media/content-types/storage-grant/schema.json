@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "storage_grants",
+  "info": {
+    "singularName": "storage-grant",
+    "pluralName": "storage-grants",
+    "displayName": "Storage grant",
+    "description": "Extra media storage for a billing owner (a paid storage pack, or one staff added). Storage limit = plan + every active grant. When a grant ends, capacity goes down — files are never deleted. Paid packs are created exactly once per order (grantKey)."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-type-builder": { "visible": false } },
+  "attributes": {
+    "ownerId": { "type": "integer", "required": true, "description": "The billing owner (users-permissions user id)." },
+    "packKey": { "type": "string", "maxLength": 20, "description": "Storage pack bought (1gb, 5gb…), or 'staff' for a manual grant." },
+    "bytes": { "type": "biginteger", "required": true, "description": "Decimal bytes: 1 GB = 1000000000." },
+    "startsAt": { "type": "datetime", "required": true },
+    "expiresAt": { "type": "datetime", "required": true },
+    "status": { "type": "enumeration", "enum": ["active", "cancelled"], "default": "active", "required": true },
+    "grantKey": { "type": "string", "unique": true, "required": true, "description": "order:<order id>:storage for purchases — one grant per purchased line." },
+    "orderReference": { "type": "string", "maxLength": 40 }
+  }
+}

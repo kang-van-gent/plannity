@@ -5,15 +5,15 @@
  * through short-lived signed URLs issued after a permission check. List
  * responses never contain URLs.
  */
-const { mediaConfig, quotaFor } = require('./config');
+const { mediaConfig } = require('./config');
 const { MediaError } = require('./errors');
 const keys = require('./keys');
 const { storage } = require('./providers');
 const quota = require('./quota');
 const jobs = require('./jobs');
 const { platformTags } = require('./uploads');
-const { planOf } = require('../entitlements');
 const { record } = require('../activity');
+const folders = require('./folders');
 
 const ASSET = 'api::media.media-asset';
 const VERSION = 'api::media.media-version';
@@ -48,6 +48,7 @@ function view(a) {
     bytes: n(v?.bytes),
     width: v?.width ?? null,
     height: v?.height ?? null,
+    folderId: a.folderUuid ?? null,
     platformTags: Array.isArray(a.platformTags) ? a.platformTags : [],
     revision: a.revision ?? 1,
     createdAt: iso(a.createdAt),
@@ -89,6 +90,8 @@ async function list(strapi, brandDocumentId, query = {}) {
   const search = typeof query.q === 'string' && query.q.trim()
     ? { $or: [{ displayName: { $containsi: query.q.trim().slice(0, 100) } }, { originalFilename: { $containsi: query.q.trim().slice(0, 100) } }] }
     : null;
+  // folder: 'all' (default) | 'root' (top level) | a folder id. The trash ignores folders.
+  const folder = status === 'trashed' || !query.folder || query.folder === 'all' ? undefined : query.folder === 'root' ? { $null: true } : String(query.folder);
   let after = null;
   if (query.cursor) {
     after = decodeCursor(query.cursor);
@@ -97,6 +100,7 @@ async function list(strapi, brandDocumentId, query = {}) {
   const filtersAfter = (a) => ({
     brand: { documentId: brandDocumentId },
     status,
+    ...(folder !== undefined ? { folderUuid: folder } : {}),
     $and: [search, a && { $or: [{ createdAt: { $lt: a.at } }, { createdAt: a.at, id: { $lt: a.id } }] }].filter(Boolean),
   });
 
@@ -165,7 +169,9 @@ async function trash(strapi, { asset, user }) {
 async function restore(strapi, { asset, user }) {
   if (asset.status === 'ready') return view(asset);
   if (asset.status !== 'trashed') throw new MediaError('NOT_FOUND', 'This file was already deleted.');
-  const r = await strapi.db.query(ASSET).updateMany({ where: { uuid: asset.uuid, status: 'trashed' }, data: { status: 'ready', trashedAt: null, revision: (asset.revision ?? 1) + 1 } });
+  // Back into its folder — or the top level if that folder was deleted meanwhile.
+  const folderUuid = asset.folderUuid && (await folders.find(strapi, asset.folderUuid)) ? asset.folderUuid : null;
+  const r = await strapi.db.query(ASSET).updateMany({ where: { uuid: asset.uuid, status: 'trashed' }, data: { status: 'ready', trashedAt: null, folderUuid, revision: (asset.revision ?? 1) + 1 } });
   if (r.count) await record(strapi, { brandId: asset.brand.documentId, actor: user, action: 'media.restored', entityType: 'media', entityId: asset.uuid, entityTitle: asset.displayName });
   return viewByUuid(strapi, asset.uuid);
 }
@@ -240,20 +246,6 @@ async function signedUrl(strapi, asset, variant, versionUuid = null) {
   return { url: await st.media.signRead({ key: v.objectKey, expiresIn: c.readUrlTtl, disposition, contentType: v.mime }), expiresAt, filename: name };
 }
 
-/** Pooled usage of the brand's billing owner. */
-async function usage(strapi, ownerId) {
-  const c = mediaConfig();
-  const plan = await planOf(strapi, ownerId);
-  const limitBytes = quotaFor(c, plan.planKey);
-  const acc = await quota.readAccount(strapi, quota.ownerKeyOf(ownerId));
-  return {
-    planKey: plan.planKey,
-    limitBytes,
-    usedBytes: acc?.usedBytes ?? 0,
-    reservedBytes: acc?.reservedBytes ?? 0,
-  };
-}
-
 /** What every member may know about uploading (no usage numbers). */
 function uploadPolicy() {
   const c = mediaConfig();
@@ -281,7 +273,34 @@ async function issueProviderReadUrl(strapi, { versionId, ttlSeconds = 3600 }) {
   return { url: await storage(strapi).media.signRead({ key: v.objectKey, expiresIn: ttl, contentType: v.mime }), mime: v.mime, width: v.width, height: v.height, bytes: n(v.bytes), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
 }
 
+/**
+ * Moves files (same brand, not in the trash) into a folder — or to the top
+ * level with folderId null. Only the database changes. Up to 100 at a time.
+ */
+async function move(strapi, { brand, user, input }) {
+  const body = input && typeof input === 'object' ? input : {};
+  const ids = Array.isArray(body.assetIds) ? [...new Set(body.assetIds.map(String))] : [];
+  if (!ids.length || ids.length > 100) throw new MediaError('INVALID_INPUT', 'Choose 1 to 100 files', { fieldErrors: { assetIds: 'invalid' } });
+  const target = body.folderId ? (await folders.inBrand(strapi, brand.documentId, String(body.folderId))).uuid : null;
+  const rows = await strapi.documents(ASSET).findMany({ filters: { uuid: { $in: ids }, brand: { documentId: brand.documentId }, status: 'ready' }, fields: ['uuid', 'displayName', 'folderUuid', 'revision'], limit: 100 });
+  if (rows.length !== ids.length) throw new MediaError('NOT_FOUND', 'Some files are no longer available. Reload and try again.');
+  const moving = rows.filter((r) => (r.folderUuid ?? null) !== target);
+  for (const r of moving) {
+    await strapi.db.query(ASSET).updateMany({ where: { uuid: r.uuid, status: 'ready' }, data: { folderUuid: target, revision: (r.revision ?? 1) + 1 } });
+  }
+  if (moving.length) {
+    const to = target ? (await folders.find(strapi, target))?.name ?? null : null;
+    await record(strapi, {
+      brandId: brand.documentId, actor: user, action: 'media.moved', entityType: 'media', entityId: moving[0].uuid,
+      entityTitle: moving.length === 1 ? moving[0].displayName : `${moving.length}`, changes: [{ field: 'folder', from: null, to }],
+    });
+  }
+  const after = await strapi.documents(ASSET).findMany({ filters: { uuid: { $in: ids } }, populate: ASSET_POPULATE, limit: 100 });
+  return after.map(view);
+}
+
 module.exports = {
-  view, viewByUuid, findAsset, list, update, trash, restore, purge, purgeJob, purgeExpiredTrash, signedUrl, usage, uploadPolicy,
+  move,
+  view, viewByUuid, findAsset, list, update, trash, restore, purge, purgeJob, purgeExpiredTrash, signedUrl, uploadPolicy,
   issueProviderReadUrl, references, encodeCursor, decodeCursor,
 };

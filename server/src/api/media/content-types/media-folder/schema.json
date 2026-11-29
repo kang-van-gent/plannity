@@ -1,0 +1,21 @@
+{
+  "kind": "collectionType",
+  "collectionName": "media_folders",
+  "info": {
+    "singularName": "media-folder",
+    "pluralName": "media-folders",
+    "displayName": "Media folder",
+    "description": "A folder in a brand's media library. Database only: storage keys never move when folders are renamed or moved. Written only by src/services/media/folders.js."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "uuid": { "type": "string", "unique": true, "required": true },
+    "brand": { "type": "relation", "relation": "manyToOne", "target": "api::brand.brand" },
+    "parentUuid": { "type": "string", "description": "null = top level of the library." },
+    "name": { "type": "string", "required": true, "maxLength": 80 },
+    "siblingKey": { "type": "string", "unique": true, "required": true, "description": "brand:parent:normalized name — no two folders with the same name side by side." },
+    "revision": { "type": "integer", "default": 1, "required": true },
+    "addedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

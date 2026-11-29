@@ -208,6 +208,12 @@ function orderAmount(input, cfg = pricing()) {
     if (ids.length > 200 || new Set(ids).size !== ids.length) return null;
     return (input.planKey ? cfg.plans[input.planKey].monthlySatang : 0) + ids.length * cfg.additionalBrandMonthlySatang;
   }
+  if (input.kind === 'storage_addon') {
+    // Monthly storage packs (plannity-context-storage-quota.md §2): server config only, off until launched.
+    const media = require('../services/media/config').mediaConfig();
+    const pack = media.addonsEnabled ? media.addonPacks.find((p) => p && p.key === input.storagePack) : null;
+    return pack ? pack.priceSatang : null;
+  }
   if (input.kind === 'credits') return Number.isInteger(input.credits) && input.credits >= 1 && input.credits <= 500 ? cfg.aiContentCreditSatang * input.credits : null;
   return null;
 }

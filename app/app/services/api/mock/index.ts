@@ -4,7 +4,7 @@
 // idempotency, optimistic versions, sandbox-only payments) so the UI is
 // built against realistic behaviour. Enabled when NUXT_PUBLIC_DATA_SOURCE=mock.
 
-import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, MediaAsset, MediaPolicy, MediaPlatform } from '~/types'
+import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, AccountStorage, MediaAsset, MediaFolder, MediaPolicy, MediaPlatform, MediaUsage, StorageLevel } from '~/types'
 import { DEFAULT_PRICING, FREE_BRANDS, activePlan, addBillingMonths, brandCoverage, brandCreateErrorFor, featureFlags, nextPeriod, renewalStart, seatCount, slotAssignments } from '~/utils/pricing'
 import { normalizePositions } from '~/utils/positions'
 import { TASK_TRANSITIONS, OPEN_TASK_STATUSES, actorCapabilities, assigneeError, isOverdue, transitionError } from '~/utils/tasks'
@@ -18,7 +18,7 @@ import { buildContentCsv } from '~/utils/csv'
 import { DEFAULT_TIMEZONE, MAX_CAPTION, bangkokToUtc, platformsOf, rollupContent } from '~/utils/destinations'
 import { PLATFORM_META } from '~/utils/content-meta'
 import { ApiError, type DataSource } from '../contract'
-import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
+import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockMediaFolder, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
 import { hashString, mockGenerate, validateDraft } from './llm'
 
 const DB_KEY = 'plannity-mock-db-v3'
@@ -803,7 +803,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         brandAccess(brandId, 'media.read')
         const status = q.status === 'trashed' ? 'trashed' : 'ready'
         const term = q.q?.trim().toLowerCase()
-        let rows = mediaRows().filter((a) => a.brandId === brandId && a.status === status)
+        const inFolder = (a: MockMediaAsset) => status === 'trashed' || !q.folder || q.folder === 'all' || (a.folderId ?? null) === (q.folder === 'root' ? null : q.folder)
+        let rows = mediaRows().filter((a) => a.brandId === brandId && a.status === status && inFolder(a))
           .filter((a) => !q.platform || (q.platform === 'untagged' ? !a.platformTags.length : a.platformTags.includes(q.platform)))
           .filter((a) => !term || a.displayName.toLowerCase().includes(term) || a.filename.toLowerCase().includes(term))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
@@ -816,20 +817,44 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         await net({ latency: 150 })
         const b = brandAccess(brandId, 'media.read')
         const role = roleIn(brandId)
+        const pool = mediaUsage(b.ownerId)
+        const canUpload = roleCan(role, 'media.upload') && !b.archivedAt
+        const isOwner = b.ownerId === uidOf()
         return {
-          uploadsEnabled: true, canUpload: roleCan(role, 'media.upload') && !b.archivedAt, ...MEDIA_RULES,
-          usage: roleCan(role, 'media.usage') ? mediaUsage(b.ownerId) : null,
+          uploadsEnabled: true, canUpload, ...MEDIA_RULES,
+          status: { blockedBy: pool.level === 'full' ? 'QUOTA_EXCEEDED' : null, level: pool.level, availableBytes: canUpload ? pool.availableBytes : null },
+          brandBytes: mediaRows().filter((a) => a.brandId === brandId).reduce((n, a) => n + a.bytes + a.thumbBytes, 0),
+          usage: isOwner ? pool : null, isBillingOwner: isOwner,
         } satisfies MediaPolicy
+      },
+      async accountStorage() {
+        await net({ latency: 180 })
+        const me = uidOf()
+        const pool = mediaUsage(me)
+        const owned = load().brands.filter((b) => b.ownerId === me)
+        const per = (brandId: string, trashed?: boolean) => mediaRows().filter((a) => a.brandId === brandId && (trashed === undefined || (a.status === 'trashed') === trashed))
+        return {
+          ...pool, planEnd: null, baseBytes: pool.limitBytes, grants: [], percent: pool.limitBytes ? Math.round(((pool.usedBytes + pool.reservedBytes) / pool.limitBytes) * 1000) / 10 : 100,
+          nextGrantExpiry: null, trashBytes: mediaRows().filter((a) => a.ownerId === me && a.status === 'trashed').reduce((n, a) => n + a.bytes + a.thumbBytes, 0),
+          brands: owned.map((b) => ({ id: b.id, name: b.name, color: b.color, logoUrl: b.logoUrl ?? null, archived: !!b.archivedAt,
+            bytes: per(b.id).reduce((n, a) => n + a.bytes + a.thumbBytes, 0), trashBytes: per(b.id, true).reduce((n, a) => n + a.bytes + a.thumbBytes, 0), files: per(b.id, false).length })),
+          uploads: { open: pool.level !== 'full', blockedBy: pool.level === 'full' ? 'QUOTA_EXCEEDED' : null },
+          platform: { mode: 'beta_free_guard', paused: false, full: false },
+          thresholds: { warnPercent: 80, criticalPercent: 95 },
+          addons: { enabled: false, packs: [] }, // storage packs aren't sold in the demo
+          trashDays: MEDIA_RULES.trashDays,
+        } satisfies AccountStorage
       },
       async upload(brandId, file, opts = {}) {
         const b = brandAccess(brandId, 'media.upload')
         if (b.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived.')
+        if (opts.folderId && !folderRows().some((f) => f.id === opts.folderId && f.brandId === brandId)) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
         const type = await sniffFile(file)
         if (!type || type === 'image/gif') throw new ApiError(415, 'UNSUPPORTED_TYPE', 'Only JPG, PNG and WebP images can be uploaded.')
         if (file.size > MEDIA_RULES.maxImageBytes) throw new ApiError(413, 'FILE_TOO_LARGE', 'Images can be up to 10 MB.')
         if (!file.size) throw new ApiError(400, 'INVALID_INPUT', 'The file is empty.')
         const usage = mediaUsage(b.ownerId)
-        if (usage.usedBytes + file.size + 256_000 > usage.limitBytes) throw new ApiError(409, 'QUOTA_EXCEEDED', 'Your storage is full.')
+        if (usage.usedBytes + file.size + 256_000 > usage.limitBytes) throw new ApiError(409, 'QUOTA_EXCEEDED', 'Your storage is full. Delete files or add storage to upload more.')
         // "Upload" with progress, cancellable like the real one.
         opts.onState?.('uploading')
         for (let pct = 0; pct <= 100; pct += 20) {
@@ -865,6 +890,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         const row: MockMediaAsset = {
           id, brandId, ownerId: b.ownerId, versionId: `ver_${nextSeq()}`, status: 'ready', displayName: name.replace(/\.[a-z0-9]{2,5}$/i, '') || name,
           filename: name, mime: type, bytes: file.size, thumbBytes: thumb.size, width, height, platformTags: tags, revision: 1, uploadedBy: uidOf(), createdAt: nowISO(), trashedAt: null,
+          folderId: opts.folderId && folderRows().some((f) => f.id === opts.folderId) ? opts.folderId : null,
         }
         mediaRows().push(row)
         logActivity(brandId, 'media.uploaded', 'media', id, name, [{ field: 'file', from: null, to: name }])
@@ -915,7 +941,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
       async restore(assetId) {
         await net({ latency: 200 })
         const a = mediaAccess(assetId, 'media.delete')
-        if (a.status === 'trashed') { a.status = 'ready'; a.trashedAt = null; a.revision++; logActivity(a.brandId, 'media.restored', 'media', a.id, a.displayName); persist() }
+        if (a.status === 'trashed') { a.status = 'ready'; a.trashedAt = null; a.revision++; if (a.folderId && !folderRows().some((f) => f.id === a.folderId)) a.folderId = null; logActivity(a.brandId, 'media.restored', 'media', a.id, a.displayName); persist() }
         return mediaView(a)
       },
       async purge(assetId) {
@@ -931,6 +957,95 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         }
         logActivity(a.brandId, 'media.deleted', 'media', a.id, a.displayName)
         persist()
+      },
+      async folders(brandId) {
+        await net({ latency: 150 })
+        brandAccess(brandId, 'media.read')
+        return folderRows().filter((f) => f.brandId === brandId).sort((a, b) => a.name.localeCompare(b.name)).map(folderView)
+      },
+      async createFolder(brandId, input) {
+        await net({ latency: 200 })
+        const b = brandAccess(brandId, 'media.update')
+        if (b.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived.')
+        const name = folderName(input.name)
+        const parentId = input.parentId ?? null
+        const mine = folderRows().filter((f) => f.brandId === brandId)
+        if (mine.length >= 1000) throw new ApiError(409, 'CONFLICT', 'A brand can have up to 1000 folders.')
+        if (parentId && !mine.some((f) => f.id === parentId)) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
+        if (parentId && folderDepth(parentId) >= 8) throw new ApiError(409, 'CONFLICT', 'Folders can be nested up to 8 levels.', { parentId: 'too_deep' })
+        if (mine.some((f) => f.parentId === parentId && f.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'CONFLICT', 'There is already a folder with this name here.', { name: 'taken' })
+        const f: MockMediaFolder = { id: `fld_${nextSeq()}`, brandId, parentId, name, revision: 1, createdAt: nowISO() }
+        folderRows().push(f)
+        logActivity(brandId, 'media.folder_created', 'media', f.id, name)
+        persist()
+        return folderView(f)
+      },
+      async updateFolder(folderId, patch) {
+        await net({ latency: 200 })
+        const f = folderAccess(folderId, 'media.update')
+        if (patch.revision !== f.revision) throw new ApiError(409, 'CONFLICT', 'This folder was changed by someone else. Reload and try again.')
+        const name = patch.name !== undefined ? folderName(patch.name) : f.name
+        const parentId = patch.parentId !== undefined ? patch.parentId : f.parentId
+        if (parentId) {
+          if (!folderRows().some((x) => x.id === parentId && x.brandId === f.brandId)) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
+          if (folderSubtree(f.id).includes(parentId)) throw new ApiError(409, 'CONFLICT', 'A folder can’t be moved into itself.', { parentId: 'cycle' })
+          const height = Math.max(...folderSubtree(f.id).map((id) => folderDepth(id) - folderDepth(f.id) + 1))
+          if (folderDepth(parentId) + height > 8) throw new ApiError(409, 'CONFLICT', 'Folders can be nested up to 8 levels.', { parentId: 'too_deep' })
+        }
+        if (folderRows().some((x) => x.id !== f.id && x.brandId === f.brandId && x.parentId === parentId && x.name.toLowerCase() === name.toLowerCase())) {
+          throw new ApiError(409, 'CONFLICT', 'There is already a folder with this name here.', { name: 'taken' })
+        }
+        const renamed = name !== f.name
+        const moved = parentId !== f.parentId
+        if (!renamed && !moved) return folderView(f)
+        f.name = name
+        f.parentId = parentId
+        f.revision++
+        logActivity(f.brandId, renamed ? 'media.folder_renamed' : 'media.folder_moved', 'media', f.id, name)
+        persist()
+        return folderView(f)
+      },
+      async deleteFolder(folderId, files) {
+        await net({ latency: 220 })
+        const f = folderAccess(folderId, files === 'trash' ? 'media.delete' : 'media.update')
+        const subtree = folderSubtree(f.id)
+        const inside = mediaRows().filter((a) => a.status === 'ready' && subtree.includes(a.folderId ?? ''))
+        if (inside.length && files !== 'move' && files !== 'trash') {
+          throw new ApiError(409, 'FOLDER_NOT_EMPTY', 'This folder still has files.', { files: String(inside.length) })
+        }
+        const d = load()
+        if (files === 'move') {
+          for (const child of folderRows().filter((x) => x.parentId === f.id)) {
+            let name = child.name
+            for (let i = 2; folderRows().some((x) => x.id !== child.id && x.brandId === f.brandId && x.parentId === f.parentId && x.name.toLowerCase() === name.toLowerCase()); i++) name = `${child.name} (${i})`
+            child.name = name
+            child.parentId = f.parentId
+            child.revision++
+          }
+          for (const a of mediaRows()) if (a.folderId === f.id) a.folderId = f.parentId
+          d.mediaFolders = folderRows().filter((x) => x.id !== f.id)
+        } else {
+          for (const a of mediaRows()) {
+            if (!subtree.includes(a.folderId ?? '')) continue
+            if (files === 'trash' && a.status === 'ready') { a.status = 'trashed'; a.trashedAt = nowISO(); a.revision++ }
+            a.folderId = null
+          }
+          d.mediaFolders = folderRows().filter((x) => !subtree.includes(x.id))
+        }
+        logActivity(f.brandId, 'media.folder_deleted', 'media', f.id, f.name)
+        persist()
+      },
+      async move(brandId, assetIds, folderId) {
+        await net({ latency: 200 })
+        brandAccess(brandId, 'media.update')
+        if (folderId && !folderRows().some((x) => x.id === folderId && x.brandId === brandId)) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
+        const rows = assetIds.map((id) => mediaRows().find((a) => a.id === id && a.brandId === brandId && a.status === 'ready'))
+        if (rows.some((r) => !r)) throw new ApiError(404, 'NOT_FOUND', 'Some files are no longer available. Reload and try again.')
+        const moving = rows.filter((r) => (r!.folderId ?? null) !== folderId) as MockMediaAsset[]
+        for (const r of moving) { r.folderId = folderId; r.revision++ }
+        if (moving.length) logActivity(brandId, 'media.moved', 'media', moving[0]!.id, moving.length === 1 ? moving[0]!.displayName : String(moving.length))
+        persist()
+        return (rows as MockMediaAsset[]).map(mediaView)
       },
     },
 
@@ -1648,6 +1763,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           if (input.planKey === 'studio' && ids.length) fieldError({ brandIds: 'invalid' }) // Studio covers every brand
           if (!input.planKey && !ids.length) fieldError({ brandIds: 'required' })
           amountSatang = (input.planKey ? DEFAULT_PRICING.plans[input.planKey].monthlySatang : 0) + ids.length * DEFAULT_PRICING.additionalBrandMonthlySatang
+        } else if (input.kind === 'storage_addon') {
+          throw new ApiError(409, 'CONFLICT', 'Storage packs are not available yet.') // not sold in the demo
         } else {
           if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 20) fieldError({ quantity: 'invalid' })
           if (planOf(uidOf()).planKey === 'studio') throw new ApiError(409, 'CONFLICT', 'Studio already includes unlimited brands.')
@@ -1988,14 +2105,51 @@ export function createMockSource(getToken: () => string | null | undefined, limi
 
   // ---- media library -------------------------------------------------------
   const MEDIA_RULES = { maxImageBytes: 10_000_000, maxImagePixels: 40_000_000, maxImageSide: 12_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBatch: 20, concurrency: 3, trashDays: 7 }
-  const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 1_000_000_000, team: 10_000_000_000, studio: 30_000_000_000 }
+  const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 100_000_000, team: 5_000_000_000, studio: 20_000_000_000 } // plannity-context-storage-quota.md §2
   function mediaRows(): MockMediaAsset[] {
     return (load().mediaAssets ??= [])
   }
-  function mediaUsage(ownerId: string) {
+  function mediaUsage(ownerId: string): MediaUsage {
     const planKey = planOf(ownerId).planKey
     const usedBytes = mediaRows().filter((a) => a.ownerId === ownerId).reduce((s, a) => s + a.bytes + a.thumbBytes, 0)
-    return { planKey, limitBytes: MEDIA_QUOTA[planKey], usedBytes, reservedBytes: 0 }
+    const limitBytes = MEDIA_QUOTA[planKey]
+    const pct = (usedBytes / limitBytes) * 100
+    const level: StorageLevel = usedBytes >= limitBytes ? 'full' : pct >= 95 ? 'critical' : pct >= 80 ? 'warning' : 'ok'
+    return { planKey, limitBytes, usedBytes, reservedBytes: 0, availableBytes: Math.max(0, limitBytes - usedBytes), overLimit: usedBytes > limitBytes, overByBytes: Math.max(0, usedBytes - limitBytes), level, grantBytes: 0 }
+  }
+  function folderRows(): MockMediaFolder[] {
+    return (load().mediaFolders ??= [])
+  }
+  function folderName(value: string): string {
+    const name = String(value ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f/\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    if (!name) throw new ApiError(400, 'INVALID_INPUT', 'A folder name is required', { name: 'required' })
+    return name
+  }
+  function folderDepth(id: string | null): number {
+    let depth = 0
+    for (let cur = id; cur && depth < 50; depth++) cur = folderRows().find((f) => f.id === cur)?.parentId ?? null
+    return depth
+  }
+  function folderSubtree(id: string): string[] {
+    const out = [id]
+    for (let i = 0; i < out.length; i++) out.push(...folderRows().filter((f) => f.parentId === out[i]).map((f) => f.id))
+    return out
+  }
+  function folderAccess(id: string, perm: Permission): MockMediaFolder {
+    const f = folderRows().find((x) => x.id === id)
+    const b = f ? load().brands.find((x) => x.id === f.brandId) : null
+    const role = f ? roleIn(f.brandId) : null
+    if (!f || !role) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
+    if (!roleCan(role, perm)) throw new ApiError(403, 'FORBIDDEN', 'Your role in this brand does not allow this')
+    if (b?.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived.')
+    return f
+  }
+  function folderView(f: MockMediaFolder): MediaFolder {
+    return {
+      id: f.id, brandId: f.brandId, parentId: f.parentId, name: f.name, revision: f.revision, createdAt: f.createdAt,
+      fileCount: mediaRows().filter((a) => a.status === 'ready' && a.folderId === f.id).length,
+      folderCount: folderRows().filter((x) => x.parentId === f.id).length,
+    }
   }
   function mediaAccess(id: string, perm: Permission): MockMediaAsset {
     const a = mediaRows().find((x) => x.id === id)
@@ -2008,7 +2162,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     const by = load().users.find((u) => u.id === a.uploadedBy)
     return {
       id: a.id, brandId: a.brandId, versionId: a.versionId, status: a.status, displayName: a.displayName, filename: a.filename, mime: a.mime,
-      bytes: a.bytes, width: a.width, height: a.height, platformTags: [...a.platformTags], revision: a.revision, createdAt: a.createdAt,
+      bytes: a.bytes, width: a.width, height: a.height, platformTags: [...a.platformTags], folderId: a.folderId ?? null, revision: a.revision, createdAt: a.createdAt,
       uploadedBy: by ? { id: by.id, name: by.name } : null, trashedAt: a.trashedAt,
       purgeAt: a.trashedAt ? new Date(Date.parse(a.trashedAt) + MEDIA_RULES.trashDays * 86400_000).toISOString() : null,
     }

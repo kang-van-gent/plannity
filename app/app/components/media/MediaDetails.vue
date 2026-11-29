@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArchiveRestore, CheckCircle2, CircleAlert, Download, Loader2, Trash2 } from '@lucide/vue'
+import { ArchiveRestore, CheckCircle2, CircleAlert, Download, Folder, FolderInput, Loader2, Trash2 } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import { MEDIA_PLATFORMS, type MediaAsset, type MediaPlatform } from '~/types'
 
@@ -7,8 +7,8 @@ import { MEDIA_PLATFORMS, type MediaAsset, type MediaPlatform } from '~/types'
  * Details of one library file in a side panel: preview of the original (a
  * short-lived URL fetched on open), rename, platform labels, download, trash.
  */
-const props = defineProps<{ asset: MediaAsset | null; canEdit: boolean; canPurge: boolean; trashDays: number }>()
-const emit = defineEmits<{ close: []; changed: [MediaAsset]; removed: [string] }>()
+const props = defineProps<{ asset: MediaAsset | null; canEdit: boolean; canPurge: boolean; trashDays: number; folderPath?: string | null }>()
+const emit = defineEmits<{ close: []; changed: [MediaAsset]; removed: [string]; move: [MediaAsset] }>()
 const { t, locale } = useLocale()
 const api = useApi()
 const notify = useNotify()
@@ -151,6 +151,15 @@ async function purge() {
               <span>{{ t(`media.fit.${f.p}`) }} — <span :class="f.ok ? 'text-success' : 'text-muted'">{{ f.ok ? t('media.fit.ok') : t('media.fit.off') }}</span></span>
             </li>
           </ul>
+        </div>
+
+        <div v-if="asset.status === 'ready'">
+          <span class="label">{{ t('media.folders.location') }}</span>
+          <div class="flex items-center gap-2 rounded-2xl border border-line px-3 py-2">
+            <Folder class="size-4 shrink-0 text-muted" />
+            <span class="min-w-0 flex-1 truncate text-sm" data-test="asset-folder">{{ folderPath || `${t('media.title')} · ${t('media.folders.topLevel')}` }}</span>
+            <button v-if="editable" type="button" class="btn-ghost btn-sm" data-test="asset-move" @click="emit('move', asset)"><FolderInput class="size-3.5" />{{ t('media.folders.moveTo') }}</button>
+          </div>
         </div>
 
         <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-surface-2 p-4 text-sm">

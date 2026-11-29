@@ -328,6 +328,8 @@ export interface MediaAsset {
   width: number | null
   height: number | null
   platformTags: MediaPlatform[]
+  /** Folder it's in (null = top level of the library). */
+  folderId: string | null
   /** Optimistic concurrency for rename / tags. */
   revision: number
   createdAt: ISODateTime | null
@@ -336,7 +338,31 @@ export interface MediaAsset {
   /** When a trashed file is deleted for good. */
   purgeAt: ISODateTime | null
 }
-export interface MediaUsage { planKey: PlanKey; limitBytes: number; usedBytes: number; reservedBytes: number }
+export type StorageLevel = 'ok' | 'warning' | 'critical' | 'full'
+/** Why a new upload can't start (null = it can). Platform-wide pauses are told apart from a full personal pool. */
+export type UploadBlock = 'QUOTA_EXCEEDED' | 'GLOBAL_STORAGE_LIMIT' | 'UPLOADS_PAUSED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE' | null
+/** The billing owner's pooled storage (decimal bytes). limit = plan + active storage packs. */
+export interface MediaUsage {
+  planKey: PlanKey; limitBytes: number; usedBytes: number; reservedBytes: number
+  availableBytes: number; overLimit: boolean; overByBytes: number; level: StorageLevel; grantBytes: number
+}
+export interface StorageGrant { id: string; packKey: string | null; bytes: number; startsAt: string; expiresAt: string }
+export interface StoragePack { key: string; bytes: number; priceSatang: number }
+/** Settings → Storage: the signed-in user's own pool as a billing owner. */
+export interface AccountStorage extends MediaUsage {
+  planEnd: string | null
+  baseBytes: number
+  grants: StorageGrant[]
+  percent: number
+  nextGrantExpiry: { expiresAt: string; bytes: number; limitAfterBytes: number } | null
+  trashBytes: number
+  brands: { id: string; name: string; color: string; logoUrl: string | null; archived: boolean; bytes: number; trashBytes: number; files: number }[]
+  uploads: { open: boolean; blockedBy: UploadBlock }
+  platform: { mode: string; paused: boolean; full: boolean }
+  thresholds: { warnPercent: number; criticalPercent: number }
+  addons: { enabled: boolean; packs: StoragePack[] }
+  trashDays: number
+}
 export interface MediaPolicy {
   uploadsEnabled: boolean
   /** This member may upload to this brand (role, plan, not archived). */
@@ -348,10 +374,30 @@ export interface MediaPolicy {
   maxBatch: number
   concurrency: number
   trashDays: number
-  /** Pooled storage of the brand's billing owner — owners/admins only (null for others). */
+  /** Can uploads start right now, and roughly how much room is left (room only for uploaders). */
+  status: { blockedBy: UploadBlock; level: StorageLevel; availableBytes: number | null }
+  /** Bytes this brand's files take (trash included). */
+  brandBytes: number
+  /** Pooled storage of the brand's billing owner — only for the billing owner (null for everyone else). */
   usage: MediaUsage | null
+  isBillingOwner: boolean
 }
-export interface MediaListQuery { status?: 'ready' | 'trashed'; platform?: MediaPlatform | 'untagged'; q?: string; cursor?: string | null; limit?: number }
+/** `folder`: a folder id, 'root' (top level) or 'all' (whole library, e.g. for search). */
+export interface MediaListQuery { status?: 'ready' | 'trashed'; folder?: string; platform?: MediaPlatform | 'untagged'; q?: string; cursor?: string | null; limit?: number }
+/** A folder in a brand's media library (database only — files never move in storage). */
+export interface MediaFolder {
+  id: string
+  brandId: string | null
+  /** null = top level. */
+  parentId: string | null
+  name: string
+  revision: number
+  /** Ready files directly inside. */
+  fileCount: number
+  /** Folders directly inside. */
+  folderCount: number
+  createdAt: ISODateTime | null
+}
 export type MediaUploadState = 'reserved' | 'uploading' | 'verifying' | 'ready' | 'failed' | 'expired' | 'cancelled'
 export interface MediaSignedUrl { id: string; url: string | null; expiresAt?: string; filename?: string }
 
@@ -646,10 +692,11 @@ export type PaymentStatus = 'pending' | 'verifying' | 'awaiting_review' | 'paid'
 /** Why the last slip check ended the way it did (Slip2Go), shown to the customer. */
 export type SlipResult = 'paid' | 'receiver_mismatch' | 'amount_mismatch' | 'date_mismatch' | 'not_found' | 'invalid_slip' | 'duplicate' | 'unavailable' | 'unclear' | 'manual'
 
-export type OrderKind = 'credits' | 'plan' | 'brand_addon' | 'renewal'
+export type OrderKind = 'credits' | 'plan' | 'brand_addon' | 'renewal' | 'storage_addon'
 /** What to buy: AI credits, a plan month, new brand slots, or a renewal (plan month + a month for each listed brand) in one payment. */
 export type OrderInput = { kind: 'credits'; credits: number } | { kind: 'plan'; planKey: Exclude<PlanKey, 'solo'> } | { kind: 'brand_addon'; quantity: number }
   | { kind: 'renewal'; planKey: Exclude<PlanKey, 'solo'> | null; brandIds: string[] }
+  | { kind: 'storage_addon'; storagePack: string }
 
 /** Mobile payment hand-off: a short-lived link (shown as a QR on the computer) that opens one order on a phone, no sign-in. */
 export interface PaymentHandoff {
@@ -666,6 +713,9 @@ export interface PaymentOrder {
   quantity: number | null
   /** kind = renewal: brands renewed for a month each. */
   brandIds?: string[]
+  /** kind = storage_addon: the storage pack bought for a month. */
+  storagePack?: string | null
+  storageBytes?: number | null
   amountSatang: number
   currency: 'THB'
   status: PaymentStatus

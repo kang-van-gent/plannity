@@ -4,7 +4,7 @@
 // business operations (credits, generation, payments, export) call custom
 // Strapi controllers listed in README → "Strapi endpoints".
 
-import type { ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
+import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
 import { sniffFile } from '~/utils/images'
 
@@ -171,15 +171,16 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
     },
 
     media: {
-      list: (brandId, q = {}) => call<{ data: MediaAsset[]; nextCursor: string | null }>(`${BFF}/brands/${brandId}/media${qs({ status: q.status, platform: q.platform, q: q.q, cursor: q.cursor, limit: q.limit })}`),
+      list: (brandId, q = {}) => call<{ data: MediaAsset[]; nextCursor: string | null }>(`${BFF}/brands/${brandId}/media${qs({ status: q.status, folder: q.folder, platform: q.platform, q: q.q, cursor: q.cursor, limit: q.limit })}`),
       policy: (brandId) => data<MediaPolicy>(`${BFF}/brands/${brandId}/storage-usage`),
+      accountStorage: () => data<AccountStorage>(`${BFF}/account/storage`),
       async upload(brandId, file, opts = {}) {
         const mime = (await sniffFile(file)) ?? file.type
         type Session = { id: string; state: MediaUploadState; errorCode: string | null; asset: MediaAsset | null }
         type Upload = { url: string; method: 'PUT'; headers: Record<string, string>; expiresAt: string }
         const start = await data<{ session: Session; upload: Upload | null }>(`${BFF}/brands/${brandId}/media/uploads`, {
           method: 'POST',
-          body: { filename: file.name, mime, bytes: file.size, platformTags: opts.platformTags ?? [], idempotencyKey: opts.idempotencyKey ?? crypto.randomUUID().replace(/-/g, '') },
+          body: { filename: file.name, mime, bytes: file.size, platformTags: opts.platformTags ?? [], ...(opts.folderId ? { folderId: opts.folderId } : {}), idempotencyKey: opts.idempotencyKey ?? crypto.randomUUID().replace(/-/g, '') },
         })
         const id = start.session.id
         const cancel = () => { void call(`${BFF}/media/uploads/${id}`, { method: 'DELETE' }).catch(() => {}) }
@@ -221,6 +222,11 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
       trash: (id) => data<MediaAsset>(`${BFF}/media/${id}`, { method: 'DELETE' }),
       restore: (id) => data<MediaAsset>(`${BFF}/media/${id}/restore`, { method: 'POST' }),
       purge: async (id) => { await call(`${BFF}/media/${id}?permanent=true`, { method: 'DELETE' }) },
+      folders: (brandId) => data<MediaFolder[]>(`${BFF}/brands/${brandId}/media/folders`),
+      createFolder: (brandId, input) => data<MediaFolder>(`${BFF}/brands/${brandId}/media/folders`, { method: 'POST', body: input }),
+      updateFolder: (id, patch) => data<MediaFolder>(`${BFF}/media/folders/${id}`, { method: 'PATCH', body: patch }),
+      deleteFolder: async (id, files) => { await call(`${BFF}/media/folders/${id}${qs({ files })}`, { method: 'DELETE' }) },
+      move: (brandId, assetIds, folderId) => data<MediaAsset[]>(`${BFF}/brands/${brandId}/media/move`, { method: 'POST', body: { assetIds, folderId } }),
     },
 
     contents: {

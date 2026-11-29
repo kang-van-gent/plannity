@@ -27,16 +27,18 @@ export function useMediaUploads(brandId: Ref<string>, opts: { concurrency?: numb
   const concurrency = () => Math.max(1, opts.concurrency ?? 3)
   let seq = 0
   const tags = new Map<string, MediaPlatform[]>()
+  const dest = new Map<string, string | null>() // folder each file goes into
 
   const active = computed(() => items.value.filter((i) => i.state === 'uploading' || i.state === 'verifying' || i.state === 'waiting'))
   const busy = computed(() => active.value.length > 0)
   const failed = computed(() => items.value.filter((i) => i.state === 'failed'))
   const done = computed(() => items.value.filter((i) => i.state === 'ready'))
 
-  function add(files: File[], platformTags: MediaPlatform[] = []) {
+  function add(files: File[], platformTags: MediaPlatform[] = [], folderId: string | null = null) {
     for (const file of files) {
       items.value.push({ key: `u${++seq}`, file, name: file.name, size: file.size, previewUrl: URL.createObjectURL(file), state: 'waiting', pct: 0, errorCode: null, asset: null })
       tags.set(`u${seq}`, platformTags)
+      dest.set(`u${seq}`, folderId)
     }
     pump()
   }
@@ -61,6 +63,7 @@ export function useMediaUploads(brandId: Ref<string>, opts: { concurrency?: numb
       try {
         const asset = await api.media.upload(brandId.value, it.file, {
           platformTags: tags.get(it.key) ?? [],
+          folderId: dest.get(it.key) ?? null,
           signal: ctrl.signal,
           onProgress: (pct) => { const x = live(it.key); if (x) x.pct = pct },
           onState: (s) => { const x = live(it.key); if (x && (s === 'uploading' || s === 'verifying')) x.state = s },

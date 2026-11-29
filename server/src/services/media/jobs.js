@@ -108,7 +108,13 @@ async function tick(strapi) {
   }
 }
 
-/** Periodic housekeeping: expire abandoned uploads, empty old trash, prune finished jobs. */
+/**
+ * Periodic housekeeping: expire abandoned uploads, empty old trash, prune finished
+ * jobs, check the storage books (every 6 h; bucket listing daily) and alerts.
+ */
+const RECONCILE_EVERY_MS = 6 * 3600_000;
+const INVENTORY_EVERY_MS = 24 * 3600_000;
+let reconciling = false;
 async function sweep(strapi) {
   const uploads = require('./uploads');
   const library = require('./library');
@@ -117,6 +123,38 @@ async function sweep(strapi) {
   const old = new Date(Date.now() - 14 * 86400_000);
   await strapi.db.query(JOB).deleteMany({ where: { status: 'done', updatedAt: { $lt: old } } });
   if (expired || purged) strapi.log.info(`[media] sweep: ${expired} upload(s) expired, ${purged} trashed file(s) queued for deletion`);
+  await books(strapi);
+  await require('./monitor').check(strapi);
+}
+
+/** Reconciliation when due (never two at once). Drift found → alert. */
+async function books(strapi, { force = false } = {}) {
+  if (reconciling) return;
+  reconciling = true;
+  try {
+    const capacity = require('./capacity');
+    const reconcile = require('./reconcile');
+    const monitor = require('./monitor');
+    const g = await capacity.globalState(strapi);
+    const age = (at) => (at ? Date.now() - Date.parse(at) : Infinity);
+    if (force || age(g.lastReconciledAt) > RECONCILE_EVERY_MS || g.reconcileStatus !== 'ok') {
+      const r = await reconcile.counters(strapi);
+      if (r.status === 'drift' && g.reconcileStatus !== 'drift') {
+        await monitor.send(strapi, 'ACCOUNTING DRIFT — new uploads paused', [
+          ...r.drift.map((d) => `${d.ownerKey}: used ${d.stored.used} → ${d.expected.used}, reserved ${d.stored.reserved} → ${d.expected.reserved}`),
+          'Fix: cd server && node scripts/media-reconcile.js --repair-usage',
+        ]);
+      }
+    }
+    if (force || age(g.inventoryAt) > INVENTORY_EVERY_MS) {
+      const inv = await reconcile.inventory(strapi);
+      if (inv.missing.length && !g.missingObjects) await monitor.send(strapi, `${inv.missing.length} STORED FILE(S) MISSING`, inv.missing.slice(0, 20));
+    }
+  } catch (e) {
+    strapi.log.error(`[media] reconciliation failed: ${e.message}`);
+  } finally {
+    reconciling = false;
+  }
 }
 
 /** Runs a tick soon (after a job is queued) instead of waiting for the timer. */
@@ -150,4 +188,4 @@ async function drain(strapi, { max = 50 } = {}) {
   return max;
 }
 
-module.exports = { register, enqueue, claim, runJob, tick, sweep, kick, start, stop, drain, JOB, backoff };
+module.exports = { register, enqueue, claim, runJob, tick, sweep, books, kick, start, stop, drain, JOB, backoff };

@@ -11,6 +11,7 @@ export function useOrderLabel() {
       const n = o.brandIds?.length ?? o.quantity ?? 0
       return t('plan.item.renewal', { what: [plan, n ? t('plan.noticeBrands', { n }) : ''].filter(Boolean).join(' + ') })
     }
+    if (o.kind === 'storage_addon') return t('settings.storage.packItem', { size: formatStorage(o.storageBytes ?? 0) })
     return t('plan.item.credits', { n: o.credits })
   }
 }

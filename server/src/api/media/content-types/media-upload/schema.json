@@ -23,6 +23,7 @@
     "expectedBytes": { "type": "biginteger", "required": true },
     "expectedMime": { "type": "string", "required": true },
     "reservedBytes": { "type": "biginteger", "required": true },
+    "folderUuid": { "type": "string", "description": "Folder to put the file in once verified (top level if the folder is gone by then)." },
     "platformTags": { "type": "json" },
     "state": { "type": "enumeration", "enum": ["reserved", "uploading", "verifying", "ready", "failed", "expired", "cancelled"], "default": "reserved", "required": true },
     "idempotencyKey": { "type": "string", "unique": true, "required": true, "description": "actorId:client key — one session per key." },

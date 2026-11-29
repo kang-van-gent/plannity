@@ -8,6 +8,9 @@
 const { mediaConfig } = require('./config');
 const uploads = require('./uploads');
 const library = require('./library');
+const folders = require('./folders');
+const capacity = require('./capacity');
+const reconcile = require('./reconcile');
 const jobs = require('./jobs');
 const { storage } = require('./providers');
 
@@ -32,4 +35,4 @@ function health() {
   return { provider: c.provider, ready: c.ready, uploadsEnabled: c.canUpload, problems: c.problems.length };
 }
 
-module.exports = { bootstrap, health, uploads, library, jobs, storage, mediaConfig };
+module.exports = { bootstrap, health, uploads, library, folders, capacity, reconcile, jobs, storage, mediaConfig };
