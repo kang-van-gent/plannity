@@ -1,0 +1,20 @@
+{
+  "kind": "collectionType",
+  "collectionName": "storage_ledger_entries",
+  "info": {
+    "singularName": "storage-ledger",
+    "pluralName": "storage-ledgers",
+    "displayName": "Storage ledger",
+    "description": "Every change to a storage account's used/reserved bytes. eventId is unique, so each change is applied exactly once."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "eventId": { "type": "string", "unique": true, "required": true },
+    "ownerKey": { "type": "string", "required": true },
+    "usedDelta": { "type": "biginteger", "default": "0" },
+    "reservedDelta": { "type": "biginteger", "default": "0" },
+    "reason": { "type": "string" },
+    "ref": { "type": "string" }
+  }
+}

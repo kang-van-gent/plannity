@@ -1,0 +1,35 @@
+{
+  "kind": "collectionType",
+  "collectionName": "media_upload_sessions",
+  "info": {
+    "singularName": "media-upload",
+    "pluralName": "media-uploads",
+    "displayName": "Media upload session",
+    "description": "One direct-to-storage upload: reserved → uploading → verifying → ready | failed | expired | cancelled. Holds the quota reservation until it ends."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "uuid": { "type": "string", "unique": true, "required": true },
+    "actor": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "brand": { "type": "relation", "relation": "manyToOne", "target": "api::brand.brand" },
+    "ownerId": { "type": "integer", "required": true },
+    "storageProvider": { "type": "enumeration", "enum": ["r2", "local"], "required": true },
+    "stagingBucket": { "type": "string", "required": true },
+    "stagingKey": { "type": "string", "unique": true, "required": true },
+    "assetUuid": { "type": "string", "unique": true, "required": true, "description": "Decided up front so a retried verification writes the same final keys." },
+    "versionUuid": { "type": "string", "unique": true, "required": true },
+    "filename": { "type": "string", "maxLength": 200 },
+    "expectedBytes": { "type": "biginteger", "required": true },
+    "expectedMime": { "type": "string", "required": true },
+    "reservedBytes": { "type": "biginteger", "required": true },
+    "platformTags": { "type": "json" },
+    "state": { "type": "enumeration", "enum": ["reserved", "uploading", "verifying", "ready", "failed", "expired", "cancelled"], "default": "reserved", "required": true },
+    "idempotencyKey": { "type": "string", "unique": true, "required": true, "description": "actorId:client key — one session per key." },
+    "expiresAt": { "type": "datetime", "required": true },
+    "urlExpiresAt": { "type": "datetime", "required": true, "description": "Latest signed upload URL expiry; staging cleanup waits for it." },
+    "errorCode": { "type": "string" },
+    "finishedAt": { "type": "datetime" },
+    "stagingReleasedAt": { "type": "datetime", "description": "Staging object deleted and its global budget released (exactly once)." }
+  }
+}

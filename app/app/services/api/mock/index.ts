@@ -4,7 +4,7 @@
 // idempotency, optimistic versions, sandbox-only payments) so the UI is
 // built against realistic behaviour. Enabled when NUXT_PUBLIC_DATA_SOURCE=mock.
 
-import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions } from '~/types'
+import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, MediaAsset, MediaPolicy, MediaPlatform } from '~/types'
 import { DEFAULT_PRICING, FREE_BRANDS, activePlan, addBillingMonths, brandCoverage, brandCreateErrorFor, featureFlags, nextPeriod, renewalStart, seatCount, slotAssignments } from '~/utils/pricing'
 import { normalizePositions } from '~/utils/positions'
 import { TASK_TRANSITIONS, OPEN_TASK_STATUSES, actorCapabilities, assigneeError, isOverdue, transitionError } from '~/utils/tasks'
@@ -18,7 +18,7 @@ import { buildContentCsv } from '~/utils/csv'
 import { DEFAULT_TIMEZONE, MAX_CAPTION, bangkokToUtc, platformsOf, rollupContent } from '~/utils/destinations'
 import { PLATFORM_META } from '~/utils/content-meta'
 import { ApiError, type DataSource } from '../contract'
-import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
+import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
 import { hashString, mockGenerate, validateDraft } from './llm'
 
 const DB_KEY = 'plannity-mock-db-v3'
@@ -791,6 +791,146 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         b.logoUrl = null
         persist()
         return { logoUrl: null }
+      },
+    },
+
+    // --------------------------------------------------------- media library
+    // Same rules as the server (src/services/media): verified images only, pooled
+    // quota per brand owner, trash kept MEDIA_TRASH_DAYS. Files live in IndexedDB.
+    media: {
+      async list(brandId, q = {}) {
+        await net({ latency: 200 })
+        brandAccess(brandId, 'media.read')
+        const status = q.status === 'trashed' ? 'trashed' : 'ready'
+        const term = q.q?.trim().toLowerCase()
+        let rows = mediaRows().filter((a) => a.brandId === brandId && a.status === status)
+          .filter((a) => !q.platform || (q.platform === 'untagged' ? !a.platformTags.length : a.platformTags.includes(q.platform)))
+          .filter((a) => !term || a.displayName.toLowerCase().includes(term) || a.filename.toLowerCase().includes(term))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+        const limit = Math.min(60, q.limit ?? 40)
+        const start = q.cursor ? rows.findIndex((a) => a.id === q.cursor) + 1 : 0
+        rows = rows.slice(start)
+        return { data: rows.slice(0, limit).map(mediaView), nextCursor: rows.length > limit ? rows[limit - 1]!.id : null }
+      },
+      async policy(brandId) {
+        await net({ latency: 150 })
+        const b = brandAccess(brandId, 'media.read')
+        const role = roleIn(brandId)
+        return {
+          uploadsEnabled: true, canUpload: roleCan(role, 'media.upload') && !b.archivedAt, ...MEDIA_RULES,
+          usage: roleCan(role, 'media.usage') ? mediaUsage(b.ownerId) : null,
+        } satisfies MediaPolicy
+      },
+      async upload(brandId, file, opts = {}) {
+        const b = brandAccess(brandId, 'media.upload')
+        if (b.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived.')
+        const type = await sniffFile(file)
+        if (!type || type === 'image/gif') throw new ApiError(415, 'UNSUPPORTED_TYPE', 'Only JPG, PNG and WebP images can be uploaded.')
+        if (file.size > MEDIA_RULES.maxImageBytes) throw new ApiError(413, 'FILE_TOO_LARGE', 'Images can be up to 10 MB.')
+        if (!file.size) throw new ApiError(400, 'INVALID_INPUT', 'The file is empty.')
+        const usage = mediaUsage(b.ownerId)
+        if (usage.usedBytes + file.size + 256_000 > usage.limitBytes) throw new ApiError(409, 'QUOTA_EXCEEDED', 'Your storage is full.')
+        // "Upload" with progress, cancellable like the real one.
+        opts.onState?.('uploading')
+        for (let pct = 0; pct <= 100; pct += 20) {
+          if (opts.signal?.aborted) throw new DOMException('Upload cancelled', 'AbortError')
+          opts.onProgress?.(pct)
+          await new Promise((r) => setTimeout(r, 60 + Math.random() * 90))
+        }
+        opts.onState?.('verifying')
+        await net({ latency: 300, canFail: false })
+        let bmp: ImageBitmap
+        try { bmp = await createImageBitmap(file) } catch { throw new ApiError(422, 'INVALID_MEDIA', 'This image is damaged or could not be read.') }
+        const { width, height } = bmp
+        if (width > MEDIA_RULES.maxImageSide || height > MEDIA_RULES.maxImageSide || width * height > MEDIA_RULES.maxImagePixels) {
+          bmp.close()
+          throw new ApiError(422, 'INVALID_MEDIA', 'This image is too large.')
+        }
+        const scale = Math.min(1, 480 / Math.max(width, height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(width * scale))
+        canvas.height = Math.max(1, Math.round(height * scale))
+        canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+        bmp.close()
+        const thumb = await new Promise<Blob>((resolve) => canvas.toBlob((x) => resolve(x ?? new Blob()), 'image/webp', 0.8))
+        const id = `med_${nextSeq()}`
+        try {
+          await idbDo('readwrite', (st) => st.put(file.slice(0, file.size, type), `media_${id}`))
+          await idbDo('readwrite', (st) => st.put(thumb, `mediathumb_${id}`))
+        } catch {
+          throw new ApiError(507, 'STORAGE_UNAVAILABLE', 'Could not save the image (browser storage is full or unavailable).')
+        }
+        const name = file.name.replace(/[\\/]/g, '').slice(0, 120) || 'image'
+        const tags = [...new Set(opts.platformTags ?? [])]
+        const row: MockMediaAsset = {
+          id, brandId, ownerId: b.ownerId, versionId: `ver_${nextSeq()}`, status: 'ready', displayName: name.replace(/\.[a-z0-9]{2,5}$/i, '') || name,
+          filename: name, mime: type, bytes: file.size, thumbBytes: thumb.size, width, height, platformTags: tags, revision: 1, uploadedBy: uidOf(), createdAt: nowISO(), trashedAt: null,
+        }
+        mediaRows().push(row)
+        logActivity(brandId, 'media.uploaded', 'media', id, name, [{ field: 'file', from: null, to: name }])
+        persist()
+        opts.onState?.('ready')
+        return mediaView(row)
+      },
+      async readUrls(items) {
+        await net({ latency: 80, canFail: false })
+        return Promise.all(items.slice(0, 60).map(async (it) => {
+          const a = mediaRows().find((x) => x.id === it.id)
+          if (!a || !roleCan(roleIn(a.brandId), 'media.read')) return { id: it.id, url: null }
+          const key = it.variant === 'original' ? `media_${a.id}` : `mediathumb_${a.id}`
+          return { id: a.id, url: await blobUrl(key), expiresAt: new Date(Date.now() + 300_000).toISOString() }
+        }))
+      },
+      async downloadUrl(asset) {
+        await net({ latency: 120 })
+        const a = mediaAccess(asset.id, 'media.read')
+        const url = await blobUrl(`media_${a.id}`)
+        if (!url) throw new ApiError(404, 'NOT_FOUND', 'This file is no longer available.')
+        return { url, filename: a.displayName + ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[a.mime] ?? '') }
+      },
+      async update(assetId, patch) {
+        await net({ latency: 200 })
+        const a = mediaAccess(assetId, 'media.update')
+        if (a.status !== 'ready') throw new ApiError(409, 'CONFLICT', 'Restore this file before editing it.')
+        if (patch.revision !== a.revision) throw new ApiError(409, 'CONFLICT', 'This file was changed by someone else. Reload and try again.')
+        const changes: ActivityChange[] = []
+        if (patch.displayName !== undefined) {
+          const name = patch.displayName.replace(/[\u0000-\u001f"<>|:*?%;\\/]/g, '').trim().slice(0, 120)
+          if (!name) throw new ApiError(400, 'INVALID_INPUT', 'Name is required', { displayName: 'required' })
+          if (name !== a.displayName) { changes.push({ field: 'displayName', from: a.displayName, to: name }); a.displayName = name }
+        }
+        if (patch.platformTags !== undefined) {
+          const tags = [...new Set(patch.platformTags)] as MediaPlatform[]
+          if (tags.join() !== a.platformTags.join()) { changes.push({ field: 'platformTags', from: a.platformTags, to: tags }); a.platformTags = tags }
+        }
+        if (changes.length) { a.revision++; logActivity(a.brandId, 'media.updated', 'media', a.id, a.displayName, changes); persist() }
+        return mediaView(a)
+      },
+      async trash(assetId) {
+        await net({ latency: 200 })
+        const a = mediaAccess(assetId, 'media.delete')
+        if (a.status === 'ready') { a.status = 'trashed'; a.trashedAt = nowISO(); a.revision++; logActivity(a.brandId, 'media.trashed', 'media', a.id, a.displayName); persist() }
+        return mediaView(a)
+      },
+      async restore(assetId) {
+        await net({ latency: 200 })
+        const a = mediaAccess(assetId, 'media.delete')
+        if (a.status === 'trashed') { a.status = 'ready'; a.trashedAt = null; a.revision++; logActivity(a.brandId, 'media.restored', 'media', a.id, a.displayName); persist() }
+        return mediaView(a)
+      },
+      async purge(assetId) {
+        await net({ latency: 250 })
+        const a = mediaAccess(assetId, 'media.purge')
+        if (a.status !== 'trashed') throw new ApiError(409, 'CONFLICT', 'Move the file to the trash first.')
+        const d = load()
+        d.mediaAssets = mediaRows().filter((x) => x.id !== a.id)
+        for (const key of [`media_${a.id}`, `mediathumb_${a.id}`]) {
+          await idbDo('readwrite', (st) => st.delete(key)).catch(() => {})
+          const url = objectUrls.get(key)
+          if (url) { URL.revokeObjectURL(url); objectUrls.delete(key) }
+        }
+        logActivity(a.brandId, 'media.deleted', 'media', a.id, a.displayName)
+        persist()
       },
     },
 
@@ -1846,8 +1986,45 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     return rows.map(contentView)
   }
 
+  // ---- media library -------------------------------------------------------
+  const MEDIA_RULES = { maxImageBytes: 10_000_000, maxImagePixels: 40_000_000, maxImageSide: 12_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBatch: 20, concurrency: 3, trashDays: 7 }
+  const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 1_000_000_000, team: 10_000_000_000, studio: 30_000_000_000 }
+  function mediaRows(): MockMediaAsset[] {
+    return (load().mediaAssets ??= [])
+  }
+  function mediaUsage(ownerId: string) {
+    const planKey = planOf(ownerId).planKey
+    const usedBytes = mediaRows().filter((a) => a.ownerId === ownerId).reduce((s, a) => s + a.bytes + a.thumbBytes, 0)
+    return { planKey, limitBytes: MEDIA_QUOTA[planKey], usedBytes, reservedBytes: 0 }
+  }
+  function mediaAccess(id: string, perm: Permission): MockMediaAsset {
+    const a = mediaRows().find((x) => x.id === id)
+    const role = a ? roleIn(a.brandId) : null
+    if (!a || !role) throw new ApiError(404, 'NOT_FOUND', 'File not found')
+    if (!roleCan(role, perm)) throw new ApiError(403, 'FORBIDDEN', 'Your role in this brand does not allow this')
+    return a
+  }
+  function mediaView(a: MockMediaAsset): MediaAsset {
+    const by = load().users.find((u) => u.id === a.uploadedBy)
+    return {
+      id: a.id, brandId: a.brandId, versionId: a.versionId, status: a.status, displayName: a.displayName, filename: a.filename, mime: a.mime,
+      bytes: a.bytes, width: a.width, height: a.height, platformTags: [...a.platformTags], revision: a.revision, createdAt: a.createdAt,
+      uploadedBy: by ? { id: by.id, name: by.name } : null, trashedAt: a.trashedAt,
+      purgeAt: a.trashedAt ? new Date(Date.parse(a.trashedAt) + MEDIA_RULES.trashDays * 86400_000).toISOString() : null,
+    }
+  }
+  async function blobUrl(key: string): Promise<string | null> {
+    const hit = objectUrls.get(key)
+    if (hit) return hit
+    const blob = await idbDo<Blob | undefined>('readonly', (st) => st.get(key)).catch(() => undefined)
+    if (!blob) return null
+    const url = URL.createObjectURL(blob)
+    objectUrls.set(key, url)
+    return url
+  }
+
   // ---- activity log (append-only, written here only) ----------------------
-  function logActivity(brandId: string, action: string | null, entityType: 'brand' | 'content' | 'member', entityId: string, entityTitle: string | null, changes: ActivityChange[] = []) {
+  function logActivity(brandId: string, action: string | null, entityType: 'brand' | 'content' | 'member' | 'media', entityId: string, entityTitle: string | null, changes: ActivityChange[] = []) {
     if (!action) return
     const u = currentUser()
     load().activity.push({ id: `a_${nextSeq()}`, brandId, actorId: u.id, actorName: u.name, action, entityType, entityId, entityTitle, changes, createdAt: nowISO() })

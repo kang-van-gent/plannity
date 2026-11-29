@@ -74,7 +74,7 @@ const en: Messages = {
   activity: {
     tab: 'Activity', title: 'Activity', subtitle: 'Who did what, and when, in {brand}.', postTitle: 'Post activity',
     empty: 'No activity yet', emptyBody: 'Changes to this brand and its content will show up here.',
-    filters: { all: 'All', brand: 'Brand', content: 'Content', member: 'Team' },
+    filters: { all: 'All', brand: 'Brand', content: 'Content', member: 'Team', media: 'Media' },
     loadMore: 'Load more', today: 'Today', yesterday: 'Yesterday', changes: '{n} changes', emptyValue: 'empty', open: 'Open post',
     actions: {
       brand_created: 'created the brand', brand_updated: 'edited brand details', brand_archived: 'archived the brand', brand_restored: 'restored the brand',
@@ -93,6 +93,8 @@ const en: Messages = {
       content_platform_unpublished: 'marked “{title}” as not posted on a platform',
       social_connected: 'connected {title}', social_disconnected: 'disconnected {title}',
       member_removed: 'removed {title} from the brand', member_left: 'left the brand', unknown: 'made a change',
+      media_uploaded: 'uploaded “{title}” to the media library', media_updated: 'edited “{title}” in the media library', media_trashed: 'moved “{title}” to the trash',
+      media_restored: 'restored “{title}” from the trash', media_deleted: 'deleted “{title}” for good',
     },
     fields: {
       title: 'Title', concept: 'Concept', pillar: 'Pillar', objective: 'Objective', platform: 'Platform', format: 'Format', hook: 'Hook',
@@ -104,6 +106,7 @@ const en: Messages = {
       profile_platforms: 'Platforms', profile_guidelines: 'Brand guidelines', profile_forbiddenWords: 'Forbidden words/claims', profile_competitors: 'Competitors',
       profile_pillars: 'Content pillars', profile_ctaPreferences: 'Preferred CTAs', profile_goals: 'Main goals',
       positions: 'Positions', assignee: 'Assigned to', dueDate: 'Due date', taskStatus: 'Task',
+      file: 'File', displayName: 'File name', platformTags: 'Made for',
     },
   },
   positions: {
@@ -186,6 +189,37 @@ const en: Messages = {
     events: { assigned: 'assigned it', reassigned: 'reassigned it', updated: 'edited it', start: 'started work', submit: 'submitted for review', approve: 'approved it', request_changes: 'asked for changes', cancel: 'cancelled it' },
   },
 
+  media: {
+    tab: 'Media', title: 'Media library', subtitle: 'Images for {brand}: private to the team, ready to reuse in any post.',
+    upload: 'Upload images', drop: 'Drop images here, or choose files', dropHere: 'Drop to upload',
+    rules: 'JPG, PNG or WebP · up to {mb} MB each · {n} at a time',
+    storage: 'Storage', storageOf: '{used} of {limit}', storageShared: 'Shared by every brand on the {plan} plan', storageFull: 'Storage is full — delete files or upgrade to upload more.', storageAlmost: 'Almost full',
+    disabled: 'Uploading to the media library isn’t turned on yet. Existing files can still be viewed and downloaded.',
+    viewOnly: 'You can view and download files. Your role can’t upload.', archived: 'This brand is archived, so nothing new can be uploaded.',
+    privateNote: 'Files are private to this brand’s team. Image links expire after a few minutes.',
+    queue: {
+      title: 'Uploads', waiting: 'Waiting…', uploading: 'Uploading {pct}%', verifying: 'Checking the image…', ready: 'Added', failed: 'Failed', cancelled: 'Cancelled',
+      retry: 'Retry', retryFailed: 'Retry failed', cancel: 'Cancel', clear: 'Clear finished', summary: '{done} of {total} added',
+    },
+    tooMany: 'Up to {n} files at a time — the first {n} were added.', leaveConfirm: 'Uploads are still running. Leave and cancel them?',
+    library: 'Library', trash: 'Trash', search: 'Search by name', untagged: 'No platform',
+    empty: 'No images yet', emptyBody: 'Upload product shots, designs and photos once, then reuse them in any post.',
+    emptyFiltered: 'Nothing matches', emptyFilteredBody: 'Try another platform or search.',
+    emptyTrash: 'Trash is empty', emptyTrashBody: 'Deleted files stay here for {n} days, then they’re removed for good.',
+    loadMore: 'Load more', count: '{n} files',
+    details: 'File details', name: 'Name', platforms: 'Made for', platformsHint: 'A label to help you find files — it doesn’t limit where they can be posted.',
+    info: { size: 'Size', dimensions: 'Dimensions', type: 'Type', uploaded: 'Uploaded', by: 'by {name}' },
+    fit: { facebook: 'Facebook feed · 1:1 recommended', instagram: 'Instagram feed · 4:5 recommended', tiktok: 'TikTok · 9:16 recommended', ok: 'Fits', off: 'Different shape — may be cropped' },
+    save: 'Save', saved: 'Saved', download: 'Download original', preview: 'Open preview', close: 'Close',
+    toTrash: 'Move to trash', trashConfirm: 'Move to trash?', trashConfirmBody: '{name} stays in the trash for {n} days and still counts toward storage.', trashed: 'Moved to trash',
+    restore: 'Restore', restored: 'Restored', inTrash: 'In the trash', purgeOn: 'Deleted for good on {date}',
+    deleteForever: 'Delete forever', deleteConfirm: 'Delete this file for good?', deleteConfirmBody: '{name} will be removed from storage. This can’t be undone.', deleted: 'Deleted',
+    errors: {
+      QUOTA_EXCEEDED: 'Storage is full', UNSUPPORTED_TYPE: 'Only JPG, PNG or WebP', FILE_TOO_LARGE: 'Larger than {mb} MB', INVALID_MEDIA: 'Damaged or unsupported image',
+      SIZE_MISMATCH: 'Upload didn’t finish — try again', UPLOAD_EXPIRED: 'Took too long — try again', PROCESSING_FAILED: 'Couldn’t be checked — try again',
+      STORAGE_UNAVAILABLE: 'Storage unavailable — try again', RATE_LIMITED: 'Too many uploads — wait a moment', FORBIDDEN: 'Not allowed', UPLOADS_DISABLED: 'Uploads are off', generic: 'Upload failed',
+    },
+  },
   channels: {
     tab: 'Social channels', title: 'Social channels', subtitle: 'Connect accounts so Plannity can post for this brand.',
     notConnected: 'Not connected', locked: 'Locked', connectSoon: 'Connect · coming soon', connectLocked: 'Team & Studio',
@@ -385,6 +419,8 @@ const en: Messages = {
       EMAIL_MISMATCH: 'Different account', LAST_OWNER: 'A brand needs an owner', FILE_TYPE: 'Unsupported file',
       FILE_TOO_LARGE: 'File too large', TOO_MANY_IMAGES: 'Too many images', STORAGE: 'Upload failed',
       PLAN_REQUIRED: 'Needs a Team or Studio plan', BRAND_LIMIT: 'No free brand slot',
+      QUOTA_EXCEEDED: 'Storage is full', UNSUPPORTED_TYPE: 'Unsupported file', INVALID_MEDIA: 'Damaged or unsupported image', UPLOAD_EXPIRED: 'Upload expired',
+      UPLOADS_DISABLED: 'Uploads are off', STORAGE_UNAVAILABLE: 'Storage unavailable', PROCESSING_FAILED: 'Couldn’t check the file', SIZE_MISMATCH: 'Upload incomplete',
     },
     generic: 'Something went wrong', loadFailed: "Couldn't load this", notFound: "Not found, or you don't have access",
     insufficientCredits: 'Not enough credits', insufficientCreditsHint: 'Top up and try again — nothing was charged',

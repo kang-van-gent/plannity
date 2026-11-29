@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, FileText, History, Store, Users } from '@lucide/vue'
+import { ArrowRight, FileText, History, Images, Store, Users } from '@lucide/vue'
 import type { ActivityChange, ActivityEntityType, ActivityEntry } from '~/types'
 
 // "Who did what, when" for a brand — or one post (entityId). Read-only: the
@@ -33,7 +33,7 @@ defineExpose({ reload: () => load(1) })
 
 // ---- rendering -------------------------------------------------------------
 const key = (s: string) => s.replace(/\./g, '_')
-const ICON: Record<ActivityEntityType, unknown> = { brand: Store, content: FileText, member: Users }
+const ICON: Record<ActivityEntityType, unknown> = { brand: Store, content: FileText, member: Users, media: Images }
 function sentence(e: ActivityEntry) {
   const k = `activity.actions.${key(e.action)}`
   const s = t(k, { title: e.entityTitle ?? '' })

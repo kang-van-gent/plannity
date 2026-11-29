@@ -9,9 +9,13 @@ const BRAND_ROLES = ['owner', 'admin', 'editor', 'viewer'];
 /** Roles that can be given through an invitation (ownership is never invited). */
 const INVITABLE_ROLES = ['admin', 'editor', 'viewer'];
 
-const READ = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read'];
-const EDIT = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete'];
-const MANAGE = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove'];
+const READ = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read'];
+const EDIT = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete',
+  // Media library: upload, rename/tag, move to trash and restore.
+  'media.upload', 'media.update', 'media.delete'];
+const MANAGE = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove',
+  // Media: delete for good, and see the owner's pooled storage usage.
+  'media.purge', 'media.usage'];
 
 const MATRIX = {
   owner: new Set([...READ, ...EDIT, ...MANAGE, 'brand.delete']),

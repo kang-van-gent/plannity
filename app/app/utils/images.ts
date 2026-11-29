@@ -44,3 +44,12 @@ export function safeFilename(name: string): string {
   const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim()
   return cleaned.slice(-120) || 'image'
 }
+
+/** Storage sizes in decimal units, as plans are sold (1 GB = 1,000,000,000 bytes). */
+export function formatStorage(n: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let v = Math.max(0, n)
+  let i = 0
+  while (v >= 1000 && i < units.length - 1) { v /= 1000; i++ }
+  return `${i === 0 ? v : v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`
+}

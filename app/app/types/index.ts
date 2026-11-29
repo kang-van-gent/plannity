@@ -276,7 +276,7 @@ export interface MyInvitation {
 }
 
 // ---- Activity log ------------------------------------------------------------
-export type ActivityEntityType = 'brand' | 'content' | 'member'
+export type ActivityEntityType = 'brand' | 'content' | 'member' | 'media'
 export interface ActivityChange { field: string; from: unknown; to: unknown }
 /** Append-only "who did what, when" entry, written by the server. */
 export interface ActivityEntry {
@@ -309,6 +309,51 @@ export interface ContentImage {
   thumbnailUrl: string
   createdAt: ISODateTime
 }
+
+// ---- Media library (private object storage) ---------------------------------
+export type MediaPlatform = 'facebook' | 'instagram' | 'tiktok'
+export const MEDIA_PLATFORMS: MediaPlatform[] = ['facebook', 'instagram', 'tiktok']
+export type MediaStatus = 'ready' | 'trashed' | 'deleting'
+/** A verified image in a brand's library. Never carries a URL: ask for a short-lived one. */
+export interface MediaAsset {
+  id: string
+  brandId: string | null
+  /** The exact, immutable file (a replacement would be a new version). */
+  versionId: string | null
+  status: MediaStatus
+  displayName: string
+  filename: string | null
+  mime: string | null
+  bytes: number
+  width: number | null
+  height: number | null
+  platformTags: MediaPlatform[]
+  /** Optimistic concurrency for rename / tags. */
+  revision: number
+  createdAt: ISODateTime | null
+  uploadedBy: { id: string; name: string } | null
+  trashedAt: ISODateTime | null
+  /** When a trashed file is deleted for good. */
+  purgeAt: ISODateTime | null
+}
+export interface MediaUsage { planKey: PlanKey; limitBytes: number; usedBytes: number; reservedBytes: number }
+export interface MediaPolicy {
+  uploadsEnabled: boolean
+  /** This member may upload to this brand (role, plan, not archived). */
+  canUpload: boolean
+  maxImageBytes: number
+  maxImagePixels: number
+  maxImageSide: number
+  allowedTypes: string[]
+  maxBatch: number
+  concurrency: number
+  trashDays: number
+  /** Pooled storage of the brand's billing owner — owners/admins only (null for others). */
+  usage: MediaUsage | null
+}
+export interface MediaListQuery { status?: 'ready' | 'trashed'; platform?: MediaPlatform | 'untagged'; q?: string; cursor?: string | null; limit?: number }
+export type MediaUploadState = 'reserved' | 'uploading' | 'verifying' | 'ready' | 'failed' | 'expired' | 'cancelled'
+export interface MediaSignedUrl { id: string; url: string | null; expiresAt?: string; filename?: string }
 
 export type BrandInput = Pick<Brand, 'name' | 'color'> & { profile: BrandProfile }
 

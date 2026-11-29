@@ -13,10 +13,11 @@ export type Permission =
   | 'content.read' | 'content.create' | 'content.update' | 'content.delete'
   | 'contentImage.read' | 'contentImage.upload' | 'contentImage.replace' | 'contentImage.delete'
   | 'calendar.read'
+  | 'media.read' | 'media.upload' | 'media.update' | 'media.delete' | 'media.purge' | 'media.usage'
 
-const READ: Permission[] = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read']
-const EDIT: Permission[] = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete']
-const MANAGE: Permission[] = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove']
+const READ: Permission[] = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read']
+const EDIT: Permission[] = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete', 'media.upload', 'media.update', 'media.delete']
+const MANAGE: Permission[] = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove', 'media.purge', 'media.usage']
 
 const MATRIX: Record<BrandRole, ReadonlySet<Permission>> = {
   owner: new Set([...READ, ...EDIT, ...MANAGE, 'brand.delete']),

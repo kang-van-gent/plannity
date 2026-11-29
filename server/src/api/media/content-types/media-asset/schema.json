@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "media_assets",
+  "info": {
+    "singularName": "media-asset",
+    "pluralName": "media-assets",
+    "displayName": "Media asset",
+    "description": "A brand's library image. Bytes live in private object storage (R2) as immutable versions; this row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-cloudflare-r2.md §5)."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "uuid": { "type": "string", "unique": true, "required": true, "description": "Public id; also part of the object keys." },
+    "brand": { "type": "relation", "relation": "manyToOne", "target": "api::brand.brand" },
+    "ownerId": { "type": "integer", "required": true, "description": "Billing owner (brand.owner) whose storage pool pays for it." },
+    "displayName": { "type": "string", "maxLength": 200 },
+    "originalFilename": { "type": "string", "maxLength": 200 },
+    "status": { "type": "enumeration", "enum": ["processing", "ready", "quarantined", "trashed", "deleting", "deleted", "error"], "default": "ready", "required": true },
+    "currentVersionUuid": { "type": "string" },
+    "versions": { "type": "relation", "relation": "oneToMany", "target": "api::media.media-version", "mappedBy": "asset" },
+    "platformTags": { "type": "json", "description": "facebook | instagram | tiktok — what it is meant for, not a validation." },
+    "revision": { "type": "integer", "default": 1, "required": true, "description": "Optimistic concurrency for rename/tags." },
+    "uploadedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "trashedAt": { "type": "datetime" },
+    "deletedAt": { "type": "datetime" }
+  }
+}

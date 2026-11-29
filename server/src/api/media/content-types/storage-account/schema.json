@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "storage_accounts",
+  "info": {
+    "singularName": "storage-account",
+    "pluralName": "storage-accounts",
+    "displayName": "Storage account",
+    "description": "Pooled media storage of a billing owner (ownerKey user:<id>), plus one 'global' row for the operational budget. Changed only by src/services/media/quota.js with a ledger entry — do not edit by hand."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-type-builder": { "visible": false } },
+  "attributes": {
+    "ownerKey": { "type": "string", "unique": true, "required": true },
+    "limitBytes": { "type": "biginteger", "default": "0" },
+    "usedBytes": { "type": "biginteger", "default": "0" },
+    "reservedBytes": { "type": "biginteger", "default": "0" },
+    "policyVersion": { "type": "string" }
+  }
+}

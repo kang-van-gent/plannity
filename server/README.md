@@ -53,6 +53,83 @@ Also needed: SQL migrations for the constraints the schema can't express:
 - unique `(job, ordinal)` on generation items
 - the indexes from spec §16
 
+## Media library storage (Cloudflare R2)
+
+Spec: `plannity-context-cloudflare-r2.md`. Code: `src/services/media/`, routes in `src/api/media/`. Brand library images go **directly from the browser to a private bucket**: no image bytes pass through Nuxt or Strapi. They are verified, then shown and downloaded only through URLs that expire after 5 minutes. Existing post images, logos, avatars and payment slips are unchanged; they still use Strapi's upload plugin. Migrating them is a separate branch.
+
+**How an upload works**
+
+- `POST /brands/:brandId/media/uploads` reserves quota and returns a signed PUT URL. The signature covers Content-Type, Content-Length and `If-None-Match: *`.
+- The browser PUTs the file straight to the quarantine bucket.
+- `POST /media/uploads/:id/complete` queues a **durable** `verify` job in `storage_jobs`.
+- The worker reads the real bytes, then checks:
+  - exact size, magic bytes and a full decode with sharp;
+  - pixel and side limits;
+  - no animation or SVG.
+- It then writes an immutable original and a WebP thumbnail with `If-None-Match`. Retries accept only an identical object.
+- In one transaction it creates the asset and version rows and moves the reserved bytes to used.
+- Staging files are deleted once their upload URL has expired.
+- Abandoned uploads expire, and trash is purged after `MEDIA_TRASH_DAYS`.
+
+**Quota accounting**
+
+- Quota is pooled per billing owner (`brand.owner`), plus one `global` budget row in `storage_accounts`.
+- Every change is a conditional SQL update plus a `storage_ledger_entries` row with a unique `eventId`. Retries and repeated requests therefore settle exactly once.
+
+**Routes** (all brand-role checked; ids from other brands return 404)
+
+| Route | Notes |
+|---|---|
+| `GET /brands/:brandId/media` | `status`, `platform`, `q`, `cursor`, `limit`; never includes URLs |
+| `GET /brands/:brandId/storage-usage` | |
+| `POST /brands/:brandId/media/uploads` | |
+| `GET /media/uploads/:id` | |
+| `POST /media/uploads/:id/url` | |
+| `POST /media/uploads/:id/complete` | |
+| `DELETE /media/uploads/:id` | |
+| `POST /media/read-urls` | |
+| `PATCH /media/:assetId` | |
+| `DELETE /media/:assetId[?permanent=true]` | |
+| `POST /media/:assetId/restore` | |
+| `GET /media/:assetId/versions/:versionId/read-url` | |
+| `GET /media/:assetId/versions/:versionId/download` | |
+
+For trusted backend code only (the publisher), `library.issueProviderReadUrl({ versionId, ttlSeconds })`.
+
+**Roles**
+
+| Who | Can do |
+|---|---|
+| Editors and up | upload, rename/tag, move to trash, restore |
+| Owners and admins | delete for good; see pooled usage |
+| Viewers | view and download |
+
+**Turning it on (operator)**
+
+1. In Cloudflare, enable R2 (Standard). Create **private** buckets per environment, e.g. `plannity-media-prod` and `plannity-upload-quarantine-prod`. Keep r2.dev and public domains off.
+2. Create a bucket-scoped *Object Read & Write* API token per environment.
+3. CORS on the quarantine bucket, exact origin only:
+   ```json
+   [{"AllowedOrigins":["https://plannity.space"],"AllowedMethods":["PUT"],"AllowedHeaders":["Content-Type","If-None-Match"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3600}]
+   ```
+   No CORS is needed on the media bucket: images are loaded with `<img>`, and downloads are navigations.
+4. Add a lifecycle rule on the quarantine bucket, prefix `tmp/`: delete after 1 day. This is only a fallback; the worker cleans up itself. Turn on billing notifications.
+5. Run the real-bucket checks against a **test** bucket:
+   ```bash
+   R2_TEST_ENDPOINT=… R2_TEST_ACCESS_KEY_ID=… R2_TEST_SECRET_ACCESS_KEY=… R2_TEST_BUCKET=… node --test test/r2.integration.test.js
+   ```
+6. In the Strapi admin, open **Content Manager → App settings** and fill in the fields below, then save. Changes apply at once, with no restart. Empty fields fall back to `server/.env` (see `.env.example`).
+   - *Media storage provider*: `r2`
+   - *R2 account id*, *R2 access key id* and *R2 secret access key*. The secret is encrypted on save, which needs `SOCIAL_TOKEN_KEY` in `.env`.
+   - *R2 media bucket* and *R2 quarantine bucket*
+   - Optional sizes: *media max image MB*, *media quota … GB*, *media global budget GB*, *media trash days*
+   - *Media upload enabled*: turn it on last.
+
+   The API log then says `[media] uploads on (r2: …)`. If something is missing, it names the field and uploads stay off; there is no local fallback.
+7. Run `node scripts/media-reconcile.js` daily. It compares usage with versions and sessions, and the bucket with database keys. It is report-only; `--repair-usage` fixes totals through the ledger. It never deletes objects.
+
+**Local development:** in App settings set *Media storage provider* to `local` and turn on *Media upload enabled*. You can instead put `MEDIA_UPLOAD_ENABLED=true` and `MEDIA_STORAGE_PROVIDER=local` in `.env`. Files go to `server/.private/media` and are served through signed, expiring `/api/media/local/:token` URLs. This provider is refused when `NODE_ENV=production`.
+
 ---
 
 # 🚀 Getting started with Strapi

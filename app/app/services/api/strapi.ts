@@ -4,8 +4,9 @@
 // business operations (credits, generation, payments, export) call custom
 // Strapi controllers listed in README → "Strapi endpoints".
 
-import type { ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome } from '~/types'
+import type { ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
+import { sniffFile } from '~/utils/images'
 
 type Row = Record<string, unknown> & { id?: number | string; documentId?: string }
 type Query = Record<string, string | number | boolean | undefined | null>
@@ -167,6 +168,59 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
         return { logoUrl: body.data?.logoUrl ?? null }
       },
       removeLogo: async (id) => ({ logoUrl: (await call<{ data: { logoUrl: string | null } }>(`${BFF}/brands/${id}/logo`, { method: 'DELETE' })).data.logoUrl }),
+    },
+
+    media: {
+      list: (brandId, q = {}) => call<{ data: MediaAsset[]; nextCursor: string | null }>(`${BFF}/brands/${brandId}/media${qs({ status: q.status, platform: q.platform, q: q.q, cursor: q.cursor, limit: q.limit })}`),
+      policy: (brandId) => data<MediaPolicy>(`${BFF}/brands/${brandId}/storage-usage`),
+      async upload(brandId, file, opts = {}) {
+        const mime = (await sniffFile(file)) ?? file.type
+        type Session = { id: string; state: MediaUploadState; errorCode: string | null; asset: MediaAsset | null }
+        type Upload = { url: string; method: 'PUT'; headers: Record<string, string>; expiresAt: string }
+        const start = await data<{ session: Session; upload: Upload | null }>(`${BFF}/brands/${brandId}/media/uploads`, {
+          method: 'POST',
+          body: { filename: file.name, mime, bytes: file.size, platformTags: opts.platformTags ?? [], idempotencyKey: opts.idempotencyKey ?? crypto.randomUUID().replace(/-/g, '') },
+        })
+        const id = start.session.id
+        const cancel = () => { void call(`${BFF}/media/uploads/${id}`, { method: 'DELETE' }).catch(() => {}) }
+        const aborted = () => { cancel(); return new DOMException('Upload cancelled', 'AbortError') }
+        if (opts.signal?.aborted) throw aborted()
+        let session = start.session
+        if (start.upload) {
+          opts.onState?.('uploading')
+          let upload: Upload = start.upload
+          let status = await putDirect(upload, file, opts.onProgress, opts.signal)
+          // The signed URL expired before the upload started: ask for a fresh one once.
+          if (status === 403 && Date.parse(upload.expiresAt) - 5000 < Date.now()) {
+            upload = (await data<{ upload: Upload }>(`${BFF}/media/uploads/${id}/url`, { method: 'POST' })).upload
+            status = await putDirect(upload, file, opts.onProgress, opts.signal)
+          }
+          if (status === -1) throw aborted()
+          // 412: this exact upload already arrived (a retry) — verification decides.
+          if (status === 0) { cancel(); throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Could not reach media storage') }
+          if (!(status >= 200 && status < 300) && status !== 412) { cancel(); throw new ApiError(422, 'SIZE_MISMATCH', 'The upload was refused by storage') }
+          opts.onState?.('verifying')
+          session = await data<Session>(`${BFF}/media/uploads/${id}/complete`, { method: 'POST' })
+        }
+        // Verification runs on the server; poll with backoff until it ends.
+        let wait = 400
+        const until = Date.now() + 120_000
+        while (['reserved', 'uploading', 'verifying'].includes(session.state)) {
+          if (Date.now() > until) throw new ApiError(503, 'PROCESSING_FAILED', 'Verification is taking too long')
+          await new Promise((r) => setTimeout(r, wait))
+          wait = Math.min(3000, Math.round(wait * 1.5))
+          session = await data<Session>(`${BFF}/media/uploads/${id}`)
+        }
+        if (session.state === 'ready' && session.asset) { opts.onState?.('ready'); return session.asset }
+        const code = (session.errorCode ?? 'PROCESSING_FAILED') as ApiErrorCode
+        throw new ApiError(session.state === 'expired' ? 410 : 422, code, code)
+      },
+      readUrls: (items) => data<MediaSignedUrl[]>(`${BFF}/media/read-urls`, { method: 'POST', body: { items } }),
+      downloadUrl: (a) => data<{ url: string; filename?: string }>(`${BFF}/media/${a.id}/versions/${a.versionId}/download`),
+      update: (id, patch) => data<MediaAsset>(`${BFF}/media/${id}`, { method: 'PATCH', body: patch }),
+      trash: (id) => data<MediaAsset>(`${BFF}/media/${id}`, { method: 'DELETE' }),
+      restore: (id) => data<MediaAsset>(`${BFF}/media/${id}/restore`, { method: 'POST' }),
+      purge: async (id) => { await call(`${BFF}/media/${id}?permanent=true`, { method: 'DELETE' }) },
     },
 
     contents: {
@@ -357,6 +411,26 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
   /** Custom endpoints answer { data }; unwrap it. */
   async function data<T>(path: string, opts?: Parameters<typeof call>[1]): Promise<T> {
     return (await call<{ data: T }>(path, opts)).data
+  }
+
+  /**
+   * The raw file PUT straight to private storage with the signed URL (no cookies,
+   * only the headers the server signed). Resolves with the HTTP status; 0 = network
+   * or CORS failure, -1 = cancelled.
+   */
+  function putDirect(upload: { url: string; headers: Record<string, string> }, file: File, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<number> {
+    return new Promise((resolve) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('PUT', upload.url)
+      xhr.withCredentials = false
+      for (const [k, v] of Object.entries(upload.headers)) xhr.setRequestHeader(k, v)
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100)) }
+      xhr.onload = () => resolve(xhr.status)
+      xhr.onerror = () => resolve(0)
+      xhr.onabort = () => resolve(-1)
+      signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+      xhr.send(file)
+    })
   }
 
   /** Multipart upload with progress (fetch can't report upload progress). */

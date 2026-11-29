@@ -5,7 +5,7 @@
     "singularName": "app-setting",
     "pluralName": "app-settings",
     "displayName": "App settings",
-    "description": "Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go and the mail server (Brevo). A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.…): to change one, clear it and paste the new value. Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env."
+    "description": "Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) and media storage (Cloudflare R2). A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.…): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env."
   },
   "options": { "draftAndPublish": false },
   "pluginOptions": {},
@@ -36,6 +36,20 @@
     "brevoApiKey": { "type": "text", "private": true, "description": "BREVO_API_KEY (secret, encrypted on save). Brevo → SMTP & API → API keys → Generate a new API key (starts with xkeysib-)." },
     "mailFromEmail": { "type": "email", "maxLength": 120, "description": "MAIL_FROM_EMAIL. Sender address, e.g. no-reply@plannity.space. Must be a verified sender, or on a domain authenticated in Brevo → Senders, domains & dedicated IPs." },
     "mailFromName": { "type": "string", "maxLength": 80, "description": "MAIL_FROM_NAME. Sender name shown in the inbox. Empty = .env or Plannity." },
-    "mailReplyTo": { "type": "email", "maxLength": 120, "description": "MAIL_REPLY_TO (optional). Where replies go, e.g. support@plannity.space." }
+    "mailReplyTo": { "type": "email", "maxLength": 120, "description": "MAIL_REPLY_TO (optional). Where replies go, e.g. support@plannity.space." },
+    "mediaUploadEnabled": { "type": "boolean", "description": "MEDIA_UPLOAD_ENABLED. Media library (Cloudflare R2): on = members can upload images to their brand's library. Stays off by itself if the storage settings below are incomplete (the API log says what is missing). Off never hides or deletes existing files. Empty = .env (off)." },
+    "mediaStorageProvider": { "type": "enumeration", "enum": ["r2", "local"], "description": "MEDIA_STORAGE_PROVIDER. r2 = Cloudflare R2 (production). local = files on this server's disk, for development only — refused in production. Empty = .env or r2." },
+    "r2AccountId": { "type": "string", "maxLength": 64, "regex": "^[a-f0-9]{32}$", "description": "R2_ACCOUNT_ID. Cloudflare dashboard → R2 → Account details → Account ID (32 characters)." },
+    "r2Endpoint": { "type": "string", "maxLength": 200, "regex": "^https://[^/\\s]+$", "description": "R2_ENDPOINT (optional). Empty = https://<Account ID>.r2.cloudflarestorage.com. Set it only for a jurisdiction endpoint (e.g. …eu.r2.cloudflarestorage.com)." },
+    "r2AccessKeyId": { "type": "string", "maxLength": 128, "description": "R2_ACCESS_KEY_ID. R2 → Manage R2 API tokens → Create API token (Object Read & Write, only the two media buckets) → Access Key ID." },
+    "r2SecretAccessKey": { "type": "text", "private": true, "description": "R2_SECRET_ACCESS_KEY (secret, encrypted on save). Shown once when the API token is created." },
+    "r2MediaBucket": { "type": "string", "maxLength": 63, "regex": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", "description": "R2_MEDIA_BUCKET. Private bucket for verified files, e.g. plannity-media-prod. Public access must stay off." },
+    "r2QuarantineBucket": { "type": "string", "maxLength": 63, "regex": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", "description": "R2_QUARANTINE_BUCKET. Private bucket browsers upload into before files are checked, e.g. plannity-upload-quarantine-prod (needs the CORS rule from server/README.md). Empty = the media bucket." },
+    "mediaMaxImageMb": { "type": "decimal", "min": 0.1, "max": 100, "description": "MEDIA_MAX_IMAGE_MB. Largest image people can upload, in MB (1 MB = 1,000,000 bytes). Empty = .env or 10." },
+    "mediaQuotaSoloGb": { "type": "decimal", "min": 0, "max": 100000, "description": "MEDIA_QUOTA_SOLO_GB. Storage per Solo account, shared by all its brands (1 GB = 1,000,000,000 bytes). Empty = .env or 1." },
+    "mediaQuotaTeamGb": { "type": "decimal", "min": 0, "max": 100000, "description": "MEDIA_QUOTA_TEAM_GB. Storage per Team account. Empty = .env or 10." },
+    "mediaQuotaStudioGb": { "type": "decimal", "min": 0, "max": 100000, "description": "MEDIA_QUOTA_STUDIO_GB. Storage per Studio account. Empty = .env or 30." },
+    "mediaGlobalBudgetGb": { "type": "decimal", "min": 0, "max": 1000000, "description": "MEDIA_GLOBAL_BUDGET_GB. Safety ceiling for all accounts together; new uploads pause when it's reached (existing files stay readable). Not a Cloudflare billing cap. Empty = .env or 10." },
+    "mediaTrashDays": { "type": "integer", "min": 0, "max": 365, "description": "MEDIA_TRASH_DAYS. Days a file stays in a brand's trash before it is deleted for good. Empty = .env or 7." }
   }
 }
