@@ -243,6 +243,7 @@ test('storage registry: existing objects are read from the provider and bucket t
     assert.equal(bucketFor(null, 'backblaze', 'plannity-quarantine-test1').name, 'plannity-quarantine-test1');
     const unavailable = (e) => e instanceof MediaError && e.code === 'STORAGE_UNAVAILABLE';
     assert.throws(() => bucketFor(null, 'backblaze', 'some-other-bucket'), unavailable);
+    assert.equal(bucketFor(null, 'backblaze', 'some-other-bucket', { optional: true }), null);
     assert.throws(() => storageFor(null, 'r2'), unavailable); // R2 not configured: no guessing
     assert.throws(() => storageFor(null, 'ftp'), unavailable);
   });

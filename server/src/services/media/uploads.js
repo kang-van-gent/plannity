@@ -407,7 +407,11 @@ async function cleanupStaging(strapi, { sessionId, keys: extra = [] }) {
   const s = await findSession(strapi, sessionId);
   if (!s) return;
   // Every version of the staging key (a replayed PUT may have added more), then uncommitted finals.
-  await bucketFor(strapi, s.storageProvider, s.stagingBucket).delete(s.stagingKey);
+  // Staging objects are never kept. If the staging bucket is no longer configured (renamed in App settings),
+  // nothing here can reach it: release the reservation anyway, and that bucket's lifecycle rule removes leftovers.
+  const staging = bucketFor(strapi, s.storageProvider, s.stagingBucket, { optional: true });
+  if (staging) await staging.delete(s.stagingKey);
+  else strapi.log.warn(`[media] upload ${s.uuid}: staging bucket ${s.stagingBucket} is no longer configured — skipped its delete (its lifecycle rule cleans up)`);
   for (const key of extra) await storageFor(strapi, s.storageProvider).media.delete(key);
   await strapi.db.transaction(async ({ trx }) => {
     const r = await strapi.db.query(SESSION).updateMany({ where: { uuid: s.uuid, stagingReleasedAt: { $null: true } }, data: { stagingReleasedAt: new Date() } });
