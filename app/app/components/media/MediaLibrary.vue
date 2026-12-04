@@ -5,7 +5,7 @@ import type { Brand, MediaAsset, MediaFolder, MediaPlatform } from '~/types'
 import { MEDIA_PLATFORMS } from '~/types'
 
 /**
- * A brand's media library (plannity-context-cloudflare-r2.md §12): upload,
+ * A brand's media library (plannity-context-backblaze-b2.md §12): upload,
  * storage, filters, grid and the details panel. Used by the sidebar's Media
  * page and by the brand's Media tab. Images go straight from the browser to
  * private storage and are verified on the server; thumbnails and downloads use

@@ -1,20 +1,20 @@
 'use strict';
 
 /**
- * Storage allocation & quota policy (plannity-context-storage-quota.md §2–§4, §7).
+ * Storage allocation & quota policy (plannity-context-backblaze-b2.md Appendix A §2–§4, §7).
  *
  *  - One pool per billing owner (brand.owner), shared by all their brands and by
  *    everyone they invite. Extra brands add nothing.
  *  - limit = plan base + every active storage grant (paid packs, staff grants).
  *  - available = max(0, limit − used − reserved); overLimit = used > limit.
- *  - Platform guard on top: a cap per mode (beta_free_guard ≤ 10 GB free tier,
+ *  - Platform guard on top: a cap per mode (beta_free_guard ≤ 9 GB of the 10 GB free tier,
  *    paid_capacity = approved cap, uploads_paused), plus "pause if the books are
  *    unknown" (no recent reconciliation, or drift found).
  *
  * Integer bytes everywhere (decimal units). Read fresh on every check: a stale
  * plan cache must never grant extra capacity.
  */
-const { mediaConfig, quotaFor, globalCap } = require('./config');
+const { mediaConfig, quotaFor, globalCap, globalThresholds, FREE_TIER_BYTES } = require('./config');
 const { MediaError } = require('./errors');
 const quota = require('./quota');
 const { planOf, invalidate } = require('../entitlements');
@@ -98,18 +98,20 @@ async function globalState(strapi, c = mediaConfig()) {
   const stale = !lastReconciledAt || Date.now() - Date.parse(lastReconciledAt) > c.reconcileMaxAgeHours * 3600_000;
   const drift = row?.reconcileStatus === 'drift';
   const percent = cap ? Math.round((exposureBytes / cap) * 1000) / 10 : 100;
+  const t = globalThresholds(c, cap);
   let blockedBy = null;
   if (c.globalMode === 'uploads_paused') blockedBy = 'paused';
   else if (drift || stale) blockedBy = 'accounting';
   else if (cap !== null && usedBytes + reservedBytes >= cap) blockedBy = 'full';
   return {
     mode: c.globalMode, capBytes: cap, usedBytes, reservedBytes, orphanBytes, exposureBytes, percent,
-    level: cap === null ? 'full' : levelOf({ usedBytes: exposureBytes, reservedBytes: 0, limitBytes: cap }, c.globalWarnPercent, c.globalCriticalPercent),
+    level: cap === null ? 'full' : levelOf({ usedBytes: exposureBytes, reservedBytes: 0, limitBytes: cap }, t.warnPercent, t.criticalPercent),
+    warnPercent: t.warnPercent, criticalPercent: t.criticalPercent,
     blockedBy, uploadsOpen: !blockedBy,
     lastReconciledAt, reconcileStatus: row?.reconcileStatus ?? 'unknown', driftBytes: n(row?.driftBytes),
     inventoryAt: iso(row?.inventoryAt), missingObjects: row?.missingObjects ?? 0, alertLevel: row?.alertLevel ?? 'ok',
-    /** Illustrative only (§7): Standard storage above the 10 GB free allowance at $0.015/GB-month, no requests/tax. */
-    estimatedMonthlyUsd: Math.max(0, exposureBytes / 1e9 - 10) * 0.015,
+    /** Illustrative only (§7): storage above the free allowance at MEDIA_STORAGE_USD_PER_GB_MONTH; no downloads, requests or tax. */
+    estimatedMonthlyUsd: Math.max(0, (exposureBytes - FREE_TIER_BYTES) / 1e9) * c.storageUsdPerGbMonth,
   };
 }
 

@@ -16,7 +16,7 @@ export interface UploadItem {
 }
 
 /**
- * The media library's upload queue (plannity-context-cloudflare-r2.md §6, §12):
+ * The media library's upload queue (plannity-context-backblaze-b2.md §6, §12):
  * a bounded number at a time, per-file progress, cancel, and "retry" for the
  * failed files only — finished ones are never uploaded twice.
  */

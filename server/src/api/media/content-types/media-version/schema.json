@@ -12,7 +12,7 @@
   "attributes": {
     "uuid": { "type": "string", "unique": true, "required": true },
     "asset": { "type": "relation", "relation": "manyToOne", "target": "api::media.media-asset", "inversedBy": "versions" },
-    "storageProvider": { "type": "enumeration", "enum": ["r2", "local"], "required": true },
+    "storageProvider": { "type": "enumeration", "enum": ["backblaze", "r2", "local"], "required": true },
     "bucket": { "type": "string", "required": true },
     "objectKey": { "type": "string", "unique": true, "required": true },
     "thumbnailKey": { "type": "string", "unique": true },

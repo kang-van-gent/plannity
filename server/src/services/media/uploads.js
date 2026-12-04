@@ -18,7 +18,7 @@ const { mediaConfig, globalCap } = require('./config');
 const { MediaError, StorageUnavailable, isMediaError } = require('./errors');
 const keys = require('./keys');
 const { inspectImage, ALLOWED } = require('./image');
-const { storage } = require('./providers');
+const { storage, storageFor, bucketFor } = require('./providers');
 const quota = require('./quota');
 const jobs = require('./jobs');
 const { ownerOfBrand } = require('../entitlements');
@@ -77,10 +77,10 @@ async function ownSession(strapi, user, uuid) {
 }
 
 async function sign(strapi, s, c) {
-  const st = storage(strapi);
+  const quarantine = bucketFor(strapi, s.storageProvider, s.stagingBucket);
   const left = Math.floor((new Date(s.expiresAt).getTime() - Date.now()) / 1000);
   const expiresIn = Math.max(1, Math.min(c.uploadUrlTtl, left));
-  const signed = await st.quarantine.signUpload({ key: s.stagingKey, contentType: s.expectedMime, bytes: n(s.expectedBytes), expiresIn });
+  const signed = await quarantine.signUpload({ key: s.stagingKey, contentType: s.expectedMime, bytes: n(s.expectedBytes), expiresIn });
   const urlExpiresAt = new Date(Date.now() + expiresIn * 1000);
   if (!s.urlExpiresAt || urlExpiresAt > new Date(s.urlExpiresAt)) {
     await strapi.db.query(SESSION).update({ where: { id: s.id }, data: { urlExpiresAt } });
@@ -289,11 +289,13 @@ async function verify(strapi, { sessionId }, job) {
   const c = mediaConfig();
   const s = await findSession(strapi, sessionId);
   if (!s || s.state !== 'verifying') return;
-  const st = storage(strapi);
+  // The provider and buckets this session was started with, even if the default changed since.
+  const st = storageFor(strapi, s.storageProvider);
+  const quarantine = bucketFor(strapi, s.storageProvider, s.stagingBucket);
   const fail = (code, extraKeys = []) => endSession(strapi, s, ['verifying'], 'failed', code, extraKeys);
   const expected = n(s.expectedBytes);
 
-  const head = await st.quarantine.head(s.stagingKey);
+  const head = await quarantine.head(s.stagingKey);
   if (!head) {
     if ((job?.attempts ?? 1) < 3) throw new StorageUnavailable('staging object not found yet');
     return fail('PROCESSING_FAILED');
@@ -301,7 +303,9 @@ async function verify(strapi, { sessionId }, job) {
   if (head.bytes !== expected) return fail('SIZE_MISMATCH');
   if (head.bytes > c.maxImageBytes) return fail('FILE_TOO_LARGE');
 
-  const read = await st.quarantine.readBuffer(s.stagingKey, { maxBytes: expected, ifMatch: head.etag ?? undefined });
+  // Pin the exact object HEAD saw: by version on B2 (a replayed PUT only adds a newer
+  // version), by ETag elsewhere. What is checked below is exactly what gets promoted.
+  const read = await quarantine.readBuffer(s.stagingKey, { maxBytes: expected, versionId: head.versionId ?? undefined, ifMatch: head.etag ?? undefined });
   if (!read) throw new StorageUnavailable('staging object disappeared');
   if (read.changed) return fail('PROCESSING_FAILED'); // replaced between HEAD and GET
   if (read.tooLarge || read.buffer.length !== expected) return fail('SIZE_MISMATCH');
@@ -402,9 +406,9 @@ async function verifyGaveUp(strapi, { sessionId }) {
 async function cleanupStaging(strapi, { sessionId, keys: extra = [] }) {
   const s = await findSession(strapi, sessionId);
   if (!s) return;
-  const st = storage(strapi);
-  await st.quarantine.delete(s.stagingKey);
-  for (const key of extra) await st.media.delete(key);
+  // Every version of the staging key (a replayed PUT may have added more), then uncommitted finals.
+  await bucketFor(strapi, s.storageProvider, s.stagingBucket).delete(s.stagingKey);
+  for (const key of extra) await storageFor(strapi, s.storageProvider).media.delete(key);
   await strapi.db.transaction(async ({ trx }) => {
     const r = await strapi.db.query(SESSION).updateMany({ where: { uuid: s.uuid, stagingReleasedAt: { $null: true } }, data: { stagingReleasedAt: new Date() } });
     if (!r.count) return;

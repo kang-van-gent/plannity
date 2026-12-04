@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Storage reconciliation (plannity-context-storage-quota.md §11, r2 spec §10).
+ * Storage reconciliation (plannity-context-backblaze-b2.md §10, §17, Appendix A §11).
  *
  *  - counters(): recompute every account's used/reserved from versions and
  *    upload sessions and compare with the stored counters. A difference is only
@@ -9,7 +9,9 @@
  *    move the numbers between two reads). Drift on the platform row pauses new
  *    uploads (§7: when the books are unknown, pause rather than assume).
  *  - inventory(): list the buckets in pages and compare with the keys the
- *    database expects — missing objects and unreferenced ("orphan") bytes.
+ *    database expects — missing objects and unreferenced ("orphan") bytes. On
+ *    versioned buckets (B2) every stored version is listed: hidden and
+ *    noncurrent versions still take billed space and are reported too.
  *  - repair(): fixes drifted totals through the ledger (audited, idempotent),
  *    skipping accounts that have uploads in progress. Never deletes objects.
  */
@@ -100,21 +102,29 @@ async function repair(strapi) {
 /** Lists the buckets (paged) against the database. Report only — never deletes. */
 async function inventory(strapi) {
   const st = storage(strapi);
-  const versions = await strapi.db.query(VERSION).findMany({ where: { status: { $in: ['ready', 'deleting'] } }, select: ['objectKey', 'thumbnailKey'] });
-  const staging = await strapi.db.query(SESSION).findMany({ where: { stagingReleasedAt: { $null: true } }, select: ['stagingKey'] });
+  // Only what lives in these buckets: objects recorded in another provider/bucket are not expected here.
+  const [versions, staging] = await Promise.all([
+    strapi.db.query(VERSION).findMany({ where: { status: { $in: ['ready', 'deleting'] }, storageProvider: st.provider, bucket: st.media.name }, select: ['objectKey', 'thumbnailKey'] }),
+    strapi.db.query(SESSION).findMany({ where: { stagingReleasedAt: { $null: true }, storageProvider: st.provider, stagingBucket: st.quarantine.name }, select: ['stagingKey'] }),
+  ]);
   const known = new Set(versions.flatMap((v) => [v.objectKey, v.thumbnailKey].filter(Boolean)));
   const live = new Set(staging.map((s) => s.stagingKey));
   const found = new Set();
   const orphans = [];
+  const isOld = (o) => o.modifiedAt && Date.now() - Date.parse(o.modifiedAt) > ORPHAN_MIN_AGE_MS;
   for (const [bucket, prefix, keep] of [[st.media, 'owners/', known], [st.quarantine, 'tmp/', live]]) {
+    const versioned = typeof bucket.listVersions === 'function';
     let cursor = null;
     let pages = 0;
     do {
-      const page = await bucket.list({ prefix, cursor, limit: 1000 });
+      const page = versioned ? await bucket.listVersions({ prefix, cursor, limit: 1000 }) : await bucket.list({ prefix, cursor, limit: 1000 });
       for (const o of page.items) {
-        found.add(o.key);
-        const old = o.modifiedAt && Date.now() - Date.parse(o.modifiedAt) > ORPHAN_MIN_AGE_MS;
-        if (!keep.has(o.key) && old) orphans.push({ bucket: bucket.name, key: o.key, bytes: o.bytes });
+        if (o.marker) continue; // hide/delete markers hold no bytes
+        const current = !versioned || o.latest;
+        if (current) found.add(o.key);
+        if (!isOld(o)) continue;
+        if (!keep.has(o.key)) orphans.push({ bucket: bucket.name, key: o.key, bytes: o.bytes, ...(versioned ? { versionId: o.versionId, current } : {}) });
+        else if (!current) orphans.push({ bucket: bucket.name, key: o.key, bytes: o.bytes, versionId: o.versionId, current, note: 'old version of a kept object' });
       }
       cursor = page.cursor;
       if (++pages % 10 === 0) await new Promise((r) => setTimeout(r, 250)); // throttle (requests are billed)
@@ -124,7 +134,7 @@ async function inventory(strapi) {
   const orphanBytes = orphans.reduce((s, o) => s + o.bytes, 0);
   await setGlobal(strapi, { inventoryAt: new Date(), orphanBytes: String(orphanBytes), missingObjects: missing.length });
   if (missing.length) strapi.log.error(`[media] ${missing.length} stored file(s) are missing from storage — check scripts/media-reconcile.js`);
-  if (orphans.length) strapi.log.warn(`[media] ${orphans.length} unreferenced object(s), ${orphanBytes} bytes (report only; nothing deleted)`);
+  if (orphans.length) strapi.log.warn(`[media] ${orphans.length} unreferenced object version(s), ${orphanBytes} bytes (report only; nothing deleted)`);
   return { listed: found.size, missing, orphans, orphanBytes };
 }
 

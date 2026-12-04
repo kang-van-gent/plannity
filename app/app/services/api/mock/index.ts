@@ -2105,7 +2105,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
 
   // ---- media library -------------------------------------------------------
   const MEDIA_RULES = { maxImageBytes: 10_000_000, maxImagePixels: 40_000_000, maxImageSide: 12_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBatch: 20, concurrency: 3, trashDays: 7 }
-  const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 100_000_000, team: 5_000_000_000, studio: 20_000_000_000 } // plannity-context-storage-quota.md §2
+  const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 100_000_000, team: 5_000_000_000, studio: 20_000_000_000 } // plannity-context-backblaze-b2.md Appendix A §2
   function mediaRows(): MockMediaAsset[] {
     return (load().mediaAssets ??= [])
   }

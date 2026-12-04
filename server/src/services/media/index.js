@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Media storage foundation (plannity-context-cloudflare-r2.md). Loading this
+ * Media storage foundation (plannity-context-backblaze-b2.md). Loading this
  * module registers the job handlers; bootstrap() reports the config and starts
  * the worker.
  */
@@ -18,11 +18,12 @@ let lastState = null;
 /** At startup and after every App settings save: report the storage config, start the worker once it's usable. */
 function bootstrap(strapi) {
   const c = mediaConfig();
-  const state = c.canUpload ? `on:${c.provider}:${c.r2.mediaBucket}` : c.problems.length ? `broken:${c.problems.join('|')}` : 'off';
+  const bucket = { backblaze: c.b2.mediaBucket, r2: c.r2.mediaBucket }[c.provider] ?? '';
+  const state = c.canUpload ? `on:${c.provider}:${bucket}` : c.problems.length ? `broken:${c.problems.join('|')}` : 'off';
   if (state !== lastState) {
     lastState = state;
-    if (c.canUpload) strapi.log.info(`[media] uploads on (${c.provider}${c.provider === 'r2' ? `: ${c.r2.mediaBucket}` : ''})`);
-    else if (c.problems.length && (c.uploadEnabled || process.env.MEDIA_STORAGE_PROVIDER || process.env.R2_ACCOUNT_ID)) {
+    if (c.canUpload) strapi.log.info(`[media] uploads on (${c.provider}${bucket ? `: ${bucket}` : ''}${c.provider === 'backblaze' && !c.b2.conditionalWrites ? ', conditional writes off' : ''})`);
+    else if (c.problems.length && (c.uploadEnabled || process.env.MEDIA_STORAGE_PROVIDER || process.env.S3_ENDPOINT || process.env.R2_ACCOUNT_ID)) {
       strapi.log.error(`[media] storage is not usable — uploads stay off: ${c.problems.join('; ')}`);
     } else if (c.ready) strapi.log.info('[media] storage ready, uploads off (App settings → Media upload enabled)');
   }

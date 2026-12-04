@@ -167,7 +167,7 @@ module.exports = {
       t.unref?.();
     }
 
-    // Media library storage (R2): report the config, then verify uploads / clean up / purge in the background.
+    // Media library storage (Backblaze B2): report the config, then verify uploads / clean up / purge in the background.
     media.bootstrap(strapi);
 
     // Staff can also grant, extend or cancel plans/add-ons in the admin; entitlements follow at once.

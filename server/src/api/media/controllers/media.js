@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Brand media library & direct uploads (plannity-context-cloudflare-r2.md §7).
+ * Brand media library & direct uploads (plannity-context-backblaze-b2.md §7).
  * Thin HTTP layer: permission checks here, rules in src/services/media.
  * Errors use the app's envelope; storage details never reach the response.
  */
@@ -58,9 +58,14 @@ async function requireFolder(ctx, perm) {
 const noStore = (ctx) => { ctx.set('Cache-Control', 'no-store'); ctx.set('Referrer-Policy', 'no-referrer'); };
 
 let localImpl = null;
-const local = () => {
+/**
+ * Development storage. Uploads only while it is the current provider; reads also
+ * after switching to B2, so files stored locally earlier stay viewable. Never in production.
+ */
+const local = ({ write }) => {
   const c = media.mediaConfig();
-  if (c.provider !== 'local' || !c.ready) return null;
+  if (c.providerProblems.local.length) return null;
+  if (write && (c.provider !== 'local' || !c.ready)) return null;
   localImpl = localImpl ?? createLocalStorage(c);
   return localImpl;
 };
@@ -286,12 +291,12 @@ module.exports = {
 
   /** Development storage only: signed PUT / GET (see providers/local.js). */
   async localPut(ctx) {
-    const l = local();
+    const l = local({ write: true });
     if (!l) { ctx.status = 404; return; }
     await l.handlePut(ctx);
   },
   async localGet(ctx) {
-    const l = local();
+    const l = local({ write: false });
     if (!l) { ctx.status = 404; return; }
     await l.handleGet(ctx);
   },

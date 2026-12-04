@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Media storage settings (plannity-context-cloudflare-r2.md §2–3). Server-only:
+ * Media storage settings (plannity-context-backblaze-b2.md §2–3, Appendix A). Server-only:
  * nothing here may reach the Nuxt public runtime config. Usually set in the
  * Strapi admin (Content Manager → App settings), which overlays process.env.
  *
@@ -41,12 +41,26 @@ const GB = 1_000_000_000;
 
 function mediaConfig() {
   const production = process.env.NODE_ENV === 'production';
-  const provider = str('MEDIA_STORAGE_PROVIDER').toLowerCase() || 'r2';
+  const provider = str('MEDIA_STORAGE_PROVIDER').toLowerCase() || 'backblaze';
   const c = {
     provider,
     production,
     uploadEnabled: bool('MEDIA_UPLOAD_ENABLED', false),
     workerEnabled: process.env.MEDIA_WORKER !== 'false',
+    /** Backblaze B2 (S3-compatible API): two private buckets, each with its own restricted key. */
+    b2: {
+      endpoint: str('S3_ENDPOINT').replace(/\/$/, ''),
+      region: str('S3_REGION'),
+      mediaBucket: str('S3_MEDIA_BUCKET'),
+      quarantineBucket: str('S3_QUARANTINE_BUCKET'),
+      mediaAccessKeyId: str('S3_MEDIA_ACCESS_KEY_ID'),
+      mediaSecretAccessKey: str('S3_MEDIA_SECRET_ACCESS_KEY'),
+      quarantineAccessKeyId: str('S3_QUARANTINE_ACCESS_KEY_ID'),
+      quarantineSecretAccessKey: str('S3_QUARANTINE_SECRET_ACCESS_KEY'),
+      /** Only after test/b2.integration.test.js proved If-None-Match on PUT works on this account. */
+      conditionalWrites: bool('S3_CONDITIONAL_WRITES', false),
+    },
+    /** Cloudflare R2: legacy/optional — keeps objects recorded as "r2" readable. */
     r2: {
       accountId: str('R2_ACCOUNT_ID'),
       endpoint: str('R2_ENDPOINT') || (str('R2_ACCOUNT_ID') ? `https://${str('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com` : ''),
@@ -70,21 +84,27 @@ function mediaConfig() {
     thumbnailBudget: num('MEDIA_THUMBNAIL_BUDGET_BYTES', 256_000),
     thumbnailSize: num('MEDIA_THUMBNAIL_SIZE', 480),
     quotas: {
-      // plannity-context-storage-quota.md §2: Solo 100 MB, Team 5 GB, Studio 20 GB (pooled per billing owner).
+      // plannity-context-backblaze-b2.md Appendix A §2: Solo 100 MB, Team 5 GB, Studio 20 GB (pooled per billing owner).
       solo: size('MEDIA_QUOTA_SOLO_BYTES', 'MEDIA_QUOTA_SOLO_GB', GB, 100 * MB),
       team: size('MEDIA_QUOTA_TEAM_BYTES', 'MEDIA_QUOTA_TEAM_GB', GB, 5 * GB),
       studio: size('MEDIA_QUOTA_STUDIO_BYTES', 'MEDIA_QUOTA_STUDIO_GB', GB, 20 * GB),
     },
     /**
-     * Platform-wide guard (§7). beta_free_guard: never past the R2 free 10 GB;
+     * Platform-wide guard (§7). beta_free_guard: never past 9 GB (the provider's
+     * free 10 GB minus 1 GB headroom for drift and temporary objects);
      * paid_capacity: an explicit cap an operator approved; uploads_paused: no new
      * uploads. Reads, downloads, deletes and cleanup continue in every mode.
      */
     globalMode: ['beta_free_guard', 'paid_capacity', 'uploads_paused'].includes(str('MEDIA_GLOBAL_MODE')) ? str('MEDIA_GLOBAL_MODE') : str('MEDIA_GLOBAL_MODE') ? 'invalid' : 'beta_free_guard',
-    globalBudget: size('MEDIA_GLOBAL_BUDGET_BYTES', 'MEDIA_GLOBAL_BUDGET_GB', GB, 10 * GB),
+    globalBudget: size('MEDIA_GLOBAL_BUDGET_BYTES', 'MEDIA_GLOBAL_BUDGET_GB', GB, FREE_GUARD_BYTES),
     globalBudgetSet: !!(str('MEDIA_GLOBAL_BUDGET_BYTES') || str('MEDIA_GLOBAL_BUDGET_GB')),
+    /** beta_free_guard alerts at fixed sizes (7 GB / 8.5 GB); other modes use the percentages of their cap. */
+    globalWarnBytes: num('MEDIA_GLOBAL_WARN_BYTES', 7 * GB),
+    globalCriticalBytes: num('MEDIA_GLOBAL_CRITICAL_BYTES', 8.5 * GB),
     globalWarnPercent: num('MEDIA_GLOBAL_WARN_PERCENT', 70),
     globalCriticalPercent: num('MEDIA_GLOBAL_CRITICAL_PERCENT', 90),
+    /** Illustrative storage price for the spend estimate in alerts — check the provider's current rate. */
+    storageUsdPerGbMonth: num('MEDIA_STORAGE_USD_PER_GB_MONTH', provider === 'r2' ? 0.015 : 0.006),
     /** Per-account warnings in the app (§9). */
     ownerWarnPercent: num('MEDIA_OWNER_WARN_PERCENT', 80),
     ownerCriticalPercent: num('MEDIA_OWNER_CRITICAL_PERCENT', 95),
@@ -101,6 +121,7 @@ function mediaConfig() {
     jobMaxAttempts: 5,
     policyVersion: str('MEDIA_QUOTA_POLICY_VERSION') || 'proposal-2026-11',
   };
+  c.providerProblems = { backblaze: b2Problems(c), r2: r2Problems(c), local: localProblems(c) };
   c.problems = problemsOf(c);
   /** Storage is usable for reads/cleanup (config is complete). */
   c.ready = c.problems.length === 0;
@@ -109,8 +130,11 @@ function mediaConfig() {
   return c;
 }
 
-/** R2 Standard free allowance; beta_free_guard never goes above it. */
+/** Provider free allowance (B2: first 10 GB, account-wide). */
 const FREE_TIER_BYTES = 10 * GB;
+/** beta_free_guard never goes above this: free tier minus 1 GB headroom (§2). */
+const FREE_GUARD_BYTES = 9 * GB;
+const PROVIDERS = ['backblaze', 'r2', 'local'];
 const DEFAULT_PACKS = '1gb:1000000000:1900,5gb:5000000000:4900,10gb:10000000000:7900,50gb:50000000000:19900';
 
 /** "key:bytes:priceSatang,…" → [{ key, bytes, priceSatang }] (null entries = malformed). */
@@ -126,8 +150,55 @@ function packs(raw) {
 /** The cap new uploads must stay under, for the current mode (null = paused). */
 function globalCap(c) {
   if (c.globalMode === 'uploads_paused') return null;
-  if (c.globalMode === 'beta_free_guard') return Math.min(c.globalBudget, FREE_TIER_BYTES);
+  if (c.globalMode === 'beta_free_guard') return Math.min(c.globalBudget, FREE_GUARD_BYTES);
   return c.globalBudget;
+}
+
+/**
+ * Alert thresholds as percentages of the current cap. In beta_free_guard they
+ * come from the fixed sizes (7 GB / 8.5 GB) when those are below the cap.
+ */
+function globalThresholds(c, cap = globalCap(c)) {
+  if (c.globalMode === 'beta_free_guard' && cap && c.globalWarnBytes < c.globalCriticalBytes && c.globalCriticalBytes < cap) {
+    const pct = (b) => Math.round((b / cap) * 1000) / 10;
+    return { warnPercent: pct(c.globalWarnBytes), criticalPercent: pct(c.globalCriticalBytes) };
+  }
+  return { warnPercent: c.globalWarnPercent, criticalPercent: c.globalCriticalPercent };
+}
+
+const B2_BUCKET = /^[A-Za-z0-9-]{6,63}$/;
+const B2_ENDPOINT = /^https:\/\/s3\.([a-z0-9-]+)\.backblazeb2\.com$/;
+
+function b2Problems(c) {
+  const b = c.b2;
+  const out = [];
+  for (const [key, label] of [
+    ['endpoint', 'S3 endpoint (S3_ENDPOINT)'], ['region', 'S3 region (S3_REGION)'],
+    ['mediaBucket', 'S3 media bucket (S3_MEDIA_BUCKET)'], ['quarantineBucket', 'S3 quarantine bucket (S3_QUARANTINE_BUCKET)'],
+    ['mediaAccessKeyId', 'S3 media key ID (S3_MEDIA_ACCESS_KEY_ID)'], ['mediaSecretAccessKey', 'S3 media application key (S3_MEDIA_SECRET_ACCESS_KEY)'],
+    ['quarantineAccessKeyId', 'S3 quarantine key ID (S3_QUARANTINE_ACCESS_KEY_ID)'], ['quarantineSecretAccessKey', 'S3 quarantine application key (S3_QUARANTINE_SECRET_ACCESS_KEY)'],
+  ]) {
+    if (!b[key]) out.push(`${label} is not set in App settings`);
+  }
+  const m = b.endpoint ? B2_ENDPOINT.exec(b.endpoint) : null;
+  if (b.endpoint && !m) out.push('S3_ENDPOINT must be the Backblaze S3 endpoint from the bucket page, e.g. https://s3.us-west-004.backblazeb2.com');
+  if (m && b.region && m[1] !== b.region) out.push(`S3_REGION (${b.region}) must match the endpoint's region (${m[1]})`);
+  for (const k of ['mediaBucket', 'quarantineBucket']) if (b[k] && !B2_BUCKET.test(b[k])) out.push(`${k === 'mediaBucket' ? 'S3_MEDIA_BUCKET' : 'S3_QUARANTINE_BUCKET'} must be 6–63 letters, digits or hyphens`);
+  if (b.mediaBucket && b.mediaBucket === b.quarantineBucket) out.push('S3_QUARANTINE_BUCKET must be a separate private bucket from S3_MEDIA_BUCKET');
+  return out;
+}
+
+function r2Problems(c) {
+  const out = [];
+  for (const [key, label] of [['endpoint', 'R2 Account ID (R2_ACCOUNT_ID)'], ['accessKeyId', 'R2 Access Key ID (R2_ACCESS_KEY_ID)'], ['secretAccessKey', 'R2 Secret Access Key (R2_SECRET_ACCESS_KEY)'], ['mediaBucket', 'R2 Media Bucket (R2_MEDIA_BUCKET)']]) {
+    if (!c.r2[key]) out.push(`${label} is not set in App settings`);
+  }
+  if (c.r2.endpoint && !/^https:\/\/[^/]+$/.test(c.r2.endpoint.replace(/\/$/, ''))) out.push('R2_ENDPOINT must be an https origin, e.g. https://<ACCOUNT_ID>.r2.cloudflarestorage.com');
+  return out;
+}
+
+function localProblems(c) {
+  return c.production ? ['MEDIA_STORAGE_PROVIDER=local is for development only; production must use backblaze'] : [];
 }
 
 function problemsOf(c) {
@@ -137,14 +208,8 @@ function problemsOf(c) {
   if (c.addonPacks.some((p) => !p)) out.push('MEDIA_STORAGE_ADDON_PACKS must look like 1gb:1000000000:1900,5gb:5000000000:4900');
   if (!(c.globalWarnPercent < c.globalCriticalPercent && c.globalCriticalPercent <= 100)) out.push('MEDIA_GLOBAL_WARN_PERCENT must be below MEDIA_GLOBAL_CRITICAL_PERCENT (≤ 100)');
   if (!(c.ownerWarnPercent < c.ownerCriticalPercent && c.ownerCriticalPercent <= 100)) out.push('MEDIA_OWNER_WARN_PERCENT must be below MEDIA_OWNER_CRITICAL_PERCENT (≤ 100)');
-  if (!['r2', 'local'].includes(c.provider)) out.push(`MEDIA_STORAGE_PROVIDER must be "r2" or "local" (got "${c.provider}")`);
-  if (c.provider === 'local' && c.production) out.push('MEDIA_STORAGE_PROVIDER=local is for development only; production must use r2');
-  if (c.provider === 'r2') {
-    for (const [key, label] of [['endpoint', 'R2 Account ID (R2_ACCOUNT_ID)'], ['accessKeyId', 'R2 Access Key ID (R2_ACCESS_KEY_ID)'], ['secretAccessKey', 'R2 Secret Access Key (R2_SECRET_ACCESS_KEY)'], ['mediaBucket', 'R2 Media Bucket (R2_MEDIA_BUCKET)']]) {
-      if (!c.r2[key]) out.push(`${label} is not set in App settings`);
-    }
-    if (c.r2.endpoint && !/^https:\/\/[^/]+$/.test(c.r2.endpoint.replace(/\/$/, ''))) out.push('R2_ENDPOINT must be an https origin, e.g. https://<ACCOUNT_ID>.r2.cloudflarestorage.com');
-  }
+  if (!PROVIDERS.includes(c.provider)) out.push(`MEDIA_STORAGE_PROVIDER must be "backblaze", "r2" or "local" (got "${c.provider}")`);
+  else out.push(...c.providerProblems[c.provider]);
   const numbers = {
     MEDIA_UPLOAD_URL_TTL_SECONDS: [c.uploadUrlTtl, 30, 3600],
     MEDIA_READ_URL_TTL_SECONDS: [c.readUrlTtl, 30, 3600],
@@ -166,6 +231,9 @@ function problemsOf(c) {
     MEDIA_OWNER_WARN_PERCENT: [c.ownerWarnPercent, 1, 100],
     MEDIA_OWNER_CRITICAL_PERCENT: [c.ownerCriticalPercent, 1, 100],
     MEDIA_RECONCILE_MAX_AGE_HOURS: [c.reconcileMaxAgeHours, 1, 720],
+    MEDIA_GLOBAL_WARN_BYTES: [c.globalWarnBytes, 0, Number.MAX_SAFE_INTEGER],
+    MEDIA_GLOBAL_CRITICAL_BYTES: [c.globalCriticalBytes, 0, Number.MAX_SAFE_INTEGER],
+    MEDIA_STORAGE_USD_PER_GB_MONTH: [c.storageUsdPerGbMonth, 0, 10],
   };
   for (const [name, [v, min, max]] of Object.entries(numbers)) {
     if (!Number.isFinite(v) || v < min || v > max) out.push(`${name} must be a number between ${min} and ${max}`);
@@ -179,4 +247,4 @@ function quotaFor(c, planKey) {
   return c.quotas[planKey] ?? c.quotas.solo;
 }
 
-module.exports = { mediaConfig, quotaFor, globalCap, packs, MB, GB, FREE_TIER_BYTES };
+module.exports = { mediaConfig, quotaFor, globalCap, globalThresholds, packs, MB, GB, FREE_TIER_BYTES, FREE_GUARD_BYTES, PROVIDERS };

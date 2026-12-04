@@ -1,6 +1,6 @@
 'use strict';
 
-// Media library & direct uploads (plannity-context-cloudflare-r2.md §7). No
+// Media library & direct uploads (plannity-context-backblaze-b2.md §7). No
 // generated CRUD: every route checks the member's role in the asset's brand.
 module.exports = {
   routes: [
