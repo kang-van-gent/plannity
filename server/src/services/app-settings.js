@@ -45,6 +45,15 @@ const MAP = {
   mailReplyTo: 'MAIL_REPLY_TO',
   mediaUploadEnabled: 'MEDIA_UPLOAD_ENABLED',
   mediaStorageProvider: 'MEDIA_STORAGE_PROVIDER',
+  s3Endpoint: 'S3_ENDPOINT',
+  s3Region: 'S3_REGION',
+  s3MediaBucket: 'S3_MEDIA_BUCKET',
+  s3QuarantineBucket: 'S3_QUARANTINE_BUCKET',
+  s3MediaAccessKeyId: 'S3_MEDIA_ACCESS_KEY_ID',
+  s3MediaSecretAccessKey: 'S3_MEDIA_SECRET_ACCESS_KEY',
+  s3QuarantineAccessKeyId: 'S3_QUARANTINE_ACCESS_KEY_ID',
+  s3QuarantineSecretAccessKey: 'S3_QUARANTINE_SECRET_ACCESS_KEY',
+  s3ConditionalWrites: 'S3_CONDITIONAL_WRITES',
   r2AccountId: 'R2_ACCOUNT_ID',
   r2Endpoint: 'R2_ENDPOINT',
   r2AccessKeyId: 'R2_ACCESS_KEY_ID',
@@ -63,7 +72,7 @@ const MAP = {
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];
-const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey'];
+const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey', 's3MediaSecretAccessKey', 's3QuarantineSecretAccessKey'];
 
 // .env as it was at startup, so clearing a field in the admin restores it.
 const BOOT_ENV = Object.fromEntries(Object.values(MAP).map((k) => [k, process.env[k]]));

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Media library folders (plannity-context-cloudflare-r2.md §5, §10, §12).
+ * Media library folders (plannity-context-backblaze-b2.md §5, §10, §12).
  *
  *  - Any name people like (Thai included), nested up to MAX_DEPTH levels.
  *  - No two folders with the same name side by side (case-insensitive) — a

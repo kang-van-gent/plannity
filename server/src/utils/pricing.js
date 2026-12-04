@@ -209,7 +209,7 @@ function orderAmount(input, cfg = pricing()) {
     return (input.planKey ? cfg.plans[input.planKey].monthlySatang : 0) + ids.length * cfg.additionalBrandMonthlySatang;
   }
   if (input.kind === 'storage_addon') {
-    // Monthly storage packs (plannity-context-storage-quota.md §2): server config only, off until launched.
+    // Monthly storage packs (plannity-context-backblaze-b2.md Appendix A §2): server config only, off until launched.
     const media = require('../services/media/config').mediaConfig();
     const pack = media.addonsEnabled ? media.addonPacks.find((p) => p && p.key === input.storagePack) : null;
     return pack ? pack.priceSatang : null;

@@ -5,7 +5,7 @@ import type { MediaUsage } from '~/types'
 /**
  * The billing owner's pooled storage, shown in a brand's library: used (solid),
  * uploads in progress (light), what's left, and a warning at 80 % / 95 % / full
- * (plannity-context-storage-quota.md §9).
+ * (plannity-context-backblaze-b2.md Appendix A §9).
  */
 const props = defineProps<{ usage: MediaUsage; brandBytes?: number }>()
 const { t } = useLocale()

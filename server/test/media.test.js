@@ -1,7 +1,7 @@
 'use strict';
-// Media storage foundation (plannity-context-cloudflare-r2.md §14 — unit level).
+// Media storage foundation (plannity-context-backblaze-b2.md §14 — unit level).
 // The upload/quota/cleanup flow against a real Strapi is covered by the
-// integration run described in docs; R2 itself by test/r2.integration.test.js.
+// integration run described in docs; B2 itself by test/b2.integration.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,6 +13,7 @@ const keys = require('../src/services/media/keys');
 const { mediaConfig, quotaFor } = require('../src/services/media/config');
 const { inspectImage } = require('../src/services/media/image');
 const { createR2Storage } = require('../src/services/media/providers/r2');
+const { createB2Storage } = require('../src/services/media/providers/backblaze');
 const { createLocalStorage, makeToken, readToken } = require('../src/services/media/providers/local');
 const jobs = require('../src/services/media/jobs');
 const { writeOnce } = require('../src/services/media/uploads');
@@ -24,6 +25,12 @@ function withEnv(env, fn) {
   try { return fn(); } finally { for (const k of Object.keys(env)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } }
 }
 
+const B2_ENV = {
+  MEDIA_STORAGE_PROVIDER: 'backblaze', S3_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com', S3_REGION: 'us-west-004',
+  S3_MEDIA_BUCKET: 'plannity-media-test1', S3_QUARANTINE_BUCKET: 'plannity-quarantine-test1',
+  S3_MEDIA_ACCESS_KEY_ID: 'MEDIAKEY', S3_MEDIA_SECRET_ACCESS_KEY: 'ms', S3_QUARANTINE_ACCESS_KEY_ID: 'QUARKEY', S3_QUARANTINE_SECRET_ACCESS_KEY: 'qs',
+  S3_CONDITIONAL_WRITES: undefined, NODE_ENV: 'test', MEDIA_UPLOAD_ENABLED: 'true',
+};
 const R2_ENV = { MEDIA_STORAGE_PROVIDER: 'r2', R2_ACCOUNT_ID: 'acc123', R2_ACCESS_KEY_ID: 'AK', R2_SECRET_ACCESS_KEY: 'SK', R2_MEDIA_BUCKET: 'plannity-media-test', R2_ENDPOINT: undefined, NODE_ENV: 'test', MEDIA_UPLOAD_ENABLED: 'true' };
 
 test('keys: built from server ids only, never from names', () => {
@@ -46,6 +53,29 @@ test('filenames: Thai kept, paths/control characters dropped, long names shorten
   const cd = keys.contentDisposition('ร้าน "x".jpg');
   assert.match(cd, /^attachment; filename="[\x20-\x7e]+"; filename\*=UTF-8''/);
   assert.ok(!/[\r\n]/.test(cd));
+});
+
+test('config: Backblaze B2 is the default and is validated; no silent fallback', () => {
+  withEnv(B2_ENV, () => {
+    const c = mediaConfig();
+    assert.deepEqual(c.problems, []);
+    assert.equal(c.provider, 'backblaze');
+    assert.equal(c.canUpload, true);
+    assert.equal(c.b2.conditionalWrites, false); // not relied on until proven on the account
+    assert.equal(c.globalBudget, 9_000_000_000);
+  });
+  withEnv({ ...B2_ENV, MEDIA_STORAGE_PROVIDER: undefined }, () => assert.equal(mediaConfig().provider, 'backblaze'));
+  withEnv({ ...B2_ENV, S3_QUARANTINE_SECRET_ACCESS_KEY: undefined }, () => {
+    const c = mediaConfig();
+    assert.equal(c.canUpload, false);
+    assert.ok(c.problems.some((p) => p.includes('S3_QUARANTINE_SECRET_ACCESS_KEY')));
+  });
+  withEnv({ ...B2_ENV, S3_REGION: 'eu-central-003' }, () => assert.ok(mediaConfig().problems.some((p) => p.includes("must match the endpoint's region"))));
+  withEnv({ ...B2_ENV, S3_ENDPOINT: 'https://acc.r2.cloudflarestorage.com' }, () => assert.ok(mediaConfig().problems.some((p) => p.startsWith('S3_ENDPOINT'))));
+  withEnv({ ...B2_ENV, S3_QUARANTINE_BUCKET: 'plannity-media-test1' }, () => assert.ok(mediaConfig().problems.some((p) => p.includes('separate private bucket'))));
+  withEnv({ ...B2_ENV, MEDIA_STORAGE_PROVIDER: 's3' }, () => assert.ok(mediaConfig().problems.some((p) => p.startsWith('MEDIA_STORAGE_PROVIDER must be'))));
+  // R2 settings missing don't block B2, but R2 can't be used for reads either.
+  withEnv({ ...B2_ENV, R2_ACCOUNT_ID: undefined, R2_ACCESS_KEY_ID: undefined }, () => assert.ok(mediaConfig().providerProblems.r2.length > 0));
 });
 
 test('config: R2 settings validated, local refused in production, no silent fallback', () => {
@@ -127,6 +157,98 @@ test('R2: upload URLs sign type, size and no-overwrite; no checksum headers a br
   assert.equal(read.searchParams.get('X-Amz-Expires'), '120');
 });
 
+/** A B2 storage whose S3 calls are answered by `answer(commandName, input)`; records every call. */
+function fakeB2(answer, { conditionalWrites = false } = {}) {
+  const s = createB2Storage({ b2: { endpoint: 'https://s3.us-west-004.backblazeb2.com', region: 'us-west-004', mediaBucket: 'm-bucket', quarantineBucket: 'q-bucket', mediaAccessKeyId: 'MEDIAKEY', mediaSecretAccessKey: 'ms', quarantineAccessKeyId: 'QUARKEY', quarantineSecretAccessKey: 'qs', conditionalWrites } });
+  const calls = [];
+  for (const b of [s.media, s.quarantine]) {
+    b.client.send = async (cmd) => {
+      const name = cmd.constructor.name.replace(/Command$/, '');
+      calls.push({ bucket: b.name, name, input: cmd.input });
+      return answer(name, cmd.input, calls);
+    };
+  }
+  return { s, calls };
+}
+
+test('B2: upload URLs sign type and size with the quarantine key; no If-None-Match unless proven', async () => {
+  const { s } = fakeB2(() => ({}));
+  const up = await s.quarantine.signUpload({ key: 'tmp/1/b/s/source', contentType: 'image/jpeg', bytes: 4242, expiresIn: 300 });
+  const url = new URL(up.url);
+  assert.equal(url.host, 'q-bucket.s3.us-west-004.backblazeb2.com');
+  assert.equal(url.searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host');
+  assert.match(url.searchParams.get('X-Amz-Credential'), /^QUARKEY\/\d{8}\/us-west-004\/s3\/aws4_request$/);
+  assert.equal(url.searchParams.get('X-Amz-Expires'), '300');
+  assert.ok(![...url.searchParams.keys()].some((k) => /checksum/i.test(k)));
+  assert.deepEqual(up.headers, { 'Content-Type': 'image/jpeg' });
+  const read = new URL(await s.media.signRead({ key: 'owners/1/x.jpg', expiresIn: 120 }));
+  assert.match(read.searchParams.get('X-Amz-Credential'), /^MEDIAKEY\//); // each bucket its own restricted key
+
+  const proven = fakeB2(() => ({}), { conditionalWrites: true }).s;
+  const up2 = new URL((await proven.quarantine.signUpload({ key: 'k', contentType: 'image/png', bytes: 1, expiresIn: 60 })).url);
+  assert.equal(up2.searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host;if-none-match');
+});
+
+test('B2: delete removes every version and hide marker of exactly that key', async () => {
+  let listed = 0;
+  const { s, calls } = fakeB2((name, input) => {
+    if (name === 'ListObjectVersions') {
+      listed++;
+      if (listed > 1) return { Versions: [], DeleteMarkers: [] }; // second look: all gone
+      return {
+        Versions: [{ Key: 'owners/1/a.jpg', VersionId: 'v2' }, { Key: 'owners/1/a.jpg', VersionId: 'v1' }, { Key: 'owners/1/a.jpg.bak', VersionId: 'x' }],
+        DeleteMarkers: [{ Key: 'owners/1/a.jpg', VersionId: 'm1' }],
+      };
+    }
+    if (name === 'DeleteObject') return {};
+    throw new Error(`unexpected ${name}`);
+  });
+  await s.media.delete('owners/1/a.jpg');
+  const deleted = calls.filter((c) => c.name === 'DeleteObject').map((c) => c.input);
+  assert.deepEqual(deleted.map((d) => d.VersionId).sort(), ['m1', 'v1', 'v2']);
+  assert.ok(deleted.every((d) => d.Key === 'owners/1/a.jpg' && d.Bucket === 'm-bucket'));
+});
+
+test('B2: without conditional writes an existing key is never overwritten; reads pin the checked version', async () => {
+  const objects = new Map([['owners/1/taken.jpg', { ETag: '"e0"', VersionId: 'v0' }]]);
+  const { s, calls } = fakeB2((name, input) => {
+    if (name === 'HeadObject') {
+      const o = objects.get(input.Key);
+      if (!o) throw Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } });
+      return { ContentLength: 3, ...o, Metadata: {} };
+    }
+    if (name === 'PutObject') { objects.set(input.Key, { ETag: '"e1"', VersionId: 'v1' }); return { ETag: '"e1"', VersionId: 'v1' }; }
+    if (name === 'GetObject') return { ETag: '"e0"', VersionId: input.VersionId, Body: (async function* () { yield Buffer.from('abc'); })() };
+    throw new Error(`unexpected ${name}`);
+  });
+  assert.deepEqual(await s.media.putImmutable({ key: 'owners/1/taken.jpg', body: Buffer.from('new'), contentType: 'image/jpeg' }), { conflict: true });
+  assert.equal(calls.filter((c) => c.name === 'PutObject').length, 0);
+  const w = await s.media.putImmutable({ key: 'owners/1/free.jpg', body: Buffer.from('new'), contentType: 'image/jpeg', metadata: { sha256: 'x' } });
+  assert.deepEqual(w, { etag: '"e1"', versionId: 'v1', conflict: false });
+  assert.equal(calls.find((c) => c.name === 'PutObject').input.IfNoneMatch, undefined);
+
+  const h = await s.quarantine.head('owners/1/taken.jpg');
+  assert.equal(h.versionId, 'v0');
+  const r = await s.quarantine.readBuffer('owners/1/taken.jpg', { maxBytes: 3, versionId: h.versionId, ifMatch: h.etag });
+  assert.equal(r.buffer.toString(), 'abc');
+  assert.equal(calls.find((c) => c.name === 'GetObject').input.VersionId, 'v0');
+  assert.deepEqual(await s.quarantine.readBuffer('owners/1/taken.jpg', { ifMatch: '"other"' }), { changed: true }); // provider ignored If-Match: still caught
+});
+
+test('storage registry: existing objects are read from the provider and bucket they were stored in', () => {
+  const { bucketFor, storageFor, setStorageForTests } = require('../src/services/media/providers');
+  withEnv({ ...B2_ENV, R2_ACCOUNT_ID: undefined, R2_ACCESS_KEY_ID: undefined, R2_SECRET_ACCESS_KEY: undefined, R2_MEDIA_BUCKET: undefined }, () => {
+    setStorageForTests(null);
+    assert.equal(bucketFor(null, 'backblaze', 'plannity-media-test1').name, 'plannity-media-test1');
+    assert.equal(bucketFor(null, 'backblaze', 'plannity-quarantine-test1').name, 'plannity-quarantine-test1');
+    const unavailable = (e) => e instanceof MediaError && e.code === 'STORAGE_UNAVAILABLE';
+    assert.throws(() => bucketFor(null, 'backblaze', 'some-other-bucket'), unavailable);
+    assert.throws(() => storageFor(null, 'r2'), unavailable); // R2 not configured: no guessing
+    assert.throws(() => storageFor(null, 'ftp'), unavailable);
+  });
+  setStorageForTests(null);
+});
+
 test('local dev storage: signed tokens can not be altered or reused after expiry; no overwrite', async () => {
   const t = makeToken({ op: 'put', b: 'quarantine', k: 'tmp/1/b/s/source', exp: Date.now() + 60_000 });
   assert.equal(readToken(t).k, 'tmp/1/b/s/source');
@@ -201,6 +323,27 @@ test('App settings: R2 fields map to the media config, the secret key is stored 
   });
 });
 
+test('App settings: Backblaze fields map to the media config, both application keys stored encrypted', () => {
+  const settings = require('../src/services/app-settings');
+  const row = {
+    mediaUploadEnabled: true, mediaStorageProvider: 'backblaze', s3Endpoint: 'https://s3.us-west-004.backblazeb2.com', s3Region: 'us-west-004',
+    s3MediaBucket: 'plannity-media-prod-x1', s3QuarantineBucket: 'plannity-quarantine-prod-x1',
+    s3MediaAccessKeyId: 'K1', s3MediaSecretAccessKey: 'media-secret', s3QuarantineAccessKeyId: 'K2', s3QuarantineSecretAccessKey: 'quarantine-secret',
+  };
+  settings.sealSecrets(row);
+  assert.match(row.s3MediaSecretAccessKey, /^v1\./);
+  assert.match(row.s3QuarantineSecretAccessKey, /^v1\./);
+  const env = settings.toEnv(row, {});
+  assert.equal(env.S3_MEDIA_SECRET_ACCESS_KEY, 'media-secret');
+  assert.equal(env.S3_QUARANTINE_SECRET_ACCESS_KEY, 'quarantine-secret');
+  withEnv({ NODE_ENV: 'test', S3_CONDITIONAL_WRITES: undefined, ...Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)) }, () => {
+    const c = mediaConfig();
+    assert.deepEqual(c.problems, []);
+    assert.equal(c.canUpload, true);
+    assert.equal(c.b2.quarantineAccessKeyId, 'K2');
+  });
+});
+
 test('folders: names cleaned, same-name check ignores case, cycles and depth detected', () => {
   const folders = require('../src/services/media/folders');
   assert.equal(folders.cleanName('  สินค้า /  ใหม่\n '), 'สินค้า ใหม่');
@@ -241,16 +384,21 @@ test('quota policy: plan + grants, levels and available space (§4, §12)', () =
 });
 
 test('platform guard: modes, free-tier cap and alert hysteresis (§7)', () => {
-  const { globalCap } = require('../src/services/media/config');
+  const { globalCap, globalThresholds } = require('../src/services/media/config');
   const { nextLevel } = require('../src/services/media/monitor');
-  assert.equal(globalCap({ globalMode: 'beta_free_guard', globalBudget: 50_000_000_000 }), 10_000_000_000); // never past the free tier
+  assert.equal(globalCap({ globalMode: 'beta_free_guard', globalBudget: 50_000_000_000 }), 9_000_000_000); // free 10 GB minus 1 GB headroom
   assert.equal(globalCap({ globalMode: 'beta_free_guard', globalBudget: 5_000_000_000 }), 5_000_000_000);
   assert.equal(globalCap({ globalMode: 'paid_capacity', globalBudget: 50_000_000_000 }), 50_000_000_000);
   assert.equal(globalCap({ globalMode: 'uploads_paused', globalBudget: 50_000_000_000 }), null);
   withEnv({ ...R2_ENV, MEDIA_GLOBAL_MODE: 'paid_capacity', MEDIA_GLOBAL_BUDGET_BYTES: undefined, MEDIA_GLOBAL_BUDGET_GB: undefined }, () => {
     assert.ok(mediaConfig().problems.some((p) => p.includes('paid_capacity needs an explicit global cap')));
   });
-  const c = { globalWarnPercent: 70, globalCriticalPercent: 90 };
+  // Beta alerts at 7 GB and 8.5 GB of the 9 GB cap; paid capacity uses percentages.
+  const t = { globalWarnBytes: 7_000_000_000, globalCriticalBytes: 8_500_000_000, globalWarnPercent: 70, globalCriticalPercent: 90 };
+  assert.deepEqual(globalThresholds({ ...t, globalMode: 'beta_free_guard', globalBudget: 9_000_000_000 }), { warnPercent: 77.8, criticalPercent: 94.4 });
+  assert.deepEqual(globalThresholds({ ...t, globalMode: 'beta_free_guard', globalBudget: 5_000_000_000 }), { warnPercent: 70, criticalPercent: 90 }); // sizes above a lowered cap
+  assert.deepEqual(globalThresholds({ ...t, globalMode: 'paid_capacity', globalBudget: 50_000_000_000 }), { warnPercent: 70, criticalPercent: 90 });
+  const c = { warnPercent: 70, criticalPercent: 90 };
   assert.equal(nextLevel('ok', 'warning', 72, c), 'warning'); // rises at once
   assert.equal(nextLevel('warning', 'ok', 68, c), 'warning'); // 68% is within 5 points: stays
   assert.equal(nextLevel('warning', 'ok', 64, c), 'ok'); // clearly below: back to ok

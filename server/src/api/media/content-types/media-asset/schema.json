@@ -5,7 +5,7 @@
     "singularName": "media-asset",
     "pluralName": "media-assets",
     "displayName": "Media asset",
-    "description": "A brand's library image. Bytes live in private object storage (R2) as immutable versions; this row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-cloudflare-r2.md §5)."
+    "description": "A brand's library image. Bytes live in private object storage (Backblaze B2; legacy R2/local) as immutable versions; this row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-backblaze-b2.md §5)."
   },
   "options": { "draftAndPublish": false },
   "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },

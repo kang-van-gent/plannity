@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowRight, HardDrive, Loader2, PackagePlus, PauseCircle
 import type { AccountStorage, PaymentOrder, StoragePack } from '~/types'
 
 /**
- * Settings → Storage (plannity-context-storage-quota.md §9): the signed-in
+ * Settings → Storage (plannity-context-backblaze-b2.md Appendix A §9): the signed-in
  * user's pool as a billing owner — used / left / uploading, per-brand use,
  * trash, plan and storage packs with their end dates, and what to do when
  * it's full. Packs can be bought here only once they're switched on.

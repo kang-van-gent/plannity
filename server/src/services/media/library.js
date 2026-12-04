@@ -8,7 +8,7 @@
 const { mediaConfig } = require('./config');
 const { MediaError } = require('./errors');
 const keys = require('./keys');
-const { storage } = require('./providers');
+const { bucketFor } = require('./providers');
 const quota = require('./quota');
 const jobs = require('./jobs');
 const { platformTags } = require('./uploads');
@@ -209,12 +209,14 @@ async function purgeExpiredTrash(strapi, limit = 100) {
 async function purgeJob(strapi, { assetId }) {
   const a = await findAsset(strapi, assetId);
   if (!a || a.status !== 'deleting') return;
-  const st = storage(strapi);
   for (const v of a.versions ?? []) {
     if (v.status === 'deleted') continue;
+    // The bucket this version was written to — not today's default provider.
+    const bucket = bucketFor(strapi, v.storageProvider, v.bucket);
     await strapi.db.query(VERSION).updateMany({ where: { uuid: v.uuid, status: 'ready' }, data: { status: 'deleting' } });
-    await st.media.delete(v.objectKey);
-    if (v.thumbnailKey) await st.media.delete(v.thumbnailKey);
+    // On B2 this removes every stored version, so the bytes really stop counting.
+    await bucket.delete(v.objectKey);
+    if (v.thumbnailKey) await bucket.delete(v.thumbnailKey);
     await strapi.db.transaction(async ({ trx }) => {
       const r = await strapi.db.query(VERSION).updateMany({ where: { uuid: v.uuid, status: 'deleting' }, data: { status: 'deleted' } });
       if (!r.count) return;
@@ -236,14 +238,14 @@ async function signedUrl(strapi, asset, variant, versionUuid = null) {
   const v = versionUuid ? (asset.versions ?? []).find((x) => x.uuid === versionUuid) : currentVersion(asset);
   if (!v || v.status !== 'ready') throw new MediaError('NOT_FOUND', 'This file is no longer available.');
   const c = mediaConfig();
-  const st = storage(strapi);
+  const bucket = bucketFor(strapi, v.storageProvider, v.bucket);
   const expiresAt = new Date(Date.now() + c.readUrlTtl * 1000).toISOString();
   if (variant === 'thumb' && v.thumbnailKey) {
-    return { url: await st.media.signRead({ key: v.thumbnailKey, expiresIn: c.readUrlTtl, contentType: 'image/webp' }), expiresAt };
+    return { url: await bucket.signRead({ key: v.thumbnailKey, expiresIn: c.readUrlTtl, contentType: 'image/webp' }), expiresAt };
   }
   const name = keys.downloadName(asset.displayName || asset.originalFilename, v.mime);
   const disposition = keys.contentDisposition(name, variant === 'download' ? 'attachment' : 'inline');
-  return { url: await st.media.signRead({ key: v.objectKey, expiresIn: c.readUrlTtl, disposition, contentType: v.mime }), expiresAt, filename: name };
+  return { url: await bucket.signRead({ key: v.objectKey, expiresIn: c.readUrlTtl, disposition, contentType: v.mime }), expiresAt, filename: name };
 }
 
 /** What every member may know about uploading (no usage numbers). */
@@ -270,7 +272,7 @@ async function issueProviderReadUrl(strapi, { versionId, ttlSeconds = 3600 }) {
   const v = await strapi.documents(VERSION).findFirst({ filters: { uuid: versionId, status: 'ready' }, populate: { asset: { fields: ['uuid', 'status'] } } });
   if (!v || v.asset?.status !== 'ready') throw new MediaError('NOT_FOUND', 'Media version not available');
   const ttl = Math.max(60, Math.min(7 * 86400, Number(ttlSeconds) || 3600));
-  return { url: await storage(strapi).media.signRead({ key: v.objectKey, expiresIn: ttl, contentType: v.mime }), mime: v.mime, width: v.width, height: v.height, bytes: n(v.bytes), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
+  return { url: await bucketFor(strapi, v.storageProvider, v.bucket).signRead({ key: v.objectKey, expiresIn: ttl, contentType: v.mime }), mime: v.mime, width: v.width, height: v.height, bytes: n(v.bytes), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
 }
 
 /**

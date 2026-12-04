@@ -1,4 +1,4 @@
-// Media storage reconciliation (plannity-context-storage-quota.md §11). The API also runs this
+// Media storage reconciliation (plannity-context-backblaze-b2.md Appendix A §11). The API also runs this
 // by itself (counters every 6 h, bucket listing daily); use the script to look or to repair:
 //
 //   cd server && node scripts/media-reconcile.js                 # report only (default)
@@ -38,7 +38,7 @@ async function main() {
     const inv = await reconcile.inventory(strapi);
     console.log(`\nObjects: ${inv.listed} listed, ${inv.missing.length} missing, ${inv.orphans.length} unreferenced older than 48h (${inv.orphanBytes} bytes)`);
     for (const k of inv.missing.slice(0, 50)) console.log(`  MISSING  ${k}`);
-    for (const o of inv.orphans.slice(0, 50)) console.log(`  UNKNOWN  ${o.bucket}/${o.key} (${o.bytes} bytes)`);
+    for (const o of inv.orphans.slice(0, 50)) console.log(`  UNKNOWN  ${o.bucket}/${o.key}${o.versionId ? ` @${o.versionId}${o.current ? "" : " (hidden/old version)"}` : ""} (${o.bytes} bytes)`);
     if (inv.orphans.length) console.log('  → Review before removing anything (nothing was deleted).');
     process.exitCode = drift && !REPAIR ? 2 : inv.missing.length ? 3 : 0;
   } finally {

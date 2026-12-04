@@ -14,7 +14,7 @@
     "actor": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
     "brand": { "type": "relation", "relation": "manyToOne", "target": "api::brand.brand" },
     "ownerId": { "type": "integer", "required": true },
-    "storageProvider": { "type": "enumeration", "enum": ["r2", "local"], "required": true },
+    "storageProvider": { "type": "enumeration", "enum": ["backblaze", "r2", "local"], "required": true },
     "stagingBucket": { "type": "string", "required": true },
     "stagingKey": { "type": "string", "unique": true, "required": true },
     "assetUuid": { "type": "string", "unique": true, "required": true, "description": "Decided up front so a retried verification writes the same final keys." },

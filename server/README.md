@@ -53,22 +53,23 @@ Also needed: SQL migrations for the constraints the schema can't express:
 - unique `(job, ordinal)` on generation items
 - the indexes from spec §16
 
-## Media library storage (Cloudflare R2)
+## Media library storage (Backblaze B2)
 
-Spec: `plannity-context-cloudflare-r2.md`. Code: `src/services/media/`, routes in `src/api/media/`. Brand library images go **directly from the browser to a private bucket**: no image bytes pass through Nuxt or Strapi. They are verified, then shown and downloaded only through URLs that expire after 5 minutes. Existing post images, logos, avatars and payment slips are unchanged; they still use Strapi's upload plugin. Migrating them is a separate branch.
+Spec: `plannity-context-backblaze-b2.md` (quota policy: its Appendix A). Code: `src/services/media/`, routes in `src/api/media/`. Brand library images go **directly from the browser to a private bucket**: no image bytes pass through Nuxt or Strapi. They are verified, then shown and downloaded only through URLs that expire after 5 minutes. Existing post images, logos, avatars and payment slips are unchanged; they still use Strapi's upload plugin. Migrating them is a separate branch.
 
 **How an upload works**
 
-- `POST /brands/:brandId/media/uploads` reserves quota and returns a signed PUT URL. The signature covers Content-Type, Content-Length and `If-None-Match: *`.
+- `POST /brands/:brandId/media/uploads` reserves quota and returns a signed PUT URL. The signature covers Content-Type and Content-Length (plus `If-None-Match: *` only when `S3_CONDITIONAL_WRITES=true`). A presigned PUT is a bearer URL: it can be replayed until it expires (5 min) and isn't a hard ingress cap; see *Known limits* below.
 - The browser PUTs the file straight to the quarantine bucket.
 - `POST /media/uploads/:id/complete` queues a **durable** `verify` job in `storage_jobs`.
-- The worker reads the real bytes, then checks:
+- The worker HEADs the staging object and reads exactly that **version** (B2 keeps every version, so a replayed PUT can't swap the bytes), then checks:
   - exact size, magic bytes and a full decode with sharp;
   - pixel and side limits;
   - no animation or SVG.
-- It then writes an immutable original and a WebP thumbnail with `If-None-Match`. Retries accept only an identical object.
+- It then writes an immutable original and a WebP thumbnail under fresh UUID keys. It never overwrites: it HEADs first (or uses `If-None-Match` when proven), and retries accept only an identical object.
 - In one transaction it creates the asset and version rows and moves the reserved bytes to used.
-- Staging files are deleted once their upload URL has expired.
+- Staging files are deleted once their upload URL has expired — **every version**, by VersionId. On B2 a plain delete only adds a hide marker and the bytes stay billed, so all deletes (staging, trash purge) remove each version and check none remain before the quota is given back.
+- Each version row records `storageProvider` and `bucket`. Reads, deletes and cleanup use the provider and bucket the object was stored in, not today's default, so legacy `local`/`r2` files stay readable while that provider's settings are kept.
 - Abandoned uploads expire, and trash is purged after `MEDIA_TRASH_DAYS`.
 
 **Folders** exist only in the database (`media_folders`). Renaming or moving a folder or file never touches storage keys. They can be nested up to 8 levels, and names are unique side by side regardless of case. Deleting a folder that still has files requires choosing to move them up one level or to the trash.
@@ -77,9 +78,9 @@ Spec: `plannity-context-cloudflare-r2.md`. Code: `src/services/media/`, routes i
 - **Limits:** Solo 100 MB, Team 5 GB, Studio 20 GB. Each limit is pooled per billing owner (`brand.owner`) across all their brands and the people they invite. Extra brands add nothing.
 - **Formula:** `limit = plan + active storage grants`. Grants are paid storage packs, or ones staff add in Content Manager → Storage grants. When a grant ends, capacity drops but files are never deleted. An account over its limit keeps read, download and delete access, but new uploads are blocked.
 - **Storage packs** (1 / 5 / 10 / 50 GB, one month, no auto-renew) are sold through the normal PromptPay order flow as `kind: storage_addon`. Each order creates exactly one grant (`grantKey`). They stay off until *Media storage addons enabled* is turned on in App settings.
-- **Platform guard:** modes `beta_free_guard` (never above the free 10 GB), `paid_capacity` (an explicit cap an operator approved) and `uploads_paused`. They're set in App settings; a change needs a reason and is recorded in *Storage control logs* with the admin's email. Reads, downloads, deletes and cleanup continue in every mode.
-- **Alerts:** at 70% and 90% of the cap, and when it's full. An alert is sent once per rise (hysteresis), always to the log, and also to `MEDIA_ALERT_EMAIL` when set.
-- **Reconciliation:** the worker checks counters every 6 h and lists the bucket daily. If a drift is confirmed, or the last check is older than 48 h, new uploads pause until `node scripts/media-reconcile.js --repair-usage` fixes the totals (through the ledger).
+- **Platform guard:** modes `beta_free_guard` (never above 9 GB: the B2 free 10 GB minus 1 GB headroom; count every bucket/environment on the same B2 account), `paid_capacity` (an explicit cap an operator approved) and `uploads_paused`. They're set in App settings; a change needs a reason and is recorded in *Storage control logs* with the admin's email. Reads, downloads, deletes and cleanup continue in every mode.
+- **Alerts:** in `beta_free_guard` at 7 GB and 8.5 GB, and when full (9 GB); in `paid_capacity` at 70% / 90% of the cap. Exposure = stored + reserved + unreferenced bytes (on B2 including hidden/old versions). An alert is sent once per rise (hysteresis), always to the log, and also to `MEDIA_ALERT_EMAIL` when set.
+- **Reconciliation:** the worker checks counters every 6 h and lists the buckets daily (on B2 every version, so hidden/noncurrent bytes are reported). If a drift is confirmed, or the last check is older than 48 h, new uploads pause until `node scripts/media-reconcile.js --repair-usage` fixes the totals (through the ledger).
 - **API:** `GET /account/storage` is the owner's pool: plan, packs, per-brand use, trash and upload availability. `GET /brands/:brandId/storage-usage` gives collaborators the upload status only; billing details are for the owner.
 - **Error codes:** `QUOTA_EXCEEDED` (your pool is full), `GLOBAL_STORAGE_LIMIT` and `UPLOADS_PAUSED` (platform-wide), `UPLOADS_DISABLED`.
 
@@ -122,29 +123,40 @@ For trusted backend code only (the publisher), `library.issueProviderReadUrl({ v
 | Billing owner | sees the pooled storage numbers, buys storage packs |
 | Viewers | view and download |
 
-**Turning it on (operator)**
+**Turning it on (operator)** — feature flag stays off until every step passed (spec §3, §14 release gate)
 
-1. In Cloudflare, enable R2 (Standard). Create **private** buckets per environment, e.g. `plannity-media-prod` and `plannity-upload-quarantine-prod`. Keep r2.dev and public domains off.
-2. Create a bucket-scoped *Object Read & Write* API token per environment.
-3. CORS on the quarantine bucket, exact origin only:
+1. Sign up for B2 Cloud Storage. In the console confirm the real free-account limits (storage, downloads, transactions, caps), the region, and the data-processing / cross-border terms. **Don't add a payment method or enable paid usage without owner approval.**
+2. Create **private** buckets per environment with globally unique names, e.g. `plannity-media-prod-<suffix>` and `plannity-quarantine-prod-<suffix>` (and separate `…-staging-…` ones). Note the S3 endpoint shown on the bucket page.
+3. Create one **application key per bucket** restricted to that bucket, with only `listBuckets, listFiles, readFiles, writeFiles, deleteFiles` (the master key doesn't work with the S3 API). Keys are server-only: never log them, rotate them.
+4. CORS on the quarantine bucket, exact origin only (B2 console → bucket → CORS rules → custom, or the S3 `PutBucketCors` API):
    ```json
-   [{"AllowedOrigins":["https://plannity.space"],"AllowedMethods":["PUT"],"AllowedHeaders":["Content-Type","If-None-Match"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":3600}]
+   {"CORSRules":[{"AllowedOrigins":["https://plannity.space"],"AllowedMethods":["PUT","HEAD"],"AllowedHeaders":["Content-Type"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":300}]}
    ```
-   No CORS is needed on the media bucket: images are loaded with `<img>`, and downloads are navigations.
-4. Add a lifecycle rule on the quarantine bucket, prefix `tmp/`: delete after 1 day. This is only a fallback; the worker cleans up itself. Turn on billing notifications.
-5. Run the real-bucket checks against a **test** bucket:
+   Add `If-None-Match` to `AllowedHeaders` only if you turn on `S3_CONDITIONAL_WRITES`. No CORS is needed on the media bucket: images load with `<img>`, downloads are navigations. CORS is not authorization.
+5. Lifecycle rules (B2 console): on the quarantine bucket, prefix `tmp/`, hide after 1 day and delete hidden versions after 1 day — a fallback only, the worker cleans up itself. On the media bucket keep "keep all versions" (never blanket-expire final media); the app deletes versions explicitly.
+6. Caps & Alerts in the B2 console (storage, download, transactions). They supplement, but don't replace, the app's global guard.
+7. Run the real-bucket checks against a **test** bucket (never production, no real client media):
    ```bash
-   R2_TEST_ENDPOINT=… R2_TEST_ACCESS_KEY_ID=… R2_TEST_SECRET_ACCESS_KEY=… R2_TEST_BUCKET=… node --test test/r2.integration.test.js
+   B2_TEST_ENDPOINT=https://s3.<region>.backblazeb2.com B2_TEST_REGION=<region> \
+   B2_TEST_BUCKET=… B2_TEST_KEY_ID=… B2_TEST_APPLICATION_KEY=… B2_TEST_ORIGIN=https://<staging origin> \
+   node --test test/b2.integration.test.js
    ```
-6. In the Strapi admin, open **Content Manager → App settings** and fill in the fields below, then save. Changes apply at once, with no restart. Empty fields fall back to `server/.env` (see `.env.example`).
-   - *Media storage provider*: `r2`
-   - *R2 account id*, *R2 access key id* and *R2 secret access key*. The secret is encrypted on save, which needs `SOCIAL_TOKEN_KEY` in `.env`.
-   - *R2 media bucket* and *R2 quarantine bucket*
-   - Optional sizes: *media max image MB*, *media quota … GB*, *media global budget GB*, *media trash days*
-   - *Media upload enabled*: turn it on last.
+   The `probe: If-None-Match` line says whether conditional PUT works on your account. Leave `S3_CONDITIONAL_WRITES` off unless it says SUPPORTED (re-run with `S3_CONDITIONAL_WRITES=true` to make it a hard check).
+8. In the Strapi admin, open **Content Manager → App settings** and fill in, then save (applies at once, no restart; empty fields fall back to `server/.env`, see `.env.example`):
+   - *Media storage provider*: `backblaze`
+   - *S3 endpoint*, *S3 region*, *S3 media bucket*, *S3 quarantine bucket*
+   - *S3 media access key id* / *secret* and *S3 quarantine access key id* / *secret*. Secrets are encrypted on save, which needs `SOCIAL_TOKEN_KEY` in `.env`.
+   - Optional sizes: *media max image MB*, *media quota … GB*, *media global budget GB* (≤ 9 in beta), *media trash days*
+   - *Media upload enabled*: turn it on last, after the release gate below.
 
-   The API log then says `[media] uploads on (r2: …)`. If something is missing, it names the field and uploads stay off; there is no local fallback.
-7. Reconciliation runs by itself: counters every 6 h, the bucket listing daily. Run `node scripts/media-reconcile.js` to look, or `--repair-usage` to fix drifted totals through the ledger. It never deletes objects. Set *Media alert email* to get alerts.
+   The API log then says `[media] uploads on (backblaze: …)`. If something is missing it names the field and uploads stay off; there is no local fallback.
+9. Reconciliation runs by itself: counters every 6 h, bucket listing daily. Run `node scripts/media-reconcile.js` to look, or `--repair-usage` to fix drifted totals through the ledger. It never deletes objects. Set *Media alert email* to get alerts.
+
+**Release gate (before turning uploads on for customers):** steps above done; `npm test` and `test/b2.integration.test.js` pass on staging; PostgreSQL backup restore tested off-host; pricing/terms and privacy policy name Backblaze as processor (location, retention, signed provider access); quota policy and grandfathering approved; rollback runbook verified (turning *Media upload enabled* off stops new uploads only — reads, downloads, deletes and cleanup continue).
+
+**Known limits (documented, not prevented):** a signed PUT can be replayed or sent with a different body until it expires; the worker rejects anything that doesn't match exactly, and cleanup removes every staging version after the URL expires, but the bytes may be billed briefly. Short TTLs, per-user rate limits, the global guard and alerts reduce this; a bounded upload gateway is the option if a hard ingress cap is required before public launch. Signed read URLs can't be revoked before they expire (5 min).
+
+**Legacy R2:** files already recorded with `storageProvider = r2` are read and deleted from R2 as long as the R2 fields in App settings stay filled in. New uploads only go to the provider set in *Media storage provider*. Nothing is migrated or deleted automatically.
 
 **Local development:** in App settings set *Media storage provider* to `local` and turn on *Media upload enabled*. You can instead put `MEDIA_UPLOAD_ENABLED=true` and `MEDIA_STORAGE_PROVIDER=local` in `.env`. Files go to `server/.private/media` and are served through signed, expiring `/api/media/local/:token` URLs. This provider is refused when `NODE_ENV=production`.
 

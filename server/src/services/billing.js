@@ -74,7 +74,7 @@ async function deliver(strapi, order) {
 /**
  * A paid storage pack: one grant per order line (unique grantKey), +N bytes for one
  * month from now. Stacks with other packs; ends without renewing; when it ends the
- * capacity goes, never the files (plannity-context-storage-quota.md §2).
+ * capacity goes, never the files (plannity-context-backblaze-b2.md Appendix A §2).
  */
 async function grantStorage(strapi, order, ownerId) {
   const GRANT = 'api::media.storage-grant';

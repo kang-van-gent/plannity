@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Audit for the platform storage guard (plannity-context-storage-quota.md §7):
+ * Audit for the platform storage guard (plannity-context-backblaze-b2.md Appendix A §7):
  * changing the global mode, the global cap or the upload switch in Content
  * Manager → App settings needs a reason, and every change is kept in Storage
  * control logs with the admin's email and the time.

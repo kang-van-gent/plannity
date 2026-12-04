@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * DEVELOPMENT ONLY storage that behaves like R2: files under server/.private/media
+ * DEVELOPMENT ONLY storage that behaves like the real object storage: files under server/.private/media
  * (never under /public), direct browser PUTs to a signed, expiring URL served
  * by this API (/api/media/local/:token), no overwrite, exact size and type.
  * config.js refuses it when NODE_ENV=production.
@@ -137,7 +137,7 @@ function createLocalStorage(c) {
   const media = bucket('media');
   const buckets = { quarantine, media };
 
-  /** PUT /api/media/local/:token — what R2 does with a signed PUT. */
+  /** PUT /api/media/local/:token — what the object storage does with a signed PUT. */
   async function handlePut(ctx) {
     const t = readToken(ctx.params.token);
     if (!t || t.op !== 'put' || !buckets[t.b]) { ctx.status = 403; ctx.body = 'Signature does not match or URL expired'; return; }
