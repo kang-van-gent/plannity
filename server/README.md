@@ -128,11 +128,11 @@ For trusted backend code only (the publisher), `library.issueProviderReadUrl({ v
 1. Sign up for B2 Cloud Storage. In the console confirm the real free-account limits (storage, downloads, transactions, caps), the region, and the data-processing / cross-border terms. **Don't add a payment method or enable paid usage without owner approval.**
 2. Create **private** buckets per environment with globally unique names, e.g. `plannity-media-prod-<suffix>` and `plannity-quarantine-prod-<suffix>` (and separate `…-staging-…` ones). Note the S3 endpoint shown on the bucket page.
 3. Create one **application key per bucket** restricted to that bucket, with only `listBuckets, listFiles, readFiles, writeFiles, deleteFiles` (the master key doesn't work with the S3 API). Keys are server-only: never log them, rotate them.
-4. CORS on the quarantine bucket, exact origin only (B2 console → bucket → CORS rules → custom, or the S3 `PutBucketCors` API):
+4. CORS on the quarantine bucket, exact origin only. Simple: B2 console → bucket → *CORS Rules* → "Share everything in this bucket with this one origin" = `https://plannity.space`, applied to the *S3 Compatible API*. Stricter or several origins (e.g. staging): set custom rules with the `b2` CLI (`b2 bucket update --cors-rules '<json>' <bucket>`):
    ```json
-   {"CORSRules":[{"AllowedOrigins":["https://plannity.space"],"AllowedMethods":["PUT","HEAD"],"AllowedHeaders":["Content-Type"],"ExposeHeaders":["ETag"],"MaxAgeSeconds":300}]}
+   [{"corsRuleName":"plannity-uploads","allowedOrigins":["https://plannity.space"],"allowedOperations":["s3_put","s3_head"],"allowedHeaders":["content-type"],"exposeHeaders":["etag"],"maxAgeSeconds":300}]
    ```
-   Add `If-None-Match` to `AllowedHeaders` only if you turn on `S3_CONDITIONAL_WRITES`. No CORS is needed on the media bucket: images load with `<img>`, downloads are navigations. CORS is not authorization.
+   Add `if-none-match` to `allowedHeaders` only if you turn on `S3_CONDITIONAL_WRITES`. No CORS is needed on the media bucket: images load with `<img>`, downloads are navigations. CORS is not authorization.
 5. Lifecycle rules (B2 console): on the quarantine bucket, prefix `tmp/`, hide after 1 day and delete hidden versions after 1 day — a fallback only, the worker cleans up itself. On the media bucket keep "keep all versions" (never blanket-expire final media); the app deletes versions explicitly.
 6. Caps & Alerts in the B2 console (storage, download, transactions). They supplement, but don't replace, the app's global guard.
 7. Run the real-bucket checks against a **test** bucket (never production, no real client media):

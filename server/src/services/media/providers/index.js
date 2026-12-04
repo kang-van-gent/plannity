@@ -46,11 +46,16 @@ function storage(strapi) {
   return storageFor(strapi, c.provider);
 }
 
-/** The bucket a recorded object is in (by its persisted provider and bucket name). */
-function bucketFor(strapi, provider, bucketName) {
+/**
+ * The bucket a recorded object is in (by its persisted provider and bucket name).
+ * `optional`: return null instead of failing when no configured bucket has that
+ * name (e.g. the bucket was renamed in App settings since).
+ */
+function bucketFor(strapi, provider, bucketName, { optional = false } = {}) {
   const st = storageFor(strapi, provider);
   if (st.media.name === bucketName) return st.media;
   if (st.quarantine.name === bucketName) return st.quarantine;
+  if (optional) return null;
   strapi?.log?.error?.(`[media] no configured ${provider} bucket named ${bucketName} — check the storage settings`);
   throw unavailable();
 }

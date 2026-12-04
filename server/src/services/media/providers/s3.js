@@ -65,6 +65,8 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
   function bucket(spec) {
     const Bucket = spec.bucket;
     const client = makeClient(spec);
+    // Bucket names aren't secret; naming the bucket makes a NoSuchBucket/AccessDenied obvious.
+    const fail = (op, e) => unavailable(`${op} (${Bucket})`, e);
 
     async function head(key, { versionId } = {}) {
       try {
@@ -72,7 +74,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
         return { bytes: Number(r.ContentLength ?? 0), etag: r.ETag ?? null, versionId: r.VersionId ?? null, contentType: r.ContentType ?? null, metadata: r.Metadata ?? {} };
       } catch (e) {
         if (isNotFound(e)) return null;
-        throw unavailable('head', e);
+        throw fail('head', e);
       }
     }
 
@@ -85,7 +87,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
         let r;
         try {
           r = await client.send(new ListObjectVersionsCommand({ Bucket, Prefix: key, KeyMarker, VersionIdMarker, MaxKeys: 1000 }));
-        } catch (e) { throw unavailable('list versions', e); }
+        } catch (e) { throw fail('list versions', e); }
         for (const v of [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])]) {
           if (v.Key === key) out.push(v.VersionId);
         }
@@ -107,7 +109,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
           const url = await getSignedUrl(client, cmd, { expiresIn, signableHeaders: signedUploadHeaders });
           // Content-Length is set by the browser from the file itself.
           return { url, method: 'PUT', headers: { 'Content-Type': contentType, ...(conditionalWrites ? { 'If-None-Match': '*' } : {}) } };
-        } catch (e) { throw unavailable('sign upload', e); }
+        } catch (e) { throw fail('sign upload', e); }
       },
 
       head,
@@ -124,7 +126,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
         } catch (e) {
           if (isNotFound(e)) return null;
           if (isPrecondition(e)) return { changed: true };
-          throw unavailable('read', e);
+          throw fail('read', e);
         }
         if (ifMatch && r.ETag && r.ETag !== ifMatch) { r.Body?.destroy?.(); return { changed: true }; }
         const chunks = [];
@@ -138,7 +140,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
             }
             chunks.push(chunk);
           }
-        } catch (e) { throw unavailable('read stream', e); }
+        } catch (e) { throw fail('read stream', e); }
         return { buffer: Buffer.concat(chunks), etag: r.ETag ?? null, versionId: r.VersionId ?? null };
       },
 
@@ -154,7 +156,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
           return { etag: r.ETag ?? null, versionId: r.VersionId ?? null, conflict: false };
         } catch (e) {
           if (isPrecondition(e)) return { conflict: true };
-          throw unavailable('put', e);
+          throw fail('put', e);
         }
       },
 
@@ -166,13 +168,13 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
       async delete(key) {
         if (!versioned) {
           try { await client.send(new DeleteObjectCommand({ Bucket, Key: key })); } catch (e) {
-            if (!isNotFound(e)) throw unavailable('delete', e);
+            if (!isNotFound(e)) throw fail('delete', e);
           }
           return;
         }
         for (const VersionId of await versionsOf(key)) {
           try { await client.send(new DeleteObjectCommand({ Bucket, Key: key, VersionId })); } catch (e) {
-            if (!isNotFound(e)) throw unavailable('delete version', e);
+            if (!isNotFound(e)) throw fail('delete version', e);
           }
         }
         if ((await versionsOf(key)).length) throw new StorageUnavailable('delete: versions remain (written meanwhile?)');
@@ -186,7 +188,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
           ...(contentType ? { ResponseContentType: contentType } : {}),
           ResponseCacheControl: 'private, max-age=300',
         });
-        try { return await getSignedUrl(client, cmd, { expiresIn }); } catch (e) { throw unavailable('sign read', e); }
+        try { return await getSignedUrl(client, cmd, { expiresIn }); } catch (e) { throw fail('sign read', e); }
       },
 
       /** Visible (current) objects under a prefix, paged. */
@@ -197,7 +199,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
             items: (r.Contents ?? []).map((o) => ({ key: o.Key, bytes: Number(o.Size ?? 0), modifiedAt: o.LastModified ? new Date(o.LastModified).toISOString() : null })),
             cursor: r.IsTruncated ? r.NextContinuationToken : null,
           };
-        } catch (e) { throw unavailable('list', e); }
+        } catch (e) { throw fail('list', e); }
       },
 
       /**
@@ -217,7 +219,7 @@ function createS3Storage({ provider, media, quarantine, conditionalWrites, versi
               ],
               cursor: r.IsTruncated ? JSON.stringify([r.NextKeyMarker, r.NextVersionIdMarker]) : null,
             };
-          } catch (e) { throw unavailable('list versions', e); }
+          } catch (e) { throw fail('list versions', e); }
         },
       } : {}),
 
