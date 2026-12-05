@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
               </slot>
               <p v-if="subtitle" class="mt-0.5 text-sm text-muted">{{ subtitle }}</p>
             </div>
-            <button type="button" class="btn-icon btn-ghost -mr-2" :aria-label="t('common.close')" @click="requestClose()">
+            <button v-tip="t('common.close')" type="button" class="btn-icon btn-ghost -mr-2" :aria-label="t('common.close')" @click="requestClose()">
               <X class="size-5" />
             </button>
           </header>

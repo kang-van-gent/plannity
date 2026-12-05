@@ -59,7 +59,7 @@ const errorText = (code: string | null) => t(`media.errors.${code && t(`media.er
         <CheckCircle2 v-else-if="it.state === 'ready'" v-anim="{ from: 'pop' }" class="size-5 shrink-0 text-success" />
         <AlertCircle v-else-if="it.state === 'failed'" class="size-5 shrink-0 text-danger" />
         <button v-if="it.state === 'failed' || it.state === 'cancelled'" type="button" class="btn-ghost btn-sm" @click="emit('retry', it)"><RotateCcw class="size-3.5" />{{ t('media.queue.retry') }}</button>
-        <button v-if="it.state === 'waiting' || it.state === 'uploading'" type="button" class="btn-ghost btn-sm" :aria-label="`${t('media.queue.cancel')} ${it.name}`" @click="emit('cancel', it)"><X class="size-4" /></button>
+        <button v-tip="t('media.queue.cancel')" v-if="it.state === 'waiting' || it.state === 'uploading'" type="button" class="btn-ghost btn-sm" :aria-label="`${t('media.queue.cancel')} ${it.name}`" @click="emit('cancel', it)"><X class="size-4" /></button>
       </li>
     </ul>
   </section>

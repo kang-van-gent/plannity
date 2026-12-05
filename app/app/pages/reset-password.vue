@@ -54,7 +54,7 @@ async function submit() {
           <label class="label" for="new-password">{{ t('auth.newPassword') }}</label>
           <div class="relative">
             <input id="new-password" v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password" class="input pr-11" :class="error && 'input-error'" :aria-invalid="!!error" autofocus>
-            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="show = !show">
+            <button v-tip="t('auth.togglePassword')" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="show = !show">
               <EyeOff v-if="show" class="size-4" /><Eye v-else class="size-4" />
             </button>
           </div>

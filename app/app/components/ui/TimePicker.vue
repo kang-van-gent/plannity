@@ -134,7 +134,7 @@ const SIZE = {
       <Clock class="size-4 shrink-0 transition-colors" :class="open || value ? 'text-brand-500' : 'text-muted'" />
       <span class="min-w-0 flex-1 truncate tabular-nums" :class="!value && 'text-muted'">{{ value || placeholder || t('picker.chooseTime') }}</span>
     </button>
-    <button v-if="clearable && value && !disabled" type="button" class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-fg"
+    <button v-tip="t('picker.clear')" v-if="clearable && value && !disabled" type="button" class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-fg"
       :aria-label="t('picker.clear')" @click="clear">
       <X class="size-3.5" />
     </button>

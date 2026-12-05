@@ -15,7 +15,7 @@ function onClick(e: MouseEvent) {
 </script>
 
 <template>
-  <button type="button" class="btn-icon btn-ghost" :aria-label="t('common.toggleTheme')" :title="t('common.toggleTheme')" @click="onClick">
+  <button type="button" class="btn-icon btn-ghost" :aria-label="t('common.toggleTheme')" v-tip="t('common.toggleTheme')" @click="onClick">
     <span ref="icon" class="grid place-items-center">
       <Moon v-if="mounted && !isDark" class="size-5" />
       <Sun v-else-if="mounted" class="size-5 text-sun" />

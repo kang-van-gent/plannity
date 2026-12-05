@@ -88,7 +88,7 @@ async function verify() {
           <label class="label" for="password">{{ t('auth.password') }}</label>
           <div class="relative">
             <input id="password" v-model="form.password" :type="show ? 'text' : 'password'" class="input pr-11" autocomplete="new-password" :class="errors.password && 'input-error'">
-            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="show = !show">
+            <button v-tip="t('auth.togglePassword')" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="show = !show">
               <EyeOff v-if="show" class="size-4" /><Eye v-else class="size-4" />
             </button>
           </div>

@@ -138,7 +138,7 @@ const SIZE = {
       <CalendarDays class="size-4 shrink-0 transition-colors" :class="open || value ? 'text-brand-500' : 'text-muted'" />
       <span class="min-w-0 flex-1 truncate" :class="!value && 'text-muted'">{{ label || placeholder || t('picker.chooseDate') }}</span>
     </button>
-    <button v-if="clearable && value && !disabled" type="button" class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-fg"
+    <button v-tip="t('picker.clear')" v-if="clearable && value && !disabled" type="button" class="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-lg text-muted transition hover:bg-surface hover:text-fg"
       :aria-label="t('picker.clear')" @click="clear">
       <X class="size-3.5" />
     </button>
@@ -156,9 +156,9 @@ const SIZE = {
               <span class="truncate">{{ mode === 'days' ? monthTitle : yearTitle }}</span>
               <ChevronRight class="size-4 shrink-0 text-muted transition-transform" :class="mode === 'months' && 'rotate-90'" />
             </button>
-            <button type="button" class="grid size-8 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg"
+            <button v-tip="mode === 'days' ? t('picker.prevMonth') : t('picker.prevYear')" type="button" class="grid size-8 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg"
               :aria-label="mode === 'days' ? t('picker.prevMonth') : t('picker.prevYear')" @click="shiftMonth(mode === 'days' ? -1 : -12)"><ChevronLeft class="size-4" /></button>
-            <button type="button" class="grid size-8 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg"
+            <button v-tip="mode === 'days' ? t('picker.nextMonth') : t('picker.nextYear')" type="button" class="grid size-8 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-fg"
               :aria-label="mode === 'days' ? t('picker.nextMonth') : t('picker.nextYear')" @click="shiftMonth(mode === 'days' ? 1 : 12)"><ChevronRight class="size-4" /></button>
           </div>
 

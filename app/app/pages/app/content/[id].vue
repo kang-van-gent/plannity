@@ -223,7 +223,7 @@ onBeforeRouteLeave(async () => {
           <div v-anim class="flex flex-wrap items-center gap-2 text-sm">
             <UiBrandDot :name="brand?.name" :logo="brand?.logoUrl" :color="brand?.color" :size="22" /><span class="font-semibold">{{ brand?.name }}</span>
             <UiPlatformBadge v-if="dests.length <= 1" :platform="content.platform" with-label />
-            <button v-else type="button" class="rounded-full" :aria-label="t('publishing.title')" @click="focusPlatforms"><UiPlatformStack :content="{ ...content, destinations: dests }" with-progress /></button>
+            <button v-tip="t('publishing.title')" v-else type="button" class="rounded-full" :aria-label="t('publishing.title')" @click="focusPlatforms"><UiPlatformStack :content="{ ...content, destinations: dests }" with-progress /></button>
             <span v-if="content.source === 'ai'" class="chip bg-sun/15 text-amber-700 dark:text-sun"><Sparkles class="size-3" />AI · v{{ content.version }}</span>
             <span v-else class="chip bg-surface-2 text-muted">{{ t('content.manual') }} · v{{ content.version }}</span>
           </div>

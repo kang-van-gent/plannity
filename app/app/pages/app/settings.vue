@@ -144,7 +144,7 @@ async function requestDeletion() {
       <div class="flex flex-col gap-4 rounded-2xl bg-surface-2/60 p-4 sm:flex-row sm:items-center">
         <div class="relative self-center sm:self-auto">
           <UiAvatar :name="me?.name" :url="me?.avatarUrl" :size="80" />
-          <button type="button" class="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full border-2 border-surface bg-brand-500 text-white shadow-pop transition hover:bg-brand-600"
+          <button v-tip="t('settings.photo.upload')" type="button" class="absolute -bottom-1 -right-1 grid size-8 place-items-center rounded-full border-2 border-surface bg-brand-500 text-white shadow-pop transition hover:bg-brand-600"
             :aria-label="t('settings.photo.upload')" :disabled="!!photoBusy" @click="photoInput?.click()">
             <LoaderCircle v-if="photoBusy === 'upload'" class="size-4 animate-spin" /><Camera v-else class="size-4" />
           </button>
@@ -194,7 +194,7 @@ async function requestDeletion() {
           <label class="label" for="pw-next">{{ t('settings.password.new') }}</label>
           <div class="relative">
             <input id="pw-next" v-model="pw.next" :type="pw.show ? 'text' : 'password'" autocomplete="new-password" class="input pr-11" :class="pwErrors.next && 'input-error'" :aria-invalid="!!pwErrors.next">
-            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="pw.show = !pw.show">
+            <button v-tip="t('auth.togglePassword')" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted hover:text-fg" :aria-label="t('auth.togglePassword')" @click="pw.show = !pw.show">
               <EyeOff v-if="pw.show" class="size-4" /><Eye v-else class="size-4" />
             </button>
           </div>

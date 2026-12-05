@@ -117,8 +117,8 @@ async function create() {
         <UiSelect v-model="filters.sort" class="hidden sm:block" size="sm" :aria-label="t('content.sort')" :options="sortOptions" />
         <button v-if="activeFilters" type="button" class="btn-ghost btn-sm" @click="clearFilters"><X class="size-3.5" />{{ t('content.clearFilters', { n: activeFilters }) }}</button>
         <div class="segmented ml-auto">
-          <button type="button" :aria-pressed="view === 'grid'" :aria-label="t('content.gridView')" @click="view = 'grid'"><LayoutGrid class="size-4" /></button>
-          <button type="button" :aria-pressed="view === 'list'" :aria-label="t('content.listView')" @click="view = 'list'"><List class="size-4" /></button>
+          <button v-tip="t('content.gridView')" type="button" :aria-pressed="view === 'grid'" :aria-label="t('content.gridView')" @click="view = 'grid'"><LayoutGrid class="size-4" /></button>
+          <button v-tip="t('content.listView')" type="button" :aria-pressed="view === 'list'" :aria-label="t('content.listView')" @click="view = 'list'"><List class="size-4" /></button>
         </div>
       </div>
     </div>

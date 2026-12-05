@@ -369,10 +369,10 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
 
     <div v-anim class="mb-4 flex flex-wrap items-center gap-2 sm:rounded-3xl sm:border sm:border-line sm:bg-surface sm:p-3 sm:shadow-soft">
       <div class="flex w-full items-center gap-1 sm:w-auto">
-        <button type="button" class="btn-icon btn-ghost" :aria-label="t('calendar.prev')" @click="shift(-1)"><ChevronLeft class="size-5" /></button>
+        <button v-tip="t('calendar.prev')" type="button" class="btn-icon btn-ghost" :aria-label="t('calendar.prev')" @click="shift(-1)"><ChevronLeft class="size-5" /></button>
         <button type="button" class="btn-secondary btn-sm max-sm:order-last max-sm:ml-1 max-sm:rounded-full" @click="goToday">{{ t('calendar.today') }}</button>
         <h2 class="flex flex-1 items-center justify-center gap-2 font-display text-xl font-bold sm:hidden" aria-live="polite">{{ title }}<LoaderCircle v-if="!ready" class="size-4 animate-spin text-brand-500" :aria-label="t('common.loading')" /></h2>
-        <button type="button" class="btn-icon btn-ghost" :aria-label="t('calendar.next')" @click="shift(1)"><ChevronRight class="size-5" /></button>
+        <button v-tip="t('calendar.next')" type="button" class="btn-icon btn-ghost" :aria-label="t('calendar.next')" @click="shift(1)"><ChevronRight class="size-5" /></button>
       </div>
       <h2 class="hidden min-w-[10rem] items-center gap-2 font-display text-xl font-bold sm:flex" aria-live="polite">{{ title }}<LoaderCircle v-if="!ready" class="size-4 animate-spin text-brand-500" :aria-label="t('common.loading')" /></h2>
       <div class="h-scroll w-full items-center sm:ml-auto sm:w-auto sm:flex-wrap sm:overflow-visible">
@@ -421,7 +421,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
               <div class="flex items-center justify-center sm:justify-between">
                 <span data-num :data-today="d === today ? '' : undefined" class="grid size-7 place-items-center rounded-full text-xs font-bold transition"
                   :class="[d === today ? 'bg-brand-500 text-white shadow-pop' : isSameMonth(d, cursor) ? '' : 'text-muted/60', selectedDay === d && d !== today && 'max-sm:bg-fg max-sm:text-bg']">{{ Number(d.slice(8)) }}</span>
-                <button v-if="canCreateAny" type="button" class="hidden rounded-lg p-1 sm:block text-muted opacity-0 transition hover:bg-brand-500/10 hover:text-brand-500 focus:opacity-100 group-hover:opacity-100" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-3.5" /></button>
+                <button v-tip="t('calendar.addOn', { date: formatDate(d, locale) })" v-if="canCreateAny" type="button" class="hidden rounded-lg p-1 sm:block text-muted opacity-0 transition hover:bg-brand-500/10 hover:text-brand-500 focus:opacity-100 group-hover:opacity-100" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-3.5" /></button>
               </div>
               <!-- phones: dots -->
               <div class="mt-1 flex flex-wrap justify-center gap-0.5 sm:hidden" aria-hidden="true">
@@ -451,7 +451,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
         <section v-if="view === 'month'" ref="agendaEl" v-anim class="mt-4 sm:hidden">
           <div class="mb-2 flex items-center justify-between px-1">
             <h3 class="font-display text-lg font-bold" :class="selectedDay === today && 'text-brand-500'">{{ formatDate(selectedDay, locale, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h3>
-            <button v-if="canCreateAny" type="button" class="btn-icon btn-ghost text-brand-500" :aria-label="t('calendar.addOn', { date: formatDate(selectedDay, locale) })" @click="openCreate(selectedDay)"><Plus class="size-5" /></button>
+            <button v-tip="t('calendar.addOn', { date: formatDate(selectedDay, locale) })" v-if="canCreateAny" type="button" class="btn-icon btn-ghost text-brand-500" :aria-label="t('calendar.addOn', { date: formatDate(selectedDay, locale) })" @click="openCreate(selectedDay)"><Plus class="size-5" /></button>
           </div>
           <p v-for="h in holidaysByDate.get(selectedDay) ?? []" :key="h.id" data-agenda class="mb-2 flex items-center gap-2 rounded-2xl bg-sun/15 px-3 py-2 text-sm font-semibold text-amber-700 dark:text-sun">
             <AlertTriangle v-if="!h.verified" class="size-4 shrink-0" /><Star v-else class="size-4 shrink-0" />{{ h.title[locale] }}
@@ -478,7 +478,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
             @dragover.prevent="overDate = d" @dragleave="overDate === d && (overDate = null)" @drop.prevent="onDrop($event, d)">
             <header class="mb-2 flex items-center justify-between px-1">
               <div><p class="text-[0.6875rem] font-bold uppercase text-muted">{{ formatDate(d, locale, { weekday: 'short' }) }}</p><p class="font-display text-xl font-bold" :class="d === today && 'text-brand-500'">{{ Number(d.slice(8)) }}</p></div>
-              <button v-if="canCreateAny" type="button" class="btn-icon btn-ghost p-1.5" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-4" /></button>
+              <button v-tip="t('calendar.addOn', { date: formatDate(d, locale) })" v-if="canCreateAny" type="button" class="btn-icon btn-ghost p-1.5" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-4" /></button>
             </header>
             <p v-for="h in holidaysByDate.get(d) ?? []" :key="h.id" data-holiday class="mb-1 truncate rounded-md bg-sun/15 px-2 py-1 text-[0.6875rem] font-semibold text-amber-700 dark:text-sun">{{ h.title[locale] }}</p>
             <div class="space-y-1.5">
@@ -499,7 +499,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
             <header class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-surface-2 px-4 py-2.5">
               <span class="font-display text-base font-bold sm:text-lg" :class="d === today && 'text-brand-500'">{{ formatDate(d, locale, { weekday: 'long', day: 'numeric', month: 'long' }) }}</span>
               <span v-for="h in holidaysByDate.get(d) ?? []" :key="h.id" class="chip bg-sun/15 text-amber-700 dark:text-sun">{{ h.title[locale] }}</span>
-              <button v-if="canCreateAny" type="button" class="btn-icon btn-ghost ml-auto p-1.5" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-4" /></button>
+              <button v-tip="t('calendar.addOn', { date: formatDate(d, locale) })" v-if="canCreateAny" type="button" class="btn-icon btn-ghost ml-auto p-1.5" :aria-label="t('calendar.addOn', { date: formatDate(d, locale) })" @click="openCreate(d)"><Plus class="size-4" /></button>
             </header>
             <button v-for="c in byDate.get(d) ?? []" :key="c.id" type="button" class="flex w-full items-center gap-3 border-b border-line px-4 py-3.5 text-left last:border-0 hover:bg-surface-2 active:bg-surface-2 sm:py-3" @click="openQuick(c)">
               <span class="w-12 shrink-0 text-xs font-semibold text-muted">{{ c.scheduledTime ?? '—' }}</span>
@@ -581,7 +581,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
             <span class="text-xs text-muted">{{ h.custom ? t('calendar.customDate') : `${h.source} · ${h.year}` }}</span>
             <span v-if="!h.verified" class="mt-1 flex items-center gap-1 text-xs font-semibold text-warning"><AlertTriangle class="size-3" />{{ t('calendar.unverified') }}</span>
           </span>
-          <button v-if="h.custom" type="button" class="btn-icon btn-ghost p-1.5 text-danger" :aria-label="t('common.remove')" @click="removeKeyDate(h)"><Trash2 class="size-4" /></button>
+          <button v-tip="t('common.remove')" v-if="h.custom" type="button" class="btn-icon btn-ghost p-1.5 text-danger" :aria-label="t('common.remove')" @click="removeKeyDate(h)"><Trash2 class="size-4" /></button>
         </li>
       </ul>
     </SidePanel>

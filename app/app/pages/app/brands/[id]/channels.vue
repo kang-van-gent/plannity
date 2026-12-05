@@ -239,7 +239,7 @@ const igMissing = computed(() => !!connOf('facebook') && !connOf('instagram'))
                 <button v-if="connOf(c.platform)!.status === 'reconnect_required'" type="button" class="btn-primary flex-1" :disabled="!!busy || !providerReady(c.provider)" @click="connect(c.provider)">
                   <RefreshCw class="size-4" />{{ t('channels.reconnect') }}
                 </button>
-                <button type="button" class="btn-ghost text-danger" :disabled="!!busy" :aria-label="t('channels.disconnect')" :title="t('channels.disconnect')" data-test="disconnect" @click="disconnect(connOf(c.platform)!)">
+                <button type="button" class="btn-ghost text-danger" :disabled="!!busy" :aria-label="t('channels.disconnect')" v-tip="t('channels.disconnect')" data-test="disconnect" @click="disconnect(connOf(c.platform)!)">
                   <Loader2 v-if="busy === `disconnect:${connOf(c.platform)!.id}`" class="size-4 animate-spin" /><LogOut v-else class="size-4" />
                 </button>
               </template>

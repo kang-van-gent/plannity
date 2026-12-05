@@ -40,7 +40,7 @@ const dash = computed(() => `${(props.item.pct / 100) * 113} 113`)
         <button type="button" class="btn-sm rounded-full bg-white/90 px-3 text-danger hover:bg-white" @click="emit('retry')"><RotateCcw class="size-3.5" />{{ t('media.queue.retry') }}</button>
       </div>
 
-      <button v-if="item.state === 'waiting' || item.state === 'uploading'" type="button" class="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
+      <button v-tip="t('media.queue.cancel')" v-if="item.state === 'waiting' || item.state === 'uploading'" type="button" class="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
         :aria-label="`${t('media.queue.cancel')} ${item.name}`" @click="emit('cancel')"><X class="size-4" /></button>
     </div>
     <div class="min-w-0 px-3 py-2.5">

@@ -100,13 +100,13 @@ function focus(b: Brand) {
               <template v-if="roleCan(b.myRole, 'brand.update')"><Pencil class="size-3.5" />{{ t('common.edit') }}</template>
               <template v-else><Eye class="size-3.5" />{{ t('common.open') }}</template>
             </NuxtLink>
-            <NuxtLink :to="`/app/brands/${b.id}/team`" class="btn-icon btn-secondary p-2" :aria-label="t('team.tab')" :title="t('team.tab')"><Users class="size-4" /></NuxtLink>
+            <NuxtLink :to="`/app/brands/${b.id}/team`" class="btn-icon btn-secondary p-2" :aria-label="t('team.tab')" v-tip="t('team.tab')"><Users class="size-4" /></NuxtLink>
             <button v-if="!b.archivedAt" type="button" class="btn-icon btn-secondary p-2" :class="brands.scope.value === b.id && 'border-brand-400 text-brand-600 dark:text-brand-300'"
-              :aria-label="t('brands.focus')" :title="t('brands.focus')" :aria-pressed="brands.scope.value === b.id" @click="focus(b)">
+              :aria-label="t('brands.focus')" v-tip="t('brands.focus')" :aria-pressed="brands.scope.value === b.id" @click="focus(b)">
               <Crosshair class="size-4" />
             </button>
             <button v-if="roleCan(b.myRole, 'brand.delete')" type="button" class="btn-icon btn-ghost p-2" :disabled="busy === b.id"
-              :aria-label="b.archivedAt ? t('brands.restore') : t('brands.archive')" :title="b.archivedAt ? t('brands.restore') : t('brands.archive')" @click="toggleArchive(b)">
+              :aria-label="b.archivedAt ? t('brands.restore') : t('brands.archive')" v-tip="b.archivedAt ? t('brands.restore') : t('brands.archive')" @click="toggleArchive(b)">
               <ArchiveRestore v-if="b.archivedAt" class="size-4" /><Archive v-else class="size-4" />
             </button>
           </div>

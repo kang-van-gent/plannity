@@ -97,7 +97,7 @@ watch(s, (v, old) => {
               </div>
               <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><span class="block h-full rounded-full bg-brand-500/70" :style="{ width: `${(b.bytes / brandMax) * 100}%` }" /></div>
             </div>
-            <NuxtLink :to="`/app/brands/${b.id}/media`" class="btn-ghost btn-sm shrink-0" :aria-label="`${t('settings.storage.openLibrary')} · ${b.name}`"><ArrowRight class="size-4" /></NuxtLink>
+            <NuxtLink v-tip="t('settings.storage.openLibrary')" :to="`/app/brands/${b.id}/media`" class="btn-ghost btn-sm shrink-0" :aria-label="`${t('settings.storage.openLibrary')} · ${b.name}`"><ArrowRight class="size-4" /></NuxtLink>
           </li>
         </ul>
         <p v-if="s.trashBytes" class="mt-2 flex items-start gap-2 text-xs text-muted"><Trash2 class="mt-0.5 size-3.5 shrink-0" />{{ t('settings.storage.trash', { n: formatStorage(s.trashBytes), days: s.trashDays }) }}</p>
