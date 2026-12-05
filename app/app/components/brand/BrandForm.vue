@@ -192,11 +192,11 @@ function submit() {
           <span class="label">{{ t('brands.fields.pillars') }}</span>
           <div class="flex flex-wrap items-center gap-2">
             <span v-for="(p, i) in form.profile.pillars" :key="p" class="chip bg-brand-500/10 py-1.5 text-brand-600 dark:text-brand-300">
-              {{ p }}<button type="button" class="rounded-full p-0.5 hover:bg-brand-500/20" :aria-label="t('common.remove')" @click="form.profile.pillars.splice(i, 1)"><X class="size-3" /></button>
+              {{ p }}<button v-tip="t('common.remove')" type="button" class="rounded-full p-0.5 hover:bg-brand-500/20" :aria-label="t('common.remove')" @click="form.profile.pillars.splice(i, 1)"><X class="size-3" /></button>
             </span>
             <div class="flex items-center gap-1">
               <UiCombobox v-model="newPillar" class="w-48" size="sm" :suggestions="DEFAULT_PILLARS.filter((p) => !form.profile.pillars.includes(p))" :placeholder="t('brands.ph.pillar')" :aria-label="t('brands.ph.pillar')" @enter="addPillar()" />
-              <button type="button" class="btn-icon btn-secondary p-2" :aria-label="t('common.add')" @click="addPillar"><Plus class="size-4" /></button>
+              <button v-tip="t('common.add')" type="button" class="btn-icon btn-secondary p-2" :aria-label="t('common.add')" @click="addPillar"><Plus class="size-4" /></button>
             </div>
           </div>
         </div>

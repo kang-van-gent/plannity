@@ -108,8 +108,8 @@ const isVideo = computed(() => props.format === 'short_video')
           <span v-else class="absolute inset-0 grid place-items-center text-sm opacity-60"><span class="flex flex-col items-center gap-1"><ImageOff class="size-6" />{{ t('preview.noImage') }}</span></span>
           <template v-if="images.length > 1">
             <span class="absolute right-2.5 top-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[0.6875rem] font-semibold text-white">{{ index + 1 }}/{{ images.length }}</span>
-            <button type="button" class="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow" :aria-label="t('preview.prev')" @click="go(-1)"><ChevronLeft class="size-4" /></button>
-            <button type="button" class="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow" :aria-label="t('preview.next')" @click="go(1)"><ChevronRight class="size-4" /></button>
+            <button v-tip="t('preview.prev')" type="button" class="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow" :aria-label="t('preview.prev')" @click="go(-1)"><ChevronLeft class="size-4" /></button>
+            <button v-tip="t('preview.next')" type="button" class="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow" :aria-label="t('preview.next')" @click="go(1)"><ChevronRight class="size-4" /></button>
           </template>
         </div>
         <div class="flex items-center gap-3.5 px-3 pt-2.5" aria-hidden="true">

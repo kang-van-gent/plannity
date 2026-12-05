@@ -132,7 +132,7 @@ const answer = (ok: boolean) => confirmReq.value?.resolve(ok)
             <p v-if="n.message" class="mt-0.5 text-sm leading-relaxed text-muted">{{ n.message }}</p>
             <button v-if="n.action" type="button" class="btn-secondary btn-sm mt-2.5" @click="runAction(n)">{{ n.action.label }}</button>
           </div>
-          <button type="button" class="btn-icon btn-ghost -mr-2 -mt-1 p-1.5" :aria-label="t('common.close')" @click="dismiss(n.id)">
+          <button v-tip="t('common.close')" type="button" class="btn-icon btn-ghost -mr-2 -mt-1 p-1.5" :aria-label="t('common.close')" @click="dismiss(n.id)">
             <X class="size-4" />
           </button>
         </div>

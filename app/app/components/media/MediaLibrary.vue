@@ -503,7 +503,7 @@ function onRemoved(assetId: string) {
                   <p class="truncate font-semibold">{{ f.name }}</p>
                   <p class="truncate text-xs text-muted">{{ dropTarget === f.id ? t('media.dropInto', { name: f.name }) : f.fileCount || f.folderCount ? [f.fileCount ? t('media.folders.files', { n: f.fileCount }) : '', f.folderCount ? t('media.folders.subfolders', { n: f.folderCount }) : ''].filter(Boolean).join(' · ') : t('media.folders.empty') }}</p>
                 </div>
-                <button v-if="canEdit" type="button" class="btn-ghost relative z-10 size-9 shrink-0 rounded-xl p-0" :aria-label="t('media.folders.options', { name: f.name })" data-test="folder-options" @click="editFolder = f">
+                <button v-tip="t('media.folders.options', { name: f.name })" v-if="canEdit" type="button" class="btn-ghost relative z-10 size-9 shrink-0 rounded-xl p-0" :aria-label="t('media.folders.options', { name: f.name })" data-test="folder-options" @click="editFolder = f">
                   <MoreHorizontal class="mx-auto size-4" />
                 </button>
               </div>
@@ -551,7 +551,7 @@ function onRemoved(assetId: string) {
         <button v-if="canTrash" type="button" class="btn-secondary btn-sm text-danger" :disabled="bulkBusy" data-test="trash-selected" @click="trashSelected">
           <Loader2 v-if="bulkBusy" class="size-4 animate-spin" /><Trash2 v-else class="size-4" /><span class="max-sm:sr-only">{{ t('media.trashSelected') }}</span>
         </button>
-        <button type="button" class="btn-ghost btn-sm" :aria-label="t('media.clearSelection')" @click="selected = []"><X class="size-4" /></button>
+        <button v-tip="t('media.clearSelection')" type="button" class="btn-ghost btn-sm" :aria-label="t('media.clearSelection')" @click="selected = []"><X class="size-4" /></button>
       </div>
     </Transition>
 

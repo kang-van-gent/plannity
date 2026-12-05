@@ -185,7 +185,7 @@ async function purge() {
           <button type="button" class="btn-secondary flex-1" :disabled="!!busy" data-test="download" @click="download">
             <Loader2 v-if="busy === 'download'" class="size-4 animate-spin" /><Download v-else class="size-4" />{{ t('media.download') }}
           </button>
-          <button v-if="canEdit" type="button" class="btn-ghost text-danger" :disabled="!!busy" :aria-label="t('media.toTrash')" :title="t('media.toTrash')" data-test="trash" @click="toTrash">
+          <button v-if="canEdit" type="button" class="btn-ghost text-danger" :disabled="!!busy" :aria-label="t('media.toTrash')" v-tip="t('media.toTrash')" data-test="trash" @click="toTrash">
             <Loader2 v-if="busy === 'trash'" class="size-4 animate-spin" /><Trash2 v-else class="size-4" />
           </button>
         </template>

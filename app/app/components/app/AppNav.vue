@@ -46,7 +46,7 @@ function isActive(i: { to: string; exact?: boolean; also?: string }) {
     <p v-if="!collapsed" :id="`nav-sec-${sec.key}`" class="px-3.5 pb-1 text-[0.6875rem] font-bold uppercase tracking-wider text-muted/70" :class="si === 0 ? 'pt-0' : 'pt-4'">{{ t(`nav.sections.${sec.key}`) }}</p>
     <span v-else-if="si > 0" class="mx-auto my-2 block h-px w-8 bg-line" role="separator" :aria-label="t(`nav.sections.${sec.key}`)" />
     <template v-for="i in sec.items" :key="i.to">
-      <button v-if="i.locked" type="button" aria-disabled="true" :title="`${i.label} · ${t('nav.lockedTitle')}`"
+      <button v-if="i.locked" type="button" aria-disabled="true" v-tip="{ text: `${i.label} · ${t('nav.lockedTitle')}`, side: collapsed ? 'right' : 'top' }"
         class="group relative flex w-full cursor-not-allowed items-center gap-3 whitespace-nowrap rounded-2xl py-2.5 text-sm font-semibold text-muted/60 transition hover:bg-surface-2/60"
         :class="collapsed ? 'justify-center px-0' : 'px-3.5'" :aria-label="collapsed ? `${i.label} (${t('nav.comingSoon')})` : undefined" @click="lockedTap">
         <span class="relative shrink-0">
@@ -61,7 +61,7 @@ function isActive(i: { to: string; exact?: boolean; also?: string }) {
       <NuxtLink v-else :to="i.to" :aria-current="isActive(i) ? 'page' : undefined"
         class="group relative flex items-center gap-3 whitespace-nowrap rounded-2xl py-2.5 text-sm font-semibold transition"
         :class="[isActive(i) ? 'bg-brand-500 text-white shadow-pop' : 'text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center px-0' : 'px-3.5']"
-        :title="collapsed ? i.label : undefined" :aria-label="collapsed ? i.label : undefined"
+        v-tip="collapsed ? { text: i.label, side: 'right' } : null" :aria-label="collapsed ? i.label : undefined"
         @click="emit('navigate')">
         <component :is="i.icon" class="size-[18px] shrink-0 transition-transform group-hover:scale-110 group-hover:-rotate-6" />
         <template v-if="!collapsed">

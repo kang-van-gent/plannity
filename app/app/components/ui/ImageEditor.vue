@@ -209,9 +209,9 @@ const clip = computed(() => (props.shape === 'circle' ? 'rounded-full' : 'rounde
 
       <!-- Zoom -->
       <div class="flex items-center gap-2">
-        <button type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.zoomOut')" @click="setZoom(state.zoom / 1.15)"><ZoomOut class="size-4" /></button>
+        <button v-tip="t('editor.zoomOut')" type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.zoomOut')" @click="setZoom(state.zoom / 1.15)"><ZoomOut class="size-4" /></button>
         <input v-model.number="state.zoom" type="range" :min="MIN_ZOOM" :max="MAX_ZOOM" step="0.01" class="min-w-0 flex-1 accent-brand-500" :aria-label="t('editor.zoom')">
-        <button type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.zoomIn')" @click="setZoom(state.zoom * 1.15)"><ZoomIn class="size-4" /></button>
+        <button v-tip="t('editor.zoomIn')" type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.zoomIn')" @click="setZoom(state.zoom * 1.15)"><ZoomIn class="size-4" /></button>
         <span class="w-12 text-right text-xs tabular-nums text-muted">{{ zoomPct }}</span>
       </div>
 
@@ -222,8 +222,8 @@ const clip = computed(() => (props.shape === 'circle' ? 'rounded-full' : 'rounde
           <button type="button" class="flex items-center gap-1.5 !py-1.5 text-xs" :aria-pressed="state.fit === 'cover'" @click="setFit('cover')"><Maximize class="size-3.5" />{{ t('editor.fill') }}</button>
         </div>
         <span class="flex-1" />
-        <button type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.rotateLeft')" @click="rotate(-90)"><RotateCcw class="size-4" /></button>
-        <button type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.rotateRight')" @click="rotate(90)"><RotateCw class="size-4" /></button>
+        <button v-tip="t('editor.rotateLeft')" type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.rotateLeft')" @click="rotate(-90)"><RotateCcw class="size-4" /></button>
+        <button v-tip="t('editor.rotateRight')" type="button" class="btn-icon btn-ghost !p-2" :aria-label="t('editor.rotateRight')" @click="rotate(90)"><RotateCw class="size-4" /></button>
       </div>
 
       <!-- Background (logos) -->

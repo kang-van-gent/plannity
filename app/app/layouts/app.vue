@@ -42,7 +42,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
           between them flexes and scrolls only if the window is too short. -->
      <div class="flex h-full flex-col pb-4 pt-5 [@media(max-height:720px)]:pb-3 [@media(max-height:720px)]:pt-3" :class="collapsed ? 'px-3' : 'px-4'">
       <button type="button" class="absolute -right-3.5 top-7 z-10 grid size-7 place-items-center rounded-full border border-line bg-surface text-muted shadow-soft transition hover:scale-110 hover:border-brand-300 hover:text-brand-600 dark:hover:text-brand-300"
-        :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')" :title="collapsed ? t('nav.expand') : t('nav.collapse')" :aria-expanded="!collapsed"
+        :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')" v-tip="{ text: collapsed ? t('nav.expand') : t('nav.collapse'), side: 'right' }" :aria-expanded="!collapsed"
         @click="collapsed = !collapsed">
         <PanelLeftOpen v-if="collapsed" class="size-4" /><PanelLeftClose v-else class="size-4" />
       </button>
@@ -54,7 +54,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
       </div>
       <div class="shrink-0 space-y-3 pt-2 [@media(max-height:720px)]:space-y-2">
         <NuxtLink v-if="collapsed" :to="cta.to" class="mx-auto flex size-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-pop transition hover:scale-105"
-          :title="`${t('credits.available')}: ${wallet?.available ?? '–'} · ${cta.label}`" :aria-label="cta.label">
+          v-tip="{ text: `${t('credits.available')}: ${wallet?.available ?? '–'} · ${cta.label}`, side: 'right' }" :aria-label="cta.label">
           <component :is="cta.icon" class="size-4" /><span class="mt-0.5 font-display text-sm font-bold tabular-nums">{{ wallet?.available ?? '–' }}</span>
         </NuxtLink>
         <NuxtLink v-if="!collapsed" :to="cta.to" class="hidden items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 px-3 py-2.5 text-white shadow-pop transition hover:brightness-110 [@media(max-height:720px)]:flex">
@@ -70,7 +70,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
             <component :is="cta.icon" class="size-4" />{{ cta.label }}
           </NuxtLink>
         </div>
-        <button type="button" class="btn-ghost w-full" :class="collapsed ? 'justify-center px-0' : 'justify-start'" :title="collapsed ? t('feedback.title') : undefined" :aria-label="collapsed ? t('feedback.title') : undefined" @click="feedbackOpen = true">
+        <button type="button" class="btn-ghost w-full" :class="collapsed ? 'justify-center px-0' : 'justify-start'" v-tip="collapsed ? { text: t('feedback.title'), side: 'right' } : null" :aria-label="collapsed ? t('feedback.title') : undefined" @click="feedbackOpen = true">
           <MessageSquareHeart class="size-4" /><span v-if="!collapsed">{{ t('feedback.title') }}</span>
         </button>
         <p v-if="isMock" class="flex items-center gap-1.5 rounded-xl bg-sun/15 py-2 text-[0.6875rem] font-semibold text-amber-700 dark:text-sun" :class="collapsed ? 'justify-center px-0' : 'px-3'" :title="collapsed ? t('common.mockBadge') : undefined">

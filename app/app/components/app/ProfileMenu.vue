@@ -30,7 +30,7 @@ async function signOut() {
 
 <template>
   <div ref="root" class="relative" @keydown.esc="open = false">
-    <button type="button" class="grid size-9 place-items-center overflow-hidden rounded-full shadow-pop transition active:scale-95 sm:size-10 sm:rounded-2xl"
+    <button v-tip="open ? null : t('nav.profile')" type="button" class="grid size-9 place-items-center overflow-hidden rounded-full shadow-pop transition active:scale-95 sm:size-10 sm:rounded-2xl"
       :aria-label="t('nav.profile')" :aria-expanded="open" @click="open = !open">
       <UiAvatar :name="user?.name ?? 'P'" :url="user?.avatarUrl" :size="40" shape="square" class="!size-full" />
     </button>

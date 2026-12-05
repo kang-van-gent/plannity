@@ -170,13 +170,13 @@ const shortDate = (iso: string) => (iso ? formatDate(iso.slice(0, 10), locale.va
           <p class="truncate text-xs font-semibold" :title="img.filename">{{ img.filename }}</p>
           <p class="text-[0.6875rem] text-muted">{{ formatBytes(img.size) }}<template v-if="img.width"> · {{ img.width }}×{{ img.height }}</template> · {{ shortDate(img.createdAt) }}</p>
           <div class="mt-2 flex items-center gap-1">
-            <button type="button" class="btn-icon btn-ghost p-1.5" :aria-label="`${t('images.download')} ${img.filename}`" :title="t('images.download')" @click="downloadOne(contentId, img)"><Download class="size-4" /></button>
+            <button type="button" class="btn-icon btn-ghost p-1.5" :aria-label="`${t('images.download')} ${img.filename}`" v-tip="t('images.download')" @click="downloadOne(contentId, img)"><Download class="size-4" /></button>
             <template v-if="canEdit">
-              <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="busyId === img.id" :aria-label="`${t('images.replace')} ${img.filename}`" :title="t('images.replace')" @click="startReplace(img)"><RefreshCw class="size-4" /></button>
-              <button type="button" class="btn-icon btn-ghost p-1.5 text-danger" :disabled="busyId === img.id" :aria-label="`${t('images.remove')} ${img.filename}`" :title="t('images.remove')" @click="remove(img)"><Trash2 class="size-4" /></button>
+              <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="busyId === img.id" :aria-label="`${t('images.replace')} ${img.filename}`" v-tip="t('images.replace')" @click="startReplace(img)"><RefreshCw class="size-4" /></button>
+              <button type="button" class="btn-icon btn-ghost p-1.5 text-danger" :disabled="busyId === img.id" :aria-label="`${t('images.remove')} ${img.filename}`" v-tip="t('images.remove')" @click="remove(img)"><Trash2 class="size-4" /></button>
               <span class="ml-auto flex">
-                <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="i === 0" :aria-label="t('images.moveLeft')" :title="t('images.moveLeft')" @click="move(img, -1)"><ChevronLeft class="size-4" /></button>
-                <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="i === images.length - 1" :aria-label="t('images.moveRight')" :title="t('images.moveRight')" @click="move(img, 1)"><ChevronRight class="size-4" /></button>
+                <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="i === 0" :aria-label="t('images.moveLeft')" v-tip="t('images.moveLeft')" @click="move(img, -1)"><ChevronLeft class="size-4" /></button>
+                <button type="button" class="btn-icon btn-ghost p-1.5" :disabled="i === images.length - 1" :aria-label="t('images.moveRight')" v-tip="t('images.moveRight')" @click="move(img, 1)"><ChevronRight class="size-4" /></button>
               </span>
             </template>
           </div>
@@ -190,12 +190,12 @@ const shortDate = (iso: string) => (iso ? formatDate(iso.slice(0, 10), locale.va
         <div v-if="current" class="fixed inset-0 z-[130] grid place-items-center bg-ink/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" :aria-label="current.filename" @click.self="previewIndex = null">
           <img :src="current.url" :alt="current.filename" class="max-h-[82dvh] max-w-full rounded-2xl object-contain shadow-panel">
           <div class="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] flex items-center justify-center gap-2 px-4">
-            <button v-if="images.length > 1" type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.moveLeft')" @click="previewIndex = (previewIndex! - 1 + images.length) % images.length"><ChevronLeft class="size-5" /></button>
+            <button v-tip="t('preview.prev')" v-if="images.length > 1" type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.moveLeft')" @click="previewIndex = (previewIndex! - 1 + images.length) % images.length"><ChevronLeft class="size-5" /></button>
             <span class="max-w-[50vw] truncate rounded-full bg-white/15 px-3 py-1.5 text-sm text-white">{{ previewIndex! + 1 }}/{{ images.length }} · {{ current.filename }}</span>
-            <button v-if="images.length > 1" type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.moveRight')" @click="previewIndex = (previewIndex! + 1) % images.length"><ChevronRight class="size-5" /></button>
-            <button type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.download')" @click="downloadOne(contentId, current)"><Download class="size-5" /></button>
+            <button v-tip="t('preview.next')" v-if="images.length > 1" type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.moveRight')" @click="previewIndex = (previewIndex! + 1) % images.length"><ChevronRight class="size-5" /></button>
+            <button v-tip="t('images.download')" type="button" class="btn-icon bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.download')" @click="downloadOne(contentId, current)"><Download class="size-5" /></button>
           </div>
-          <button type="button" class="btn-icon absolute right-4 top-[max(1rem,env(safe-area-inset-top))] bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.close')" @click="previewIndex = null"><X class="size-5" /></button>
+          <button v-tip="t('images.close')" type="button" class="btn-icon absolute right-4 top-[max(1rem,env(safe-area-inset-top))] bg-white/15 text-white hover:bg-white/25" :aria-label="t('images.close')" @click="previewIndex = null"><X class="size-5" /></button>
         </div>
       </Transition>
     </Teleport>

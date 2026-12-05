@@ -330,13 +330,13 @@ onBeforeUnmount(() => {
           <div class="flex items-center justify-between gap-3 px-4 py-2.5">
             <dt class="text-muted">{{ t('pay.amount') }}</dt>
             <dd class="flex items-center gap-2 font-semibold tabular-nums">{{ amountBaht.toFixed(2) }} ฿
-              <button type="button" class="btn-icon btn-ghost p-1" :aria-label="t('pay.copyAmount')" @click="copy(amountBaht.toFixed(2), t('pay.amount'))"><Copy class="size-3.5" /></button>
+              <button v-tip="t('pay.copyAmount')" type="button" class="btn-icon btn-ghost p-1" :aria-label="t('pay.copyAmount')" @click="copy(amountBaht.toFixed(2), t('pay.amount'))"><Copy class="size-3.5" /></button>
             </dd>
           </div>
           <div class="flex items-center justify-between gap-3 px-4 py-2.5">
             <dt class="text-muted">{{ t('pay.reference') }}</dt>
             <dd class="flex items-center gap-2 font-mono font-semibold">{{ order.reference }}
-              <button type="button" class="btn-icon btn-ghost p-1" :aria-label="t('pay.copyRef')" @click="copy(order.reference, t('pay.reference'))"><Copy class="size-3.5" /></button>
+              <button v-tip="t('pay.copyRef')" type="button" class="btn-icon btn-ghost p-1" :aria-label="t('pay.copyRef')" @click="copy(order.reference, t('pay.reference'))"><Copy class="size-3.5" /></button>
             </dd>
           </div>
           <div class="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
         <div v-if="slipPreview" class="flex items-center gap-3 rounded-2xl border border-line p-3">
           <img :src="slipPreview" :alt="slip?.name" class="h-20 w-14 shrink-0 rounded-lg object-cover">
           <div class="min-w-0 flex-1 text-sm"><p class="truncate font-semibold">{{ slip?.name }}</p><p class="text-xs text-muted">{{ formatBytes(slip?.size ?? 0) }}</p></div>
-          <button type="button" class="btn-icon btn-ghost" :aria-label="t('common.remove')" @click="clearSlip"><X class="size-4" /></button>
+          <button v-tip="t('common.remove')" type="button" class="btn-icon btn-ghost" :aria-label="t('common.remove')" @click="clearSlip"><X class="size-4" /></button>
         </div>
         <button v-else type="button" class="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-line p-5 text-sm text-muted transition hover:border-brand-300 hover:text-fg" @click="slipInput?.click()">
           <ImageUp class="size-6" /><span class="font-semibold">{{ t('pay.chooseSlip') }}</span><span class="text-xs">{{ t('pay.slipRules') }}</span>

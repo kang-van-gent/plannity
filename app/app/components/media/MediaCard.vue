@@ -43,7 +43,7 @@ const click = () => (props.selecting && props.selectable ? emit('toggle') : emit
       </div>
     </button>
     <!-- Checkbox: always visible on touch screens and while selecting, on hover otherwise -->
-    <button v-if="selectable" type="button" role="checkbox" :aria-checked="!!selected" :aria-label="t('media.selectOne', { name: asset.displayName })"
+    <button v-tip="t('media.select')" v-if="selectable" type="button" role="checkbox" :aria-checked="!!selected" :aria-label="t('media.selectOne', { name: asset.displayName })"
       class="absolute right-2 top-2 grid size-7 place-items-center rounded-full border-2 shadow-sm transition"
       :class="[selected ? 'border-brand-500 bg-brand-500 text-white' : 'border-white bg-black/25 text-transparent hover:bg-black/40', selecting || selected ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100']"
       data-test="select" @click.stop="emit('toggle')">

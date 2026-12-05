@@ -457,7 +457,7 @@ const channelsLink = computed(() => `/app/brands/${props.content.brandId}/channe
           <span v-else class="chip bg-surface-2 text-muted">{{ t('autopost.notPosted') }}</span>
           <!-- Connected platforms keep the by-hand tools in a small menu -->
           <div v-if="canEdit && kindOf(d) === 'auto' && d.status !== 'publishing'" class="relative">
-            <button type="button" class="btn-icon btn-ghost !p-1.5" :aria-label="t('autopost.manualTools')" :aria-expanded="toolsFor === d.id" @click="toolsFor = toolsFor === d.id ? null : d.id"><MoreHorizontal class="size-4" /></button>
+            <button v-tip="t('autopost.manualTools')" type="button" class="btn-icon btn-ghost !p-1.5" :aria-label="t('autopost.manualTools')" :aria-expanded="toolsFor === d.id" @click="toolsFor = toolsFor === d.id ? null : d.id"><MoreHorizontal class="size-4" /></button>
             <div v-if="toolsFor === d.id" class="absolute right-0 top-full z-20 mt-1 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-panel" @click="toolsFor = null">
               <p class="px-2.5 pb-1 pt-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-muted">{{ t('autopost.manualTools') }}</p>
               <button type="button" class="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-surface-2" @click="copy(d)"><Copy class="size-4" />{{ t('publishing.copy') }}</button>
