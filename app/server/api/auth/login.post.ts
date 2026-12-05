@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
   try {
     const res = await $fetch<{ jwt: string; refreshToken?: string; user: Record<string, unknown> }>(`${strapiBase(event)}/api/auth/local`, {
       method: 'POST',
+      headers: traceHeaders(event),
       body: { identifier: email, password },
     })
     setJwtCookie(event, res.jwt, res.refreshToken)

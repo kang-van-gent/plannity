@@ -43,7 +43,7 @@ async function refresh(event: H3Event, refreshToken: string): Promise<Tokens | n
   if (recent && Date.now() - recent.at < 30_000) return recent.tokens
   let p = inflight.get(refreshToken)
   if (!p) {
-    p = $fetch<{ jwt: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/refresh`, { method: 'POST', body: { refreshToken } })
+    p = $fetch<{ jwt: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/refresh`, { method: 'POST', headers: traceHeaders(event), body: { refreshToken } })
       .then((r) => {
         const tokens = { jwt: r.jwt, refreshToken: r.refreshToken ?? null }
         rotated.set(refreshToken, { at: Date.now(), tokens })

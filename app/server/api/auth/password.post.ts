@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   try {
     const res = await $fetch<{ jwt?: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/change-password`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${jwt}` },
+      headers: { authorization: `Bearer ${jwt}`, ...traceHeaders(event) },
       body: { currentPassword, password, passwordConfirmation: password },
     })
     if (res.jwt) setJwtCookie(event, res.jwt, res.refreshToken)

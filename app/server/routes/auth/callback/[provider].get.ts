@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const res = await $fetch<{ jwt: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/${provider}/callback`, { headers: { cookie } })
+    const res = await $fetch<{ jwt: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/${provider}/callback`, { headers: { cookie, ...traceHeaders(event) } })
     setJwtCookie(event, res.jwt, res.refreshToken)
     setSessionHint(event)
     return sendRedirect(event, next, 302)
