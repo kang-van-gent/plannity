@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, ChevronRight, CloudOff, Folder, HardDrive, PauseCircle, FolderInput, FolderOpen, FolderPlus, Images, Info, Loader2, Lock, MoreHorizontal, Search, Trash2, Upload, X } from '@lucide/vue'
+import { Ban, ChevronRight, CloudOff, CloudUpload, Folder, HardDrive, PauseCircle, FolderInput, FolderOpen, FolderPlus, Images, Info, Loader2, Lock, MoreHorizontal, Search, Trash2, X } from '@lucide/vue'
 import { isApiError, type ApiError } from '~/services/api/contract'
 import type { Brand, MediaAsset, MediaFolder, MediaPlatform } from '~/types'
 import { MEDIA_PLATFORMS } from '~/types'
@@ -43,7 +43,7 @@ const allFolders = computed(() => foldersQ.data.value ?? [])
 const folderId = computed(() => (typeof route.query.folder === 'string' && route.query.folder) || null)
 const currentFolder = computed(() => allFolders.value.find((f) => f.id === folderId.value) ?? null)
 const byName = (a: MediaFolder, b: MediaFolder) => a.name.localeCompare(b.name)
-const childFolders = computed(() => allFolders.value.filter((f) => f.parentId === folderId.value).sort(byName))
+const childFolders = computed(() => allFolders.value.filter((f) => f.parentId === shownFolderId.value).sort(byName))
 /** Path of folders from the top level down to `fid`. */
 function pathOf(fid: string | null): MediaFolder[] {
   const out: MediaFolder[] = []
@@ -56,6 +56,8 @@ function pathOf(fid: string | null): MediaFolder[] {
   return out
 }
 const crumbs = computed(() => pathOf(folderId.value))
+/** The folder whose files are on screen: lags `folderId` while the next folder loads, so tiles and files change together. */
+const shownFolderId = ref<string | null>(null)
 const pathLabel = (fid: string | null) => (fid ? pathOf(fid).map((f) => f.name).join(' › ') || null : null)
 function openFolder(fid: string | null) {
   void router.push({ query: { ...route.query, folder: fid ?? undefined } })
@@ -116,11 +118,25 @@ const cursor = ref<string | null>(null)
 const loading = ref(false)
 const loaded = ref(false)
 const listError = ref<ApiError | null>(null)
+// Switching folder/filter: the old grid stays (dimmed) for a moment; if the next one takes longer,
+// a skeleton takes its place. Either way the new grid slides in as one piece (see <Transition>).
+const listKey = computed(() => `${id.value}|${view.value}|${folderId.value ?? ''}|${platform.value ?? ''}|${searchQ.value}`)
+const shownKey = ref<string | null>(null)
+const slowSwap = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+const swapping = computed(() => loading.value && shownKey.value !== listKey.value)
+const contentKey = computed(() => (!loaded.value || (swapping.value && slowSwap.value) ? `sk:${listKey.value}` : shownKey.value ?? 'init'))
+const showSkeleton = computed(() => contentKey.value.startsWith('sk:'))
 let listSeq = 0
 async function load(reset = true) {
   const seq = ++listSeq
+  const key = listKey.value
+  const fid = folderId.value
   loading.value = true
   listError.value = null
+  clearTimeout(slowTimer)
+  slowSwap.value = false
+  if (reset && shownKey.value !== key) slowTimer = setTimeout(() => { if (seq === listSeq) slowSwap.value = true }, 180)
   try {
     // Search looks through the whole library; otherwise only the open folder.
     const folder = view.value === 'trashed' ? undefined : searchQ.value ? 'all' : folderId.value ?? 'root'
@@ -128,12 +144,13 @@ async function load(reset = true) {
     if (seq !== listSeq) return
     assets.value = reset ? r.data : [...assets.value, ...r.data.filter((a) => !assets.value.some((x) => x.id === a.id))]
     cursor.value = r.nextCursor
+    if (reset) { shownKey.value = key; shownFolderId.value = fid }
     loaded.value = true
     void signThumbs(r.data.map((a) => a.id))
   } catch (e) {
-    if (seq === listSeq) listError.value = toApiError(e)
+    if (seq === listSeq) { listError.value = toApiError(e); shownKey.value = key; shownFolderId.value = fid }
   } finally {
-    if (seq === listSeq) loading.value = false
+    if (seq === listSeq) { loading.value = false; clearTimeout(slowTimer); slowSwap.value = false }
   }
 }
 watch([id, view, platform, searchQ, folderId], () => load(true), { immediate: true })
@@ -257,21 +274,99 @@ const uploads = useMediaUploads(id, {
 // A failed upload (storage full, platform paused…) may change what the upload box should say.
 watch(() => uploads.failed.value.length, (n, before) => { if (n > (before ?? 0)) void policyQ.refresh({ silent: true }) })
 const fileInput = ref<HTMLInputElement | null>(null)
-const dragging = ref(0)
-function addFiles(list: FileList | File[] | null | undefined) {
-  if (!list || !canUpload.value) return
-  const max = policy.value?.maxBatch ?? 20
-  const files = Array.from(list)
-  if (files.length > max) notify.warning(t('media.tooMany', { n: max }))
-  uploads.add(files.slice(0, max), [], view.value === 'ready' ? folderId.value : null)
+const browse = () => fileInput.value?.click()
+/** Where a drop or pick on this screen uploads to: the open folder (top level in the trash or search). */
+const uploadFolder = () => (view.value === 'ready' && !searchQ.value ? folderId.value : null)
+
+/**
+ * Queues picked or dropped files. Before anything starts: only JPG/PNG/WebP within the size limit,
+ * at most `maxBatch` at once, and only as many as fit in the storage left (each upload reserves its
+ * size plus its thumbnail; files already waiting in the queue count too). The server checks again.
+ */
+const adding = ref(false)
+async function addFiles(list: FileList | File[] | null | undefined, folder: string | null = uploadFolder()) {
+  const all = Array.from(list ?? [])
   if (fileInput.value) fileInput.value.value = ''
+  if (!all.length || adding.value) return
+  if (!canUpload.value) { if (policy.value && !policy.value.uploadsEnabled) notify.warning(t('media.disabled')); return }
+  if (gateText.value) { notify.warning(gateText.value); return }
+  adding.value = true
+  try {
+    const p = policy.value!
+    const types = p.allowedTypes?.length ? p.allowedTypes : ['image/jpeg', 'image/png', 'image/webp']
+    const isImage = (f: File) => types.includes(f.type) || (!f.type && /\.(jpe?g|png|webp)$/i.test(f.name))
+    const wrongType = all.filter((f) => !isImage(f)).length
+    const tooBig = all.filter((f) => isImage(f) && f.size > p.maxImageBytes).length
+    let files = all.filter((f) => isImage(f) && f.size <= p.maxImageBytes)
+    const max = p.maxBatch ?? 20
+    const overBatch = Math.max(0, files.length - max)
+    files = files.slice(0, max)
+
+    // Fresh numbers: other uploads (here or in another tab) may have used space since the page loaded.
+    try { await policyQ.refresh({ silent: true }) } catch { /* use what we have */ }
+    const avail = policy.value?.status?.availableBytes
+    let noRoom = 0
+    if (typeof avail === 'number') {
+      const extra = policy.value?.reserveExtraBytes ?? 256_000
+      let room = avail - uploads.items.value.filter((i) => i.state === 'waiting').reduce((sum, i) => sum + i.size + extra, 0)
+      files = files.filter((f) => {
+        if (f.size + extra > room) { noRoom++; return false }
+        room -= f.size + extra
+        return true
+      })
+    }
+    if (files.length) uploads.add(files, [], folder)
+
+    const skipped = [
+      wrongType && t('media.skip.type', { n: wrongType }),
+      tooBig && t('media.skip.size', { n: tooBig, mb: maxMb.value }),
+      overBatch && t('media.skip.batch', { n: overBatch, max }),
+      noRoom && t('media.skip.space', { n: noRoom, left: formatStorage(Math.max(0, avail ?? 0)) }),
+    ].filter(Boolean) as string[]
+    if (skipped.length) {
+      notify.warning(files.length ? t('media.skip.someAdded', { n: files.length, total: all.length }) : t('media.skip.noneAdded'), skipped.join(' · '),
+        noRoom && policy.value?.isBillingOwner ? { action: { label: t('media.manageStorage'), handler: () => navigateTo('/app/settings#storage') } } : undefined)
+    }
+  } finally {
+    adding.value = false
+  }
+}
+
+// ---- drag & drop: anywhere on the library uploads into the open folder; onto a folder tile, into that folder
+const dragging = ref(0)
+const dropTarget = ref<string | null>(null)
+const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+const onDragEnter = (e: DragEvent) => { if (canUpload.value && hasFiles(e)) dragging.value++ }
+const onDragLeave = (e: DragEvent) => { if (hasFiles(e)) dragging.value = Math.max(0, dragging.value - 1) }
+function onDragOver(e: DragEvent) {
+  if (!hasFiles(e) || !e.dataTransfer) return
+  e.dataTransfer.dropEffect = canUpload.value && !gateText.value ? 'copy' : 'none'
 }
 function onDrop(e: DragEvent) {
   dragging.value = 0
-  addFiles(e.dataTransfer?.files)
+  const target = dropTarget.value
+  dropTarget.value = null
+  if (hasFiles(e)) void addFiles(e.dataTransfer?.files, target ?? uploadFolder())
 }
-const onDragEnter = (e: DragEvent) => { if (canUpload.value && e.dataTransfer?.types.includes('Files')) dragging.value++ }
-const onDragLeave = () => { dragging.value = Math.max(0, dragging.value - 1) }
+function onFolderDragOver(f: MediaFolder, e: DragEvent) {
+  if (!hasFiles(e) || !canUpload.value) return
+  dropTarget.value = f.id
+}
+function onFolderDragLeave(f: MediaFolder, e: DragEvent) {
+  const to = e.relatedTarget as Node | null
+  if (dropTarget.value === f.id && !(to && (e.currentTarget as HTMLElement).contains(to))) dropTarget.value = null
+}
+watch(dragging, (n) => { if (!n) dropTarget.value = null })
+const dropLabel = computed(() => {
+  const target = dropTarget.value ? allFolders.value.find((f) => f.id === dropTarget.value) : null
+  const name = target?.name ?? (uploadFolder() ? currentFolder.value?.name : null)
+  return name ? t('media.dropInto', { name }) : t('media.dropIntoLibrary')
+})
+
+/** Files still uploading into the folder on screen: shown as tiles where they will land. */
+const pendingHere = computed(() => (view.value === 'ready' && !searchQ.value && !platform.value && !showSkeleton.value
+  ? uploads.items.value.filter((i) => i.folderId === shownFolderId.value && i.state !== 'ready' && i.state !== 'cancelled')
+  : []))
 // Leaving while files are still uploading cancels them (their storage is released).
 onBeforeRouteLeave(() => !uploads.busy.value || window.confirm(t('media.leaveConfirm')))
 /** The page asks before switching brand while uploads are running. */
@@ -295,7 +390,8 @@ function onRemoved(assetId: string) {
 </script>
 
 <template>
-  <div @dragenter.prevent="onDragEnter" @dragover.prevent @dragleave="onDragLeave" @drop.prevent="onDrop">
+  <div @dragenter.prevent="onDragEnter" @dragover.prevent="onDragOver" @dragleave="onDragLeave" @drop.prevent="onDrop">
+    <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" tabindex="-1" aria-hidden="true" data-test="file-input" @change="addFiles(($event.target as HTMLInputElement).files)">
     <!-- Upload + storage -->
     <section v-anim class="card card-pad mb-5 grid gap-5 md:grid-cols-[1fr_minmax(0,18rem)] md:items-center">
       <!-- Uploading is possible for this member, but blocked right now: say why (own storage vs. the whole platform) -->
@@ -309,11 +405,17 @@ function onRemoved(assetId: string) {
           </div>
         </div>
       </div>
-      <div v-else-if="canUpload" class="rounded-2xl border-2 border-dashed p-4 text-center transition-colors sm:p-5" :class="dragging ? 'border-brand-400 bg-brand-500/5' : 'border-line'">
-        <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" :aria-label="t('media.upload')" data-test="file-input" @change="addFiles(($event.target as HTMLInputElement).files)">
-        <button type="button" class="btn-primary" :disabled="full" data-test="upload" @click="fileInput?.click()"><Upload class="size-4" />{{ t('media.upload') }}</button>
-        <p class="mt-2 text-xs text-muted">{{ dragging ? t('media.dropHere') : `${t('media.drop')} · ${t('media.rules', { mb: maxMb, n: policy?.maxBatch ?? 20 })}` }}</p>
-        <p v-if="currentFolder && view === 'ready'" class="mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand-500/10 px-2.5 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-300" data-test="upload-into"><FolderOpen class="size-3.5" />{{ t('media.folders.uploadInto', { name: currentFolder.name }) }}</p>
+      <!-- No upload button: files are dropped onto the library (or picked with "choose files", which phones need) -->
+      <div v-else-if="canUpload" class="flex items-center gap-3 rounded-2xl border-2 border-dashed p-3.5 transition-colors duration-200 sm:p-4" :class="dragging ? 'border-brand-400 bg-brand-500/5' : 'border-line'" data-test="drop-hint">
+        <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500 transition-transform duration-200" :class="dragging ? 'scale-110' : ''"><Loader2 v-if="adding" class="size-5 animate-spin" /><CloudUpload v-else class="size-5" /></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold">
+            {{ dragging ? dropLabel : t('media.dropAnywhere') }}
+            <button v-if="!dragging" type="button" class="font-semibold text-brand-600 underline-offset-2 hover:underline dark:text-brand-300" data-test="upload" @click="browse">{{ t('media.browse') }}</button>
+          </p>
+          <p class="mt-0.5 text-xs text-muted">{{ t('media.rules', { mb: maxMb, n: policy?.maxBatch ?? 20 }) }}</p>
+          <p v-if="currentFolder && view === 'ready'" class="mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand-500/10 px-2.5 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-300" data-test="upload-into"><FolderOpen class="size-3.5" />{{ t('media.folders.uploadInto', { name: currentFolder.name }) }}</p>
+        </div>
       </div>
       <div v-else-if="policy" class="flex items-start gap-3 rounded-2xl bg-surface-2 p-4 text-sm">
         <CloudOff v-if="!policy.uploadsEnabled" class="mt-0.5 size-5 shrink-0 text-muted" />
@@ -340,11 +442,14 @@ function onRemoved(assetId: string) {
         <button type="button" class="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 font-semibold transition hover:bg-surface-2" :class="folderId ? 'text-muted' : 'text-fg'" :aria-current="!folderId ? 'page' : undefined" @click="openFolder(null)">
           <Images class="size-4" />{{ t('media.title') }}
         </button>
-        <template v-for="(c, i) in crumbs" :key="c.id">
-          <ChevronRight class="size-4 shrink-0 text-muted/60" />
-          <button type="button" class="max-w-[14rem] truncate rounded-xl px-2 py-1 font-semibold transition hover:bg-surface-2" :class="i === crumbs.length - 1 ? 'text-fg' : 'text-muted'"
-            :aria-current="i === crumbs.length - 1 ? 'page' : undefined" @click="openFolder(c.id)">{{ c.name }}</button>
-        </template>
+        <TransitionGroup name="crumb">
+          <span v-for="(c, i) in crumbs" :key="c.id" class="inline-flex items-center gap-1">
+            <ChevronRight class="size-4 shrink-0 text-muted/60" />
+            <button type="button" class="max-w-[14rem] truncate rounded-xl px-2 py-1 font-semibold transition hover:bg-surface-2" :class="i === crumbs.length - 1 ? 'text-fg' : 'text-muted'"
+              :aria-current="i === crumbs.length - 1 ? 'page' : undefined" @click="openFolder(c.id)">{{ c.name }}</button>
+          </span>
+        </TransitionGroup>
+        <Loader2 v-if="swapping" class="ml-1 size-4 animate-spin text-muted" aria-hidden="true" />
       </nav>
       <button v-if="canEdit" type="button" class="btn-secondary btn-sm" data-test="new-folder" @click="startNewFolder"><FolderPlus class="size-4" />{{ t('media.folders.newFolder') }}</button>
     </div>
@@ -370,48 +475,73 @@ function onRemoved(assetId: string) {
       </label>
     </div>
 
-    <!-- Folders inside the open one -->
-    <div v-if="showFolders && childFolders.length" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-test="folders">
-      <div v-for="(f, i) in childFolders" :key="f.id" v-anim="Math.min(i, 8)" class="card group relative flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:shadow-pop" :data-folder="f.id">
-        <button type="button" class="absolute inset-0 rounded-[inherit] focus-visible:ring-2 focus-visible:ring-brand-500" :aria-label="t('media.folders.open', { name: f.name })" @click="openFolder(f.id)" />
-        <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500 transition group-hover:bg-brand-500/15">
-          <FolderOpen class="hidden size-5 group-hover:block" /><Folder class="size-5 group-hover:hidden" />
-        </span>
-        <div class="pointer-events-none min-w-0 flex-1">
-          <p class="truncate font-semibold">{{ f.name }}</p>
-          <p class="truncate text-xs text-muted">{{ f.fileCount || f.folderCount ? [f.fileCount ? t('media.folders.files', { n: f.fileCount }) : '', f.folderCount ? t('media.folders.subfolders', { n: f.folderCount }) : ''].filter(Boolean).join(' · ') : t('media.folders.empty') }}</p>
-        </div>
-        <button v-if="canEdit" type="button" class="btn-ghost relative z-10 size-9 shrink-0 rounded-xl p-0" :aria-label="t('media.folders.options', { name: f.name })" data-test="folder-options" @click="editFolder = f">
-          <MoreHorizontal class="mx-auto size-4" />
-        </button>
-      </div>
-    </div>
+    <!-- Folders + files. One piece per folder/filter: it fades out, and the next one slides in once loaded. -->
+    <div class="relative min-h-[18rem]" data-test="drop-zone">
+      <Transition name="media-swap" mode="out-in">
+        <div :key="contentKey" class="transition-opacity duration-200" :class="swapping && !slowSwap && 'pointer-events-none opacity-60'" :aria-busy="swapping || undefined">
+          <UiErrorState v-if="listError && !showSkeleton" :error="listError" @retry="load(true)" />
+          <!-- Skeleton in the grid's own shape (first load, or a folder that takes a moment) -->
+          <div v-else-if="showSkeleton">
+            <div v-if="view === 'ready' && !searchQ && allFolders.some((f) => f.parentId === folderId)" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div v-for="n in Math.min(4, allFolders.filter((f) => f.parentId === folderId).length)" :key="n" class="skeleton h-[4.25rem]" />
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div v-for="n in 10" :key="n" class="card overflow-hidden"><div class="shimmer aspect-square" /><div class="space-y-1.5 px-3 py-3"><div class="skeleton h-3.5 w-3/4 rounded-md" /><div class="skeleton h-3 w-1/2 rounded-md" /></div></div>
+            </div>
+          </div>
+          <template v-else>
+            <!-- Folders inside the open one (drop files onto one to upload straight into it) -->
+            <div v-if="showFolders && childFolders.length" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-test="folders">
+              <div v-for="(f, i) in childFolders" :key="f.id" class="tile-in card group relative flex items-center gap-3 p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-pop"
+                :class="dropTarget === f.id && 'scale-[1.02] ring-2 ring-brand-500 shadow-pop'" :style="{ '--i': Math.min(i, 8) }" :data-folder="f.id"
+                @dragover.prevent="onFolderDragOver(f, $event)" @dragleave="onFolderDragLeave(f, $event)">
+                <button type="button" class="absolute inset-0 rounded-[inherit] focus-visible:ring-2 focus-visible:ring-brand-500" :aria-label="t('media.folders.open', { name: f.name })" @click="openFolder(f.id)" />
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500 transition group-hover:bg-brand-500/15" :class="dropTarget === f.id && 'bg-brand-500 text-white'">
+                  <FolderOpen class="size-5" :class="dropTarget === f.id ? 'block' : 'hidden group-hover:block'" /><Folder class="size-5" :class="dropTarget === f.id ? 'hidden' : 'group-hover:hidden'" />
+                </span>
+                <div class="pointer-events-none min-w-0 flex-1">
+                  <p class="truncate font-semibold">{{ f.name }}</p>
+                  <p class="truncate text-xs text-muted">{{ dropTarget === f.id ? t('media.dropInto', { name: f.name }) : f.fileCount || f.folderCount ? [f.fileCount ? t('media.folders.files', { n: f.fileCount }) : '', f.folderCount ? t('media.folders.subfolders', { n: f.folderCount }) : ''].filter(Boolean).join(' · ') : t('media.folders.empty') }}</p>
+                </div>
+                <button v-if="canEdit" type="button" class="btn-ghost relative z-10 size-9 shrink-0 rounded-xl p-0" :aria-label="t('media.folders.options', { name: f.name })" data-test="folder-options" @click="editFolder = f">
+                  <MoreHorizontal class="mx-auto size-4" />
+                </button>
+              </div>
+            </div>
 
-    <!-- Files -->
-    <UiErrorState v-if="listError" :error="listError" @retry="load(true)" />
-    <div v-else-if="!loaded" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <div v-for="n in 10" :key="n" class="aspect-[4/5] animate-pulse rounded-3xl bg-surface-2" />
+            <UiEmptyState v-if="!assets.length && !pendingHere.length && view === 'trashed'" :icon="Trash2" :title="t('media.emptyTrash')" :message="t('media.emptyTrashBody', { n: policy?.trashDays ?? 7 })" />
+            <UiEmptyState v-else-if="!assets.length && !pendingHere.length && filtered" :icon="Search" :title="t('media.emptyFiltered')" :message="t('media.emptyFilteredBody')" />
+            <template v-else-if="!assets.length && !pendingHere.length && showFolders && childFolders.length" />
+            <UiEmptyState v-else-if="!assets.length && !pendingHere.length" :icon="shownFolderId ? FolderOpen : Images" :title="shownFolderId ? t('media.folders.emptyFolder') : t('media.empty')" :message="shownFolderId ? t('media.folders.emptyFolderBody') : t('media.emptyBody')">
+              <button v-if="canUpload && !gateText" type="button" class="flex w-full max-w-md flex-col items-center gap-1.5 rounded-3xl border-2 border-dashed border-line p-6 text-sm text-muted transition hover:border-brand-400 hover:bg-brand-500/5" data-test="empty-drop" @click="browse">
+                <CloudUpload class="size-7 text-brand-500" /><span class="font-semibold text-fg">{{ t('media.dropAnywhere') }}</span><span>{{ t('media.orBrowse') }}</span>
+              </button>
+              <button v-if="canEdit && !shownFolderId" type="button" class="btn-secondary" @click="startNewFolder"><FolderPlus class="size-4" />{{ t('media.folders.newFolder') }}</button>
+            </UiEmptyState>
+            <template v-else>
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-test="grid">
+                <MediaUploadTile v-for="it in pendingHere" :key="it.key" class="tile-in" :item="it" :max-mb="maxMb" @cancel="uploads.cancel(it)" @retry="uploads.retry(it)" />
+                <MediaCard v-for="(a, i) in assets" :key="a.id" class="tile-in" :style="{ '--i': Math.min(i, 12) }" :asset="a" :url="thumbs[a.id] ?? null"
+                  :selectable="canSelect" :selected="selected.includes(a.id)" :selecting="selecting" :folder-label="searchQ ? pathLabel(a.folderId) : null"
+                  @open="openId = a.id" @toggle="toggleSelect(a.id)" @broken="renewThumb(a.id)" />
+              </div>
+              <div v-if="cursor" class="mt-5 text-center">
+                <button type="button" class="btn-secondary" :disabled="loading" @click="load(false)"><Loader2 v-if="loading" class="size-4 animate-spin" />{{ t('media.loadMore') }}</button>
+              </div>
+            </template>
+          </template>
+        </div>
+      </Transition>
+
+      <!-- Drop overlay: files being dragged over the library -->
+      <Transition enter-from-class="opacity-0 scale-[0.99]" leave-to-class="opacity-0" enter-active-class="transition duration-150 ease-out" leave-active-class="transition duration-150">
+        <div v-if="dragging && canUpload && !gateText" class="pointer-events-none absolute -inset-2 z-30 rounded-[1.75rem] border-2 border-dashed border-brand-400 bg-brand-500/[0.06] backdrop-blur-[1px]" data-test="drop-overlay">
+          <div class="sticky top-1/3 mx-auto mt-16 flex w-fit items-center gap-2 rounded-full bg-brand-500 px-4 py-2 text-sm font-semibold text-white shadow-pop">
+            <CloudUpload class="size-4" />{{ dropLabel }}
+          </div>
+        </div>
+      </Transition>
     </div>
-    <UiEmptyState v-else-if="!assets.length && view === 'trashed'" :icon="Trash2" :title="t('media.emptyTrash')" :message="t('media.emptyTrashBody', { n: policy?.trashDays ?? 7 })" />
-    <UiEmptyState v-else-if="!assets.length && filtered" :icon="Search" :title="t('media.emptyFiltered')" :message="t('media.emptyFilteredBody')" />
-    <template v-else-if="!assets.length && showFolders && childFolders.length" />
-    <UiEmptyState v-else-if="!assets.length && folderId" :icon="FolderOpen" :title="t('media.folders.emptyFolder')" :message="t('media.folders.emptyFolderBody')">
-      <button v-if="canUpload" type="button" class="btn-primary" :disabled="full" @click="fileInput?.click()"><Upload class="size-4" />{{ t('media.upload') }}</button>
-    </UiEmptyState>
-    <UiEmptyState v-else-if="!assets.length" :icon="Images" :title="t('media.empty')" :message="t('media.emptyBody')">
-      <button v-if="canUpload" type="button" class="btn-primary" :disabled="full" @click="fileInput?.click()"><Upload class="size-4" />{{ t('media.upload') }}</button>
-      <button v-if="canEdit" type="button" class="btn-secondary" @click="startNewFolder"><FolderPlus class="size-4" />{{ t('media.folders.newFolder') }}</button>
-    </UiEmptyState>
-    <template v-else>
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-test="grid">
-        <MediaCard v-for="(a, i) in assets" :key="a.id" v-anim="Math.min(i, 10)" :asset="a" :url="thumbs[a.id] ?? null"
-          :selectable="canSelect" :selected="selected.includes(a.id)" :selecting="selecting" :folder-label="searchQ ? pathLabel(a.folderId) : null"
-          @open="openId = a.id" @toggle="toggleSelect(a.id)" @broken="renewThumb(a.id)" />
-      </div>
-      <div v-if="cursor" class="mt-5 text-center">
-        <button type="button" class="btn-secondary" :disabled="loading" @click="load(false)"><Loader2 v-if="loading" class="size-4 animate-spin" />{{ t('media.loadMore') }}</button>
-      </div>
-    </template>
 
     <!-- Selection bar -->
     <Transition enter-from-class="translate-y-4 opacity-0" leave-to-class="translate-y-4 opacity-0" enter-active-class="transition duration-200" leave-active-class="transition duration-150">
@@ -447,3 +577,27 @@ function onRemoved(assetId: string) {
       @close="moveReq = null" @pick="doMove" />
   </div>
 </template>
+
+<style scoped>
+/* Folder/filter change: the old grid fades out quickly, the new one rises in. */
+.media-swap-enter-active { transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.media-swap-leave-active { transition: opacity 0.12s ease-in; }
+.media-swap-enter-from { opacity: 0; transform: translateY(8px); }
+.media-swap-leave-to { opacity: 0; }
+
+/* Tiles of a freshly shown grid come in one after another (CSS only: no per-tile observers). */
+.tile-in { animation: tile-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes tile-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+
+.crumb-enter-active, .crumb-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+.crumb-enter-from, .crumb-leave-to { opacity: 0; transform: translateX(-6px); }
+.crumb-leave-active { position: absolute; }
+
+@media (prefers-reduced-motion: reduce) {
+  .media-swap-enter-active, .media-swap-leave-active, .crumb-enter-active, .crumb-leave-active { transition: none; }
+  .media-swap-enter-from { transform: none; }
+  .tile-in { animation: none; }
+}
+</style>

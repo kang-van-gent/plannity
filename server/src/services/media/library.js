@@ -257,8 +257,12 @@ function uploadPolicy() {
     maxImagePixels: c.maxImagePixels,
     maxImageSide: c.maxImageSide,
     allowedTypes: ['image/jpeg', 'image/png', 'image/webp'],
-    maxBatch: 20,
+    // One drop or pick may queue this many; the queue uploads `concurrency` at a time and waits
+    // when the per-user limits (MEDIA_MAX_ACTIVE_UPLOADS_PER_USER / …_PER_USER_HOUR) are reached.
+    maxBatch: Math.min(50, c.maxInitiationsPerHour),
     concurrency: 3,
+    // Each upload reserves its size plus this much (the thumbnail) until it is processed.
+    reserveExtraBytes: c.thumbnailBudget,
     trashDays: c.trashDays,
   };
 }

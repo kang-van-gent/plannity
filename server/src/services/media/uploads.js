@@ -321,7 +321,9 @@ async function verify(strapi, { sessionId }, job) {
   const ids = { ownerId: s.ownerId, brandId: s.brand.documentId, assetId: s.assetUuid, versionId: s.versionUuid };
   const objectKey = keys.originalKey(ids, info.mime);
   const thumbnailKey = keys.thumbnailKey(ids);
-  const original = await writeOnce(st.media, { key: objectKey, body: read.buffer, contentType: info.mime, sha256: info.sha256 });
+  // The stored copy is optimized (image.js). A retry re-encodes the same upload; if a different sharp build made
+  // other bytes, the copy already written from the same upload (same source checksum) is accepted.
+  const original = await writeOnce(st.media, { key: objectKey, body: info.body, contentType: info.mime, sha256: info.sha256, sourceSha256: info.source.sha256 });
   if (!original) return fail('PROCESSING_FAILED');
   const thumbSha = require('node:crypto').createHash('sha256').update(info.thumbnail).digest('hex');
   const thumb = await writeOnce(st.media, { key: thumbnailKey, body: info.thumbnail, contentType: 'image/webp', sha256: thumbSha, derived: true });
@@ -339,13 +341,13 @@ async function verify(strapi, { sessionId }, job) {
   const [capNow, ownerAcc, globalAcc] = await Promise.all([
     capacity.ownerCapacity(strapi, s.ownerId, c2), quota.readAccount(strapi, quota.ownerKeyOf(s.ownerId)), quota.readAccount(strapi, quota.GLOBAL),
   ]);
-  const actual = info.bytes + thumbBytes;
+  const actual = original.bytes + thumbBytes;
   if ((ownerAcc?.usedBytes ?? 0) + actual > capNow.limitBytes) return fail('QUOTA_EXCEEDED', [objectKey, thumbnailKey]);
   const capGlobal = globalCap(c2);
   if (capGlobal !== null && (globalAcc?.usedBytes ?? 0) + actual > capGlobal) return fail('GLOBAL_STORAGE_LIMIT', [objectKey, thumbnailKey]);
   // The folder may have been deleted while the file was being checked: then it goes to the top level.
   const folderUuid = s.folderUuid && (await require('./folders').find(strapi, s.folderUuid)) ? s.folderUuid : null;
-  const used = info.bytes + thumbBytes;
+  const used = original.bytes + thumbBytes; // quota counts what is stored, not what was uploaded
   let committed = false;
   await strapi.db.transaction(async ({ trx }) => {
     const r = await strapi.db.query(SESSION).updateMany({ where: { uuid: s.uuid, state: 'verifying' }, data: { state: 'ready', finishedAt: new Date(), errorCode: null } });
@@ -361,8 +363,8 @@ async function verify(strapi, { sessionId }, job) {
     await strapi.documents(VERSION).create({
       data: {
         uuid: s.versionUuid, asset: asset.documentId, storageProvider: s.storageProvider, bucket: st.media.name,
-        objectKey, thumbnailKey, bytes: String(info.bytes), thumbnailBytes: thumbBytes, mime: info.mime,
-        width: info.width, height: info.height, sha256: info.sha256, etag: original.etag, status: 'ready', uploadedBy: s.actor.id,
+        objectKey, thumbnailKey, bytes: String(original.bytes), thumbnailBytes: thumbBytes, mime: info.mime,
+        width: info.width, height: info.height, sha256: original.sha256, etag: original.etag, status: 'ready', uploadedBy: s.actor.id,
       },
     });
     await quota.applyDelta(strapi, trx, { ownerKey: quota.ownerKeyOf(s.ownerId), usedDelta: used, reservedDelta: -n(s.reservedBytes), eventId: `settle:${s.uuid}`, reason: 'upload_ready', ref: s.versionUuid });
@@ -382,17 +384,22 @@ async function verify(strapi, { sessionId }, job) {
 }
 
 /**
- * Writes an immutable object, or accepts the one already there if it's the
- * same file (a previous attempt wrote it). Returns { etag, bytes } or null on a
- * conflicting object, which is never overwritten.
+ * Writes an immutable object, or accepts the one already there if a previous
+ * attempt wrote it: the same bytes, or (with `sourceSha256`) a copy made from
+ * the same upload. Returns { etag, bytes, sha256 } describing the stored
+ * object, or null on a conflicting object, which is never overwritten.
  */
-async function writeOnce(bucket, { key, body, contentType, sha256, derived = false }) {
-  const w = await bucket.putImmutable({ key, body, contentType, metadata: { sha256 } });
-  if (!w.conflict) return { etag: w.etag, bytes: body.length };
+async function writeOnce(bucket, { key, body, contentType, sha256, sourceSha256, derived = false }) {
+  const metadata = { sha256, ...(sourceSha256 ? { 'source-sha256': sourceSha256 } : {}) };
+  const w = await bucket.putImmutable({ key, body, contentType, metadata });
+  if (!w.conflict) return { etag: w.etag, bytes: body.length, sha256 };
   const h = await bucket.head(key);
   if (!h) throw new StorageUnavailable('object vanished after a conflict');
-  // A derivative re-made by a later attempt may differ byte-wise; any thumbnail of this version will do.
-  if (h.metadata?.sha256 === sha256 || derived) return { etag: h.etag, bytes: h.bytes };
+  const m = h.metadata ?? {};
+  if (m.sha256 === sha256) return { etag: h.etag, bytes: h.bytes, sha256 };
+  // A copy re-made by a later attempt may differ byte-wise: one made from the same upload will do,
+  // and any thumbnail of this version will do.
+  if ((sourceSha256 && m['source-sha256'] === sourceSha256 && m.sha256) || derived) return { etag: h.etag, bytes: h.bytes, sha256: m.sha256 ?? sha256 };
   return null;
 }
 

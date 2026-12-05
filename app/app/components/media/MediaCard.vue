@@ -11,7 +11,9 @@ const props = defineProps<{ asset: MediaAsset; url: string | null; selectable?: 
 const emit = defineEmits<{ open: []; broken: []; toggle: [] }>()
 const { t, locale } = useLocale()
 const failed = ref(false)
-watch(() => props.url, () => { failed.value = false })
+/** The thumbnail has arrived: fade it in over the shimmer placeholder. */
+const shown = ref(false)
+watch(() => props.url, () => { failed.value = false; shown.value = false })
 const fmt = computed(() => (props.asset.mime ?? '').replace('image/', '').replace('jpeg', 'jpg').toUpperCase())
 const click = () => (props.selecting && props.selectable ? emit('toggle') : emit('open'))
 </script>
@@ -21,10 +23,11 @@ const click = () => (props.selecting && props.selectable ? emit('toggle') : emit
     <button type="button" class="card flex w-full flex-col overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-pop focus-visible:ring-2 focus-visible:ring-brand-500"
       :class="selected && 'ring-2 ring-brand-500'" @click="click">
       <div class="relative aspect-square w-full overflow-hidden bg-surface-2">
+        <span v-if="!failed && !shown" class="shimmer absolute inset-0" aria-hidden="true" />
         <img v-if="url && !failed" :src="url" :alt="asset.displayName" loading="lazy" decoding="async" referrerpolicy="no-referrer"
-          class="size-full object-cover transition duration-300 group-hover:scale-[1.03]" @error="failed = true; emit('broken')">
+          class="relative size-full object-cover transition duration-500 ease-out group-hover:scale-[1.03]" :class="shown ? 'opacity-100 blur-0' : 'opacity-0 blur-sm'"
+          @load="shown = true" @error="failed = true; emit('broken')">
         <span v-else-if="failed" class="grid size-full place-items-center text-muted"><ImageOff class="size-6" /></span>
-        <span v-else class="block size-full animate-pulse bg-surface-2" />
         <span v-if="selected" class="absolute inset-0 bg-brand-500/15" />
         <span v-if="asset.platformTags.length" class="absolute left-2 top-2 flex gap-1">
           <UiPlatformBadge v-for="p in asset.platformTags" :key="p" :platform="p" size="xs" />

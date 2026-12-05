@@ -243,6 +243,14 @@ html.anim-fallback .landing-intro { display: none; }
     @apply animate-pulse rounded-2xl bg-surface-2;
   }
 
+  /* Loading placeholder with a soft light sweep (images, previews). */
+  .shimmer {
+    @apply bg-surface-2;
+    background-image: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--fg) 6%, transparent) 50%, transparent 80%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
   /* Bottom padding that clears the iPhone home indicator. */
   .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 
@@ -270,6 +278,14 @@ html.anim-fallback .landing-intro { display: none; }
 /* Landing background shapes. Parallax uses the `translate` property (set from
    JS); the float uses `transform`, so the two never overwrite each other.
    Only the largest third float. Dark mode lifts opacity instead of a filter. */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shimmer { animation: none; }
+}
+
 @keyframes landing-float {
   0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
   50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 14deg)); }

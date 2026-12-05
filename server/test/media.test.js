@@ -106,17 +106,61 @@ test('config: R2 settings validated, local refused in production, no silent fall
 const C = { maxImagePixels: 40_000_000, maxImageSide: 12_000, thumbnailSize: 480, thumbnailBudget: 256_000 };
 const solid = (w, h, fmt, opts = {}) => sharp({ create: { width: w, height: h, channels: 3, background: '#3366aa' } })[fmt](opts).toBuffer();
 
-test('images: JPEG/PNG/WebP verified from the real bytes, thumbnail made', async () => {
+test('images: JPEG/PNG/WebP verified from the real bytes, stored as JPEG, thumbnail made', async () => {
   for (const [fmt, mime] of [['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp']]) {
     const buf = await solid(1200, 800, fmt);
     const info = await inspectImage(buf, C, { expectedMime: mime });
-    assert.equal(info.mime, mime);
-    assert.deepEqual([info.width, info.height, info.bytes], [1200, 800, buf.length]);
+    assert.equal(info.source.mime, mime);
+    assert.deepEqual([info.source.width, info.source.height, info.source.bytes], [1200, 800, buf.length]);
+    assert.equal(info.mime, 'image/jpeg'); // opaque → JPEG, whatever was uploaded
+    assert.deepEqual([info.width, info.height, info.bytes], [1200, 800, info.body.length]);
+    assert.equal((await sharp(info.body).metadata()).format, 'jpeg');
     assert.match(info.sha256, /^[0-9a-f]{64}$/);
+    assert.notEqual(info.sha256, info.source.sha256);
     const t = await sharp(info.thumbnail).metadata();
     assert.deepEqual([t.format, t.width, t.height], ['webp', 480, 320]);
     assert.equal(t.exif, undefined);
   }
+});
+
+const noisy = (w, h, channels = 3) => sharp({ create: { width: w, height: h, channels, noise: { type: 'gaussian', mean: 128, sigma: 40 } } });
+
+test('images: large uploads are stored at most 2048 px on the long side, much smaller, never enlarged', async () => {
+  const big = await noisy(4000, 3000).png().toBuffer();
+  const info = await inspectImage(big, C);
+  assert.deepEqual([info.mime, info.width, info.height, info.optimized], ['image/jpeg', 2048, 1536, true]);
+  const m = await sharp(info.body).metadata();
+  assert.deepEqual([m.format, m.width, m.height], ['jpeg', 2048, 1536]);
+  assert.ok(info.bytes < big.length / 5, `stored ${info.bytes} vs uploaded ${big.length}`);
+
+  const small = await inspectImage(await noisy(300, 200).png().toBuffer(), C);
+  assert.deepEqual([small.width, small.height], [300, 200]);
+
+  const tuned = await inspectImage(big, { ...C, storeMaxSide: 1080, storeJpegQuality: 70 });
+  assert.deepEqual([tuned.width, tuned.height], [1080, 810]);
+});
+
+test('images: real transparency stays PNG; an opaque alpha channel does not', async () => {
+  const clear = await sharp({ create: { width: 3000, height: 1000, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 0.5 } } }).png().toBuffer();
+  const t = await inspectImage(clear, C);
+  assert.deepEqual([t.mime, t.width, t.height], ['image/png', 2048, 683]);
+  assert.equal((await sharp(t.body).metadata()).hasAlpha, true);
+
+  const opaque = await sharp({ create: { width: 500, height: 500, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } } }).png().toBuffer();
+  assert.equal((await inspectImage(opaque, C)).mime, 'image/jpeg');
+});
+
+test('images: stored copy is upright and has no EXIF (GPS); a right-sized JPEG that cannot shrink is kept', async () => {
+  const sideways = await noisy(400, 200).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+  const up = await inspectImage(sideways, C);
+  const m = await sharp(up.body).metadata();
+  assert.deepEqual([m.width, m.height, m.orientation ?? 1, m.exif], [200, 400, 1, undefined]);
+
+  const tight = await noisy(800, 600).jpeg({ quality: 40 }).toBuffer();
+  const kept = await inspectImage(tight, C);
+  assert.equal(kept.optimized, false);
+  assert.equal(kept.body, tight);
+  assert.equal(kept.sha256, kept.source.sha256);
 });
 
 test('images: sideways EXIF photos report the size people see; thumbnail upright', async () => {
@@ -281,9 +325,12 @@ test('write-once: a retry accepts its own earlier write, never a different objec
     async head(key) { const o = objects.get(key); return o ? { bytes: o.body.length, etag: '"e1"', metadata: o.metadata } : null; },
   };
   const body = Buffer.from('original');
-  assert.deepEqual(await writeOnce(bucket, { key: 'k', body, contentType: 'image/jpeg', sha256: 'aaa' }), { etag: '"e1"', bytes: 8 });
-  assert.deepEqual(await writeOnce(bucket, { key: 'k', body, contentType: 'image/jpeg', sha256: 'aaa' }), { etag: '"e1"', bytes: 8 }); // crash + retry
-  assert.equal(await writeOnce(bucket, { key: 'k', body: Buffer.from('other'), contentType: 'image/jpeg', sha256: 'bbb' }), null); // conflicting
+  assert.deepEqual(await writeOnce(bucket, { key: 'k', body, contentType: 'image/jpeg', sha256: 'aaa', sourceSha256: 'src1' }), { etag: '"e1"', bytes: 8, sha256: 'aaa' });
+  assert.deepEqual(await writeOnce(bucket, { key: 'k', body, contentType: 'image/jpeg', sha256: 'aaa', sourceSha256: 'src1' }), { etag: '"e1"', bytes: 8, sha256: 'aaa' }); // crash + retry
+  // Retry after an encoder change: other bytes, same upload → the stored copy is accepted and described as stored.
+  assert.deepEqual(await writeOnce(bucket, { key: 'k', body: Buffer.from('re-encoded'), contentType: 'image/jpeg', sha256: 'ccc', sourceSha256: 'src1' }), { etag: '"e1"', bytes: 8, sha256: 'aaa' });
+  assert.equal(await writeOnce(bucket, { key: 'k', body: Buffer.from('other'), contentType: 'image/jpeg', sha256: 'bbb', sourceSha256: 'src2' }), null); // conflicting
+  assert.equal(await writeOnce(bucket, { key: 'k', body: Buffer.from('other'), contentType: 'image/jpeg', sha256: 'bbb' }), null);
   assert.equal(objects.get('k').body.toString(), 'original');
 });
 

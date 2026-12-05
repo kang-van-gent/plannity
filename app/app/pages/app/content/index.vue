@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Download, LayoutGrid, Library, List, Plus, Search, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Download, FileUp, LayoutGrid, Library, List, Plus, Search, X } from '@lucide/vue'
 import type { ContentFormModel, ContentQuery } from '~/types'
 import { CONTENT_STATUSES, PLATFORMS } from '~/types'
 import { isApiError } from '~/services/api/contract'
@@ -67,6 +67,10 @@ function openCreate() {
   createErrors.value = {}
   createOpen.value = true
 }
+// Import a content plan (CSV / Excel) into a brand where the user may create.
+const importOpen = ref(false)
+function onImported() { filters.page = 1; void q.refresh({ silent: true }) }
+
 const createContent = useCreateContent()
 async function create() {
   if (!createForm.value.title.trim()) { createErrors.value = { title: t('validation.required') }; return }
@@ -89,6 +93,7 @@ async function create() {
   <div>
     <UiPageHeader :title="t('nav.library')" :subtitle="t('content.subtitle')">
       <button type="button" class="btn-secondary" :disabled="exporting" @click="exportCsv"><Download class="size-4" />{{ exporting ? t('common.loading') : t('content.exportCsv') }}</button>
+      <button type="button" class="btn-secondary" :disabled="!creatableBrands.length" data-test="import-open" @click="importOpen = true"><FileUp class="size-4" />{{ t('content.import.button') }}</button>
       <button type="button" class="btn-primary" :disabled="!creatableBrands.length" @click="openCreate"><Plus class="size-4" />{{ t('content.newManual') }}</button>
     </UiPageHeader>
 
@@ -144,6 +149,8 @@ async function create() {
         </div>
       </nav>
     </template>
+
+    <ContentImportPanel :open="importOpen" :brands="creatableBrands" :brand-id="brands.currentBrandId.value" @close="importOpen = false" @imported="onImported" />
 
     <SidePanel :open="createOpen" size="lg" :title="t('content.newManual')" :subtitle="t('content.newManualHint')" @close="createOpen = false">
       <ContentForm v-model="createForm" :brands="creatableBrands" :errors="createErrors" compact />

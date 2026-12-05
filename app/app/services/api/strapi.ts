@@ -4,7 +4,7 @@
 // business operations (credits, generation, payments, export) call custom
 // Strapi controllers listed in README → "Strapi endpoints".
 
-import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
+import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
 import { sniffFile } from '~/utils/images'
 
@@ -250,6 +250,7 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
       revisions: (id) => many<ContentRevision>(`${BFF}/content-revisions${qs({ 'filters[content][documentId][$eq]': id, 'sort[0]': 'version:desc', 'pagination[pageSize]': 100 })}`),
       regenerate: (id, key) => one<Content>(`${BFF}/contents/${id}/regenerate`, { method: 'POST', headers: { 'Idempotency-Key': key } }),
       exportCsv: (q) => call<string>(`${BFF}/contents/export${qs(contentFilters({ ...q, pageSize: 100 }))}`, { raw: true }),
+      importRows: (brandId, rows, o) => data<ContentImportResult>(`${BFF}/brands/${encodeURIComponent(brandId)}/contents/import`, { method: 'POST', body: { data: { rows, dryRun: o?.dryRun ?? true } } }),
     },
 
     destinations: {

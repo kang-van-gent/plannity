@@ -66,7 +66,8 @@ Spec: `plannity-context-backblaze-b2.md` (quota policy: its Appendix A). Code: `
   - exact size, magic bytes and a full decode with sharp;
   - pixel and side limits;
   - no animation or SVG.
-- It then writes an immutable original and a WebP thumbnail under fresh UUID keys. It never overwrites: it HEADs first (or uses `If-None-Match` when proven), and retries accept only an identical object.
+- It then writes an immutable stored copy and a WebP thumbnail under fresh UUID keys. It never overwrites: it HEADs first (or uses `If-None-Match` when proven), and retries accept only an identical object or a copy made from the same upload.
+- The stored copy is optimized, not the exact upload (decided 2026-12 to fit the storage budget): upright, at most 2048 px on the long side (`MEDIA_STORE_MAX_SIDE`), never enlarged; opaque images as JPEG (mozjpeg, quality `MEDIA_STORE_JPEG_QUALITY`, default 82; Instagram's API takes JPEG only), images with real transparency as PNG; sRGB, no EXIF/GPS. The upload is kept as is only when it already is the right format and size and re-encoding wouldn't shrink it. Quota counts the stored bytes. Downloads give the stored copy (`.jpg`/`.png`).
 - In one transaction it creates the asset and version rows and moves the reserved bytes to used.
 - Staging files are deleted once their upload URL has expired — **every version**, by VersionId. On B2 a plain delete only adds a hide marker and the bytes stay billed, so all deletes (staging, trash purge) remove each version and check none remain before the quota is given back.
 - Each version row records `storageProvider` and `bucket`. Reads, deletes and cleanup use the provider and bucket the object was stored in, not today's default, so legacy `local`/`r2` files stay readable while that provider's settings are kept.

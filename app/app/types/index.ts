@@ -373,6 +373,8 @@ export interface MediaPolicy {
   allowedTypes: string[]
   maxBatch: number
   concurrency: number
+  /** Each upload reserves its size plus this (its thumbnail) until processed. */
+  reserveExtraBytes?: number
   trashDays: number
   /** Can uploads start right now, and roughly how much room is left (room only for uploaders). */
   status: { blockedBy: UploadBlock; level: StorageLevel; availableBytes: number | null }
@@ -825,4 +827,24 @@ export interface ContentFormModel {
   videoScript: string
   scheduledDate: string
   scheduledTime: string
+}
+
+/** Content plan import (CSV / Excel): one checked row, as the server read it. */
+export interface ContentImportCheckRow {
+  /** 1-based index in the rows sent. */
+  row: number
+  ok: boolean
+  data: Partial<Pick<Content, 'title' | 'platform' | 'format' | 'scheduledDate' | 'scheduledTime' | 'status' | 'objective' | 'pillar' | 'caption' | 'hashtags'>>
+  platforms: Platform[]
+  /** field → required | too_long | invalid | not_allowed | needs_date | too_many */
+  errors: Record<string, string>
+  /** 'duplicate': same title and date as an existing post or an earlier row. */
+  warnings: string[]
+}
+export interface ContentImportResult {
+  rows: ContentImportCheckRow[]
+  valid: number
+  invalid: number
+  /** Only after importing: the posts created. */
+  created?: { row: number; id: string }[]
 }

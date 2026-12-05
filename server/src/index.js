@@ -25,6 +25,7 @@ const AUTHENTICATED_ACTIONS = {
   'api::brand.brand': ['find', 'findOne', 'create', 'update'],
   'api::brand.brand-logo': ['upload', 'remove'],
   'api::content.content': ['find', 'findOne', 'create', 'update'],
+  'api::content.content-import': ['import'],
   'api::content-revision.content-revision': ['find', 'findOne'],
   'api::holiday.holiday': ['find', 'findOne', 'create', 'delete'],
   'api::promotion-inquiry.promotion-inquiry': ['find', 'findOne', 'create'],
