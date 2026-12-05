@@ -10,7 +10,7 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     throw createError({ statusCode: 403, data: { error: { code: 'FORBIDDEN', message: 'CSRF check failed' } } })
   }
 
-  const headers: Record<string, string> = { accept: 'application/json' }
+  const headers: Record<string, string> = { accept: 'application/json', ...traceHeaders(event) }
   const jwt = await accessToken(event)
   if (jwt) headers.authorization = `Bearer ${jwt}`
   const idem = getHeader(event, 'idempotency-key')

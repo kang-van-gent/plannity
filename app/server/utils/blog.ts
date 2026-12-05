@@ -79,7 +79,7 @@ export async function strapiBlog(event: H3Event, query: Record<string, string | 
   try {
     return await $fetch<{ data: Raw[]; meta: { pagination?: { page: number; pageCount: number; total: number } } }>(
       `${strapiBase(event)}/api/blog-posts`,
-      { query: { 'populate[cover]': 'true', 'sort[0]': 'publishedAt:desc', ...query }, headers: { accept: 'application/json' } },
+      { query: { 'populate[cover]': 'true', 'sort[0]': 'publishedAt:desc', ...query }, headers: { accept: 'application/json', ...traceHeaders(event) } },
     )
   } catch {
     throw createError({ statusCode: 503, data: { error: { code: 'PROVIDER_UNAVAILABLE', message: 'Blog is unavailable' } } })

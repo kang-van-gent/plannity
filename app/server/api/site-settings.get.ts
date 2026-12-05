@@ -23,7 +23,7 @@ export default defineCachedEventHandler(async (event): Promise<SiteSettings> => 
   let row: Record<string, unknown> | null = null
   if (isStrapi(event)) {
     try {
-      const res = await $fetch<{ data: Record<string, unknown> | null }>(`${strapiBase(event)}/api/site-setting`, { headers: { accept: 'application/json' } })
+      const res = await $fetch<{ data: Record<string, unknown> | null }>(`${strapiBase(event)}/api/site-setting`, { headers: { accept: 'application/json', ...traceHeaders(event) } })
       row = res?.data ?? null
     } catch { /* not created yet (404) or Strapi down: fall back to env */ }
   }

@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
   try {
     const res = await $fetch<{ jwt?: string; refreshToken?: string; user: Record<string, unknown> }>(`${strapiBase(event)}/api/auth/local/register`, {
       method: 'POST',
+      headers: traceHeaders(event),
       body: { username: body.email, email: body.email, password: body.password, name: body.name?.trim() || undefined },
     })
     // With email confirmation enabled Strapi returns no JWT until verified.
