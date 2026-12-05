@@ -17,6 +17,7 @@ const name = ref('')
 const tags = ref<MediaPlatform[]>([])
 const previewUrl = ref<string | null>(null)
 const previewFailed = ref(false)
+const previewShown = ref(false)
 const busy = ref<'save' | 'download' | 'trash' | 'restore' | 'purge' | null>(null)
 
 let seq = 0
@@ -24,6 +25,7 @@ watch(() => props.asset?.id, async () => {
   const a = props.asset
   previewUrl.value = null
   previewFailed.value = false
+  previewShown.value = false
   if (!a) return
   name.value = a.displayName
   tags.value = [...a.platformTags]
@@ -122,9 +124,11 @@ async function purge() {
   <SidePanel :open="!!asset" :title="asset?.displayName ?? ''" :subtitle="asset?.status === 'trashed' ? t('media.inTrash') : t('media.details')" :dirty="dirty" @close="emit('close')">
     <template v-if="asset">
       <div class="checker relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-2xl bg-surface-2" data-test="preview">
-        <img v-if="previewUrl && !previewFailed" :src="previewUrl" :alt="asset.displayName" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-contain p-2" @error="previewFailed = true">
-        <Loader2 v-else-if="!previewFailed" class="size-6 animate-spin text-muted" />
-        <p v-else class="text-sm text-muted">{{ t('errors.loadFailed') }}</p>
+        <span v-if="!previewFailed && !previewShown" class="shimmer absolute inset-0" aria-hidden="true" />
+        <img v-if="previewUrl && !previewFailed" :src="previewUrl" :alt="asset.displayName" referrerpolicy="no-referrer"
+          class="absolute inset-0 size-full object-contain p-2 transition duration-500 ease-out" :class="previewShown ? 'scale-100 opacity-100' : 'scale-[0.98] opacity-0'"
+          @load="previewShown = true" @error="previewFailed = true">
+        <p v-else-if="previewFailed" class="text-sm text-muted">{{ t('errors.loadFailed') }}</p>
       </div>
 
       <p v-if="asset.status === 'trashed' && asset.purgeAt" class="mt-3 flex items-start gap-2 rounded-2xl bg-warning/15 px-3 py-2 text-sm">

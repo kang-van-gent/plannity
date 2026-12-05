@@ -14,6 +14,7 @@ import { CONTENT_AUDIT_FIELDS, classifyBrand, classifyContent, diffBrand, diffFi
 import { CONTENT_STATUSES, FORMATS, OBJECTIVES, PLATFORMS } from '~/types'
 import { addDays, diffDays, isValidISODate, nowISO, todayISO } from '~/utils/date'
 import { normalizeTitle, uid } from '~/utils/format'
+import { normalizeImportRow } from './content-import'
 import { buildContentCsv } from '~/utils/csv'
 import { DEFAULT_TIMEZONE, MAX_CAPTION, bangkokToUtc, platformsOf, rollupContent } from '~/utils/destinations'
 import { PLATFORM_META } from '~/utils/content-meta'
@@ -1188,6 +1189,48 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         const mine = myBrandIds()
         return buildContentCsv(rows, load().brands.filter((b) => mine.has(b.id)).map(brandView))
       },
+      async importRows(brandId, rows, o) {
+        await net()
+        const brand = brandAccess(brandId, 'content.create')
+        if (brand.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived')
+        if (!Array.isArray(rows) || !rows.length) fieldError({ rows: 'required' })
+        if (rows.length > 500) fieldError({ rows: 'too_many' })
+        const dup = (title: string, date?: string | null) => `${title.toLowerCase()}|${date ?? ''}`
+        const seen = new Set(load().contents.filter((c) => c.brandId === brandId && !c.archivedAt).map((c) => dup(c.title, c.scheduledDate)))
+        const checked = rows.map((raw, i) => {
+          const r = normalizeImportRow(raw)
+          const warnings: string[] = []
+          if (r.data.title) {
+            const k = dup(r.data.title, r.data.scheduledDate)
+            if (seen.has(k)) warnings.push('duplicate')
+            seen.add(k)
+          }
+          return { row: i + 1, ok: !Object.keys(r.errors).length, ...r, warnings }
+        })
+        const result = { rows: checked, valid: checked.filter((r) => r.ok).length, invalid: checked.filter((r) => !r.ok).length }
+        if (o?.dryRun !== false) return clone(result)
+        if (!result.valid) fieldError({ rows: 'none_valid' })
+        const created: { row: number; id: string }[] = []
+        const now = nowISO()
+        for (const r of checked) {
+          if (!r.ok) continue
+          const d = r.data
+          const c: Owned<Content> = {
+            title: d.title, concept: d.concept ?? '', pillar: d.pillar ?? '', objective: d.objective ?? 'engagement', platform: d.platform!, format: d.format!,
+            hook: d.hook ?? '', caption: d.caption ?? '', cta: d.cta ?? '', hashtags: d.hashtags ?? [], visualBrief: d.visualBrief ?? '', videoScript: d.videoScript ?? null,
+            suggestedDate: null, rationale: '', id: `c_${nextSeq()}`, ownerId: uidOf(), brandId, jobItemId: null, source: 'manual',
+            status: d.status ?? 'draft', scheduledDate: d.scheduledDate ?? null, scheduledTime: d.scheduledTime ?? null,
+            publishedAt: null, postUrl: null, archivedAt: null, version: 1, createdAt: now, updatedAt: now,
+          }
+          load().contents.push(c)
+          for (const p of r.platforms) load().destinations.push(newDest(c, p))
+          addRevision(c, 'create')
+          logContent(c, 'content.created')
+          created.push({ row: r.row, id: c.id })
+        }
+        persist()
+        return clone({ ...result, created })
+      },
     },
 
     // ------------------------------------------------------ Team Workspace
@@ -2104,7 +2147,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
   }
 
   // ---- media library -------------------------------------------------------
-  const MEDIA_RULES = { maxImageBytes: 10_000_000, maxImagePixels: 40_000_000, maxImageSide: 12_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBatch: 20, concurrency: 3, trashDays: 7 }
+  const MEDIA_RULES = { maxImageBytes: 10_000_000, maxImagePixels: 40_000_000, maxImageSide: 12_000, allowedTypes: ['image/jpeg', 'image/png', 'image/webp'], maxBatch: 50, concurrency: 3, reserveExtraBytes: 256_000, trashDays: 7 }
   const MEDIA_QUOTA: Record<PlanKey, number> = { solo: 100_000_000, team: 5_000_000_000, studio: 20_000_000_000 } // plannity-context-backblaze-b2.md Appendix A §2
   function mediaRows(): MockMediaAsset[] {
     return (load().mediaAssets ??= [])

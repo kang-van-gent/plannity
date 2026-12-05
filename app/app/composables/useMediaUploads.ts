@@ -13,6 +13,8 @@ export interface UploadItem {
   pct: number
   errorCode: string | null
   asset: MediaAsset | null
+  /** Folder the file goes into (null = top level). */
+  folderId: string | null
 }
 
 /**
@@ -36,7 +38,7 @@ export function useMediaUploads(brandId: Ref<string>, opts: { concurrency?: numb
 
   function add(files: File[], platformTags: MediaPlatform[] = [], folderId: string | null = null) {
     for (const file of files) {
-      items.value.push({ key: `u${++seq}`, file, name: file.name, size: file.size, previewUrl: URL.createObjectURL(file), state: 'waiting', pct: 0, errorCode: null, asset: null })
+      items.value.push({ key: `u${++seq}`, file, name: file.name, size: file.size, previewUrl: URL.createObjectURL(file), state: 'waiting', pct: 0, errorCode: null, asset: null, folderId })
       tags.set(`u${seq}`, platformTags)
       dest.set(`u${seq}`, folderId)
     }

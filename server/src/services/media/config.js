@@ -83,6 +83,9 @@ function mediaConfig() {
     /** Reserved on top of the original for the thumbnail (settled to the real size). */
     thumbnailBudget: num('MEDIA_THUMBNAIL_BUDGET_BYTES', 256_000),
     thumbnailSize: num('MEDIA_THUMBNAIL_SIZE', 480),
+    // Stored copy: long side in px and JPEG quality (see services/media/image.js).
+    storeMaxSide: num('MEDIA_STORE_MAX_SIDE', 2048),
+    storeJpegQuality: num('MEDIA_STORE_JPEG_QUALITY', 82),
     quotas: {
       // plannity-context-backblaze-b2.md Appendix A §2: Solo 100 MB, Team 5 GB, Studio 20 GB (pooled per billing owner).
       solo: size('MEDIA_QUOTA_SOLO_BYTES', 'MEDIA_QUOTA_SOLO_GB', GB, 100 * MB),
@@ -219,6 +222,8 @@ function problemsOf(c) {
     MEDIA_MAX_IMAGE_SIDE: [c.maxImageSide, 1, 65_000],
     MEDIA_THUMBNAIL_BUDGET_BYTES: [c.thumbnailBudget, 10_000, 5 * MB],
     MEDIA_THUMBNAIL_SIZE: [c.thumbnailSize, 64, 2048],
+    MEDIA_STORE_MAX_SIDE: [c.storeMaxSide, 512, 8192],
+    MEDIA_STORE_JPEG_QUALITY: [c.storeJpegQuality, 50, 95],
     MEDIA_QUOTA_SOLO_BYTES: [c.quotas.solo, 0, Number.MAX_SAFE_INTEGER],
     MEDIA_QUOTA_TEAM_BYTES: [c.quotas.team, 0, Number.MAX_SAFE_INTEGER],
     MEDIA_QUOTA_STUDIO_BYTES: [c.quotas.studio, 0, Number.MAX_SAFE_INTEGER],

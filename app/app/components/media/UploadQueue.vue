@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, CheckCircle2, Loader2, RotateCcw, X } from '@lucide/vue'
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2, RotateCcw, X } from '@lucide/vue'
 import type { UploadItem } from '~/composables/useMediaUploads'
 
 const props = defineProps<{ items: UploadItem[]; maxMb: number }>()
@@ -8,6 +8,17 @@ const { t } = useLocale()
 const finished = computed(() => props.items.filter((i) => i.state === 'ready').length)
 const failedCount = computed(() => props.items.filter((i) => i.state === 'failed').length)
 const canClear = computed(() => props.items.some((i) => i.state === 'ready' || i.state === 'cancelled'))
+/** All files' progress together (waiting = 0, checking or done = 100). */
+const overall = computed(() => {
+  const live = props.items.filter((i) => i.state !== 'cancelled')
+  if (!live.length) return 0
+  const pct = (i: UploadItem) => (i.state === 'uploading' ? i.pct : i.state === 'waiting' ? 0 : 100)
+  return Math.round(live.reduce((s, i) => s + pct(i), 0) / live.length)
+})
+const running = computed(() => props.items.some((i) => ['waiting', 'uploading', 'verifying'].includes(i.state)))
+// The files also show as tiles in the grid, so the list stays folded unless something failed.
+const open = ref(false)
+watch(failedCount, (n, before) => { if (n > (before ?? 0)) open.value = true })
 const errorText = (code: string | null) => t(`media.errors.${code && t(`media.errors.${code}`) !== `media.errors.${code}` ? code : 'generic'}`, { mb: props.maxMb })
 </script>
 
@@ -19,9 +30,15 @@ const errorText = (code: string | null) => t(`media.errors.${code && t(`media.er
       <div class="ml-auto flex gap-1">
         <button v-if="failedCount" type="button" class="btn-ghost btn-sm" @click="emit('retryFailed')"><RotateCcw class="size-3.5" />{{ t('media.queue.retryFailed') }}</button>
         <button v-if="canClear" type="button" class="btn-ghost btn-sm" @click="emit('clear')">{{ t('media.queue.clear') }}</button>
+        <button type="button" class="btn-ghost btn-sm" :aria-expanded="open" data-test="queue-toggle" @click="open = !open">
+          {{ open ? t('media.queue.hide') : t('media.queue.show') }}<ChevronDown class="size-3.5 transition-transform duration-200" :class="open && 'rotate-180'" />
+        </button>
       </div>
     </div>
-    <ul class="mt-3 divide-y divide-line">
+    <div v-if="running" class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" :aria-valuenow="overall" aria-valuemin="0" aria-valuemax="100">
+      <span class="block h-full rounded-full bg-brand-500 transition-[width] duration-500 ease-out" :style="{ width: `${overall}%` }" />
+    </div>
+    <ul v-show="open" class="mt-3 max-h-80 divide-y divide-line overflow-y-auto">
       <li v-for="it in items" :key="it.key" class="flex items-center gap-3 py-2.5" :data-state="it.state">
         <img :src="it.previewUrl" alt="" class="size-11 shrink-0 rounded-xl bg-surface-2 object-cover">
         <div class="min-w-0 flex-1">

@@ -7,7 +7,8 @@ module.exports = [
   'strapi::cors',
   'strapi::poweredBy',
   'strapi::query',
-  'strapi::body',
+  // JSON up to 4 MB: a 500-row content import with long captions is bigger than the 1 MB default.
+  { name: 'strapi::body', config: { jsonLimit: '4mb' } },
   {
     // Sign in with Apple POSTs back from appleid.apple.com (form_post), a
     // cross-site request: the OAuth state cookie must be SameSite=None to
