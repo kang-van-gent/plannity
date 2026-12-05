@@ -158,8 +158,11 @@ module.exports = {
     // checks and undelivered payments; daily, delete slips past retention.
     payments.healthCheck().catch((e) => strapi.log.error(`[slip2go] health check error: ${e.message}`));
     const every = (ms, fn) => { const t = setInterval(() => fn().catch((e) => strapi.log.error(`[payments] job failed: ${e.message}`)), ms); t.unref?.(); };
-    every(5 * 60_000, () => payments.recover());
-    every(24 * 3600_000, () => payments.purgeOldSlips());
+    // Only the designated process runs periodic payment recovery and cleanup.
+    if (process.env.PLANNITY_BACKGROUND_WORKER !== 'false') {
+      every(5 * 60_000, () => payments.recover());
+      every(24 * 3600_000, () => payments.purgeOldSlips());
+    }
 
     // Automatic posting: every minute, post what's due and follow TikTok posts until they're live.
     if (process.env.AUTOPOST_WORKER !== 'false') {

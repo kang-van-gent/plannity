@@ -55,6 +55,6 @@ jobs:
             ROOT="$(git rev-parse --show-toplevel)"
             cd "$ROOT"
             echo "Repo root: $ROOT"
-            git fetch --prune origin main && git reset --hard origin/main
+            git fetch --prune origin main && git merge --ff-only origin/main
             APP_DIR="$ROOT" WEB_PM2="${{ vars.WEB_PM2 }}" API_PM2="${{ vars.API_PM2 }}" \
               BACKUP_DB_URL="${{ secrets.BACKUP_DB_URL }}" bash "$ROOT/deploy/deploy.sh"

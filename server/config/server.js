@@ -1,4 +1,5 @@
 module.exports = ({ env }) => ({
+  proxy: { koa: env.bool('PLANNITY_TRUST_PROXY', false) },
   host: env('HOST', '0.0.0.0'),
   port: env.int('PORT', 1337),
   // Public URL: social providers redirect back to <url>/api/connect/<provider>/callback.

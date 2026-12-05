@@ -26,6 +26,7 @@ module.exports = [
       ...(process.env.SESSION_COOKIE_DOMAIN ? { domain: process.env.SESSION_COOKIE_DOMAIN } : {}),
     },
   },
+  'global::public-blog-cache',
   'strapi::favicon',
   'strapi::public',
 ];

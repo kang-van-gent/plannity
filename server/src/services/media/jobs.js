@@ -8,6 +8,20 @@
  * permanent failures themselves; anything they throw is treated as temporary.
  */
 const { mediaConfig } = require('./config');
+const { createWakeBus } = require('./wake-bus');
+
+let wakeBus;
+function bus(strapi) {
+  if (!process.env.PLANNITY_AMQP_URL) return null;
+  if (!wakeBus) {
+    wakeBus = createWakeBus({
+      url: process.env.PLANNITY_AMQP_URL,
+      connect: (...args) => require('amqplib').connect(...args),
+      log: (message) => strapi.log.warn(message),
+    });
+  }
+  return wakeBus;
+}
 
 const JOB = 'api::media.storage-job';
 const BACKOFF_SECONDS = [5, 30, 120, 600];
@@ -159,13 +173,15 @@ async function books(strapi, { force = false } = {}) {
 
 /** Runs a tick soon (after a job is queued) instead of waiting for the timer. */
 function kick(strapi) {
-  if (!state.strapi) return; // worker not started (tests / MEDIA_WORKER=false)
+  bus(strapi)?.notify();
+  if (!state.strapi) return; // another process may be the designated worker
   setImmediate(() => tick(strapi));
 }
 
 function start(strapi) {
   if (state.timer) return;
   state.strapi = strapi;
+  bus(strapi)?.startConsumer(() => { if (state.strapi) setImmediate(() => tick(strapi)); });
   state.timer = setInterval(() => tick(strapi), TICK_MS);
   state.timer.unref?.();
   kick(strapi);
@@ -175,6 +191,7 @@ function stop() {
   if (state.timer) clearInterval(state.timer);
   state.timer = null;
   state.strapi = null;
+  if (wakeBus) { wakeBus.close().catch(() => {}); wakeBus = null; }
 }
 
 /** Tests: run every due job now, sequentially, until none are left. */

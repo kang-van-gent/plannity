@@ -4,7 +4,7 @@
 #
 #   APP_DIR=/path/to/plannity WEB_PM2=plannity-web API_PM2=plannity-api bash deploy/deploy.sh
 #
-# .env files are git-ignored, so the hard reset below never touches them.
+# Fast-forward the checkout without discarding local changes.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:?set APP_DIR to the repo folder on the server}"
@@ -40,7 +40,7 @@ flock -n 9 || { echo "Another deploy is running"; exit 1; }
 cd "$APP_DIR"
 echo "==> Updating code to origin/$BRANCH"
 git fetch --prune origin "$BRANCH"
-git reset --hard "origin/$BRANCH"
+git merge --ff-only "origin/$BRANCH"
 echo "    now at $(git log -1 --format='%h %s')"
 
 # Optional: database backup before Strapi starts (Strapi changes the schema on boot).
@@ -52,11 +52,21 @@ if [ -n "${BACKUP_DB_URL:-}" ]; then
   ls -1t "$HOME"/backups/plannity-*.sql.gz | tail -n +15 | xargs -r rm -- # keep the last 14
 fi
 
+# A replica may be absent on a single-process deployment.
+restart_pair() {
+  local primary="$1" replica="$2" probe="$3"
+  if pm2 describe "$replica" >/dev/null 2>&1; then
+    pm2 restart "$replica"
+    curl --fail --silent --output /dev/null --max-time 5 --retry 20 --retry-delay 1 --retry-connrefused "$probe"
+  fi
+  pm2 restart "$primary"
+}
+
 echo "==> Strapi (server/)"
 cd "$APP_DIR/server"
 npm ci --no-audit --no-fund
-NODE_ENV=production npm run build
-pm2 restart "$API_PM2" --update-env
+NODE_ENV=production NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2048}" npm run build
+restart_pair "$API_PM2" plannity-api-replica http://127.0.0.1:1350/_health
 
 echo "==> Nuxt (app/)"
 cd "$APP_DIR/app"
@@ -66,7 +76,7 @@ npm run build
 built="$APP_DIR/app/.output/server/index.mjs"
 [ -n "$(find "$built" -newermt '-15 minutes' 2>/dev/null)" ] || { echo "No fresh Nuxt build at $built"; exit 1; }
 echo "    built $(date -r "$built" '+%F %T')"
-pm2 restart "$WEB_PM2" --update-env
+restart_pair "$WEB_PM2" plannity-web-replica http://127.0.0.1:3018/
 
 pm2 save
 echo "==> Deployed $(git -C "$APP_DIR" log -1 --format='%h')"
