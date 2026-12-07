@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Ban, ChevronRight, CloudOff, CloudUpload, Folder, HardDrive, PauseCircle, FolderInput, FolderOpen, FolderPlus, Images, Info, Loader2, Lock, MoreHorizontal, Search, Trash2, X } from '@lucide/vue'
+import { Ban, ChevronRight, CloudOff, CloudUpload, Folder, HardDrive, PauseCircle, FolderInput, FolderOpen, FolderPlus, Images, Info, Link2, Loader2, Lock, MoreHorizontal, Plus, Search, Trash2, X } from '@lucide/vue'
 import { isApiError, type ApiError } from '~/services/api/contract'
-import type { Brand, MediaAsset, MediaFolder, MediaPlatform } from '~/types'
+import type { Brand, MediaAsset, MediaFolder, MediaKindFilter, MediaPlatform, MediaSourceFilter } from '~/types'
 import { MEDIA_PLATFORMS } from '~/types'
 
 /**
@@ -34,6 +34,9 @@ const gateText = computed(() => {
 })
 const maxMb = computed(() => Math.round((policy.value?.maxImageBytes ?? 10_000_000) / 1_000_000))
 const canTrash = computed(() => roleCan(brand.value?.myRole, 'media.delete') && !brand.value?.locked && !brand.value?.archivedAt)
+/** Links work on every plan and need no storage provider (plannity-hybrid-media-spec.md §2). */
+const canAddLink = computed(() => !!policy.value?.externalLinksEnabled && !!policy.value?.canUpload && !brand.value?.locked)
+const addOpen = ref(false)
 
 // ---- folders: the open one lives in the URL (?folder=…), so back/forward and reload keep the place
 const route = useRoute()
@@ -108,6 +111,16 @@ function onFolderDeleted(f: MediaFolder) {
 // ---- list -------------------------------------------------------------------
 const view = ref<'ready' | 'trashed'>('ready')
 const platform = ref<MediaPlatform | 'untagged' | null>(null)
+const kind = ref<MediaKindFilter | ''>('')
+const source = ref<MediaSourceFilter | ''>('')
+const kindOptions = computed(() => [
+  { value: '' as const, label: `${t('media.filters.type')}: ${t('media.filters.all')}` },
+  ...(['image', 'video', 'external'] as const).map((k) => ({ value: k, label: t(`media.filters.${k}`) })),
+])
+const sourceOptions = computed(() => [
+  { value: '' as const, label: `${t('media.filters.source')}: ${t('media.filters.all')}` },
+  ...(['native', 'drive', 'dropbox', 'published'] as const).map((k) => ({ value: k, label: t(`media.filters.${k}`) })),
+])
 const search = ref('')
 const searchQ = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -120,7 +133,7 @@ const loaded = ref(false)
 const listError = ref<ApiError | null>(null)
 // Switching folder/filter: the old grid stays (dimmed) for a moment; if the next one takes longer,
 // a skeleton takes its place. Either way the new grid slides in as one piece (see <Transition>).
-const listKey = computed(() => `${id.value}|${view.value}|${folderId.value ?? ''}|${platform.value ?? ''}|${searchQ.value}`)
+const listKey = computed(() => `${id.value}|${view.value}|${folderId.value ?? ''}|${platform.value ?? ''}|${kind.value}|${source.value}|${searchQ.value}`)
 const shownKey = ref<string | null>(null)
 const slowSwap = ref(false)
 let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -140,21 +153,21 @@ async function load(reset = true) {
   try {
     // Search looks through the whole library; otherwise only the open folder.
     const folder = view.value === 'trashed' ? undefined : searchQ.value ? 'all' : folderId.value ?? 'root'
-    const r = await api.media.list(id.value, { status: view.value, folder, platform: platform.value ?? undefined, q: searchQ.value || undefined, cursor: reset ? null : cursor.value, limit: 40 })
+    const r = await api.media.list(id.value, { status: view.value, folder, platform: platform.value ?? undefined, kind: kind.value || undefined, source: source.value || undefined, q: searchQ.value || undefined, cursor: reset ? null : cursor.value, limit: 40 })
     if (seq !== listSeq) return
     assets.value = reset ? r.data : [...assets.value, ...r.data.filter((a) => !assets.value.some((x) => x.id === a.id))]
     cursor.value = r.nextCursor
     if (reset) { shownKey.value = key; shownFolderId.value = fid }
     loaded.value = true
-    void signThumbs(r.data.map((a) => a.id))
+    void signThumbs(r.data.filter((a) => a.source !== 'external').map((a) => a.id))
   } catch (e) {
     if (seq === listSeq) { listError.value = toApiError(e); shownKey.value = key; shownFolderId.value = fid }
   } finally {
     if (seq === listSeq) { loading.value = false; clearTimeout(slowTimer); slowSwap.value = false }
   }
 }
-watch([id, view, platform, searchQ, folderId], () => load(true), { immediate: true })
-const filtered = computed(() => !!platform.value || !!searchQ.value)
+watch([id, view, platform, kind, source, searchQ, folderId], () => load(true), { immediate: true })
+const filtered = computed(() => !!platform.value || !!kind.value || !!source.value || !!searchQ.value)
 /** Folder tiles show while browsing the library (not in search results or the trash). */
 const showFolders = computed(() => view.value === 'ready' && !searchQ.value)
 /** Does a file belong in the list on screen now? */
@@ -167,7 +180,7 @@ const canSelect = computed(() => canEdit.value && view.value === 'ready')
 function toggleSelect(assetId: string) {
   selected.value = selected.value.includes(assetId) ? selected.value.filter((x) => x !== assetId) : [...selected.value, assetId]
 }
-watch([id, view, folderId, platform, searchQ], () => { selected.value = [] })
+watch([id, view, folderId, platform, kind, source, searchQ], () => { selected.value = [] })
 const bulkBusy = ref(false)
 async function trashSelected() {
   const ids = [...selected.value]
@@ -364,7 +377,7 @@ const dropLabel = computed(() => {
 })
 
 /** Files still uploading into the folder on screen: shown as tiles where they will land. */
-const pendingHere = computed(() => (view.value === 'ready' && !searchQ.value && !platform.value && !showSkeleton.value
+const pendingHere = computed(() => (view.value === 'ready' && !searchQ.value && !platform.value && !kind.value && !source.value && !showSkeleton.value
   ? uploads.items.value.filter((i) => i.folderId === shownFolderId.value && i.state !== 'ready' && i.state !== 'cancelled')
   : []))
 // Leaving while files are still uploading cancels them (their storage is released).
@@ -380,6 +393,14 @@ function onChanged(a: MediaAsset) {
   const leftView = !belongsHere(a)
   assets.value = leftView ? assets.value.filter((x) => x.id !== a.id) : assets.value.map((x) => (x.id === a.id ? a : x))
   if (leftView) openId.value = null
+  void policyQ.refresh({ silent: true })
+}
+/** A link was added: show it where it belongs (it uses no storage, but folder counts change). */
+function onLinkAdded(a: MediaAsset) {
+  addOpen.value = false
+  void refreshFolders()
+  if (belongsHere(a) && !filtered.value && !assets.value.some((x) => x.id === a.id)) assets.value = [a, ...assets.value]
+  openId.value = a.id
   void policyQ.refresh({ silent: true })
 }
 function onRemoved(assetId: string) {
@@ -452,6 +473,7 @@ function onRemoved(assetId: string) {
         <Loader2 v-if="swapping" class="ml-1 size-4 animate-spin text-muted" aria-hidden="true" />
       </nav>
       <button v-if="canEdit" type="button" class="btn-secondary btn-sm" data-test="new-folder" @click="startNewFolder"><FolderPlus class="size-4" />{{ t('media.folders.newFolder') }}</button>
+      <button v-if="canAddLink" type="button" class="btn-primary btn-sm" data-test="add-media" @click="addOpen = true"><Plus class="size-4" />{{ t('media.ext.addTitle') }}</button>
     </div>
 
     <!-- Toolbar -->
@@ -468,6 +490,10 @@ function onRemoved(assetId: string) {
         <button type="button" class="chip border py-1.5 transition" :class="platform === 'untagged' ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="platform === 'untagged'" @click="platform = platform === 'untagged' ? null : 'untagged'">
           <Ban class="size-3" />{{ t('media.untagged') }}
         </button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <UiSelect v-model="kind" :options="kindOptions" size="pill" :active="!!kind" :aria-label="t('media.filters.type')" data-test="filter-kind" />
+        <UiSelect v-model="source" :options="sourceOptions" size="pill" :active="!!source" :aria-label="t('media.filters.source')" data-test="filter-source" />
       </div>
       <label class="relative ml-auto w-full sm:w-56">
         <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -516,6 +542,7 @@ function onRemoved(assetId: string) {
               <button v-if="canUpload && !gateText" type="button" class="flex w-full max-w-md flex-col items-center gap-1.5 rounded-3xl border-2 border-dashed border-line p-6 text-sm text-muted transition hover:border-brand-400 hover:bg-brand-500/5" data-test="empty-drop" @click="browse">
                 <CloudUpload class="size-7 text-brand-500" /><span class="font-semibold text-fg">{{ t('media.dropAnywhere') }}</span><span>{{ t('media.orBrowse') }}</span>
               </button>
+              <button v-if="canAddLink" type="button" class="btn-secondary" @click="addOpen = true"><Link2 class="size-4" />{{ t('media.ext.add') }}</button>
               <button v-if="canEdit && !shownFolderId" type="button" class="btn-secondary" @click="startNewFolder"><FolderPlus class="size-4" />{{ t('media.folders.newFolder') }}</button>
             </UiEmptyState>
             <template v-else>
@@ -557,6 +584,9 @@ function onRemoved(assetId: string) {
 
     <MediaDetails :asset="openAsset" :can-edit="canEdit" :can-purge="canPurge" :trash-days="policy?.trashDays ?? 7" :folder-path="openAsset ? pathLabel(openAsset.folderId) : null"
       @close="openId = null" @changed="onChanged" @removed="onRemoved" @move="moveAsset" />
+
+    <MediaAddPanel :open="addOpen" :brand-id="id" :policy="policy ?? null" :folder-id="uploadFolder()" :folder-name="uploadFolder() ? currentFolder?.name ?? null : null"
+      @close="addOpen = false" @added="onLinkAdded" @browse="addOpen = false; browse()" />
 
     <!-- New folder -->
     <SidePanel :open="newFolderOpen" size="sm" :guard="false" :title="t('media.folders.newFolder')" :subtitle="t('media.folders.in', { place: currentFolder?.name ?? t('media.title') })" @close="newFolderOpen = false">

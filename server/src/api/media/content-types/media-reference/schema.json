@@ -1,0 +1,26 @@
+{
+  "kind": "collectionType",
+  "collectionName": "media_references",
+  "info": {
+    "singularName": "media-reference",
+    "pluralName": "media-references",
+    "displayName": "Media reference",
+    "description": "One library revision attached to one publish destination (plannity-hybrid-media-spec.md §5 ContentMediaReference + MediaReview). Points at an exact revision; its review belongs to this destination only. Removing it never deletes the file. Written only by src/services/media/references.js."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "uuid": { "type": "string", "unique": true, "required": true },
+    "destination": { "type": "relation", "relation": "manyToOne", "target": "api::publish-destination.publish-destination" },
+    "brand": { "type": "relation", "relation": "manyToOne", "target": "api::brand.brand" },
+    "assetUuid": { "type": "string", "required": true },
+    "versionUuid": { "type": "string", "required": true },
+    "refKey": { "type": "string", "unique": true, "required": true, "description": "destinationDocumentId:versionUuid — the same revision once per destination." },
+    "sortOrder": { "type": "integer", "default": 0 },
+    "reviewStatus": { "type": "enumeration", "enum": ["pending", "approved", "changes_requested"], "default": "pending", "required": true },
+    "reviewNote": { "type": "text", "maxLength": 1000 },
+    "reviewedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "reviewedAt": { "type": "datetime" },
+    "addedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

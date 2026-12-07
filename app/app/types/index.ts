@@ -314,19 +314,42 @@ export interface ContentImage {
 export type MediaPlatform = 'facebook' | 'instagram' | 'tiktok'
 export const MEDIA_PLATFORMS: MediaPlatform[] = ['facebook', 'instagram', 'tiktok']
 export type MediaStatus = 'ready' | 'trashed' | 'deleting'
-/** A verified image in a brand's library. Never carries a URL: ask for a short-lived one. */
+/** image (default for stored files), video, or a link to a published post. */
+export type MediaKind = 'image' | 'video' | 'link'
+/** native = bytes in Plannity's private storage; external = a link to the creator's own storage (never fetched). */
+export type MediaSource = 'native' | 'external'
+export type ExternalProvider = 'google_drive' | 'dropbox' | 'facebook' | 'instagram' | 'tiktok' | 'youtube'
+export type ExternalPurpose = 'source_file' | 'published_post'
+/** Where width/height/duration come from. Unknown is shown as "Unknown", never guessed. */
+export type MetadataOrigin = 'verified' | 'user_reported' | 'unknown'
+/**
+ * A library item: a verified image in private storage, or an external link
+ * (Drive, Dropbox, a published post). Stored files never carry a URL (ask for a
+ * short-lived one); links carry the share link, which members open at its source.
+ */
 export interface MediaAsset {
   id: string
   brandId: string | null
-  /** The exact, immutable file (a replacement would be a new version). */
+  /** The exact, immutable revision that is current (a replacement is a new revision). */
   versionId: string | null
   status: MediaStatus
+  kind: MediaKind
+  source: MediaSource
   displayName: string
   filename: string | null
   mime: string | null
-  bytes: number
+  /** Stored bytes; null for links (they use no storage). */
+  bytes: number | null
   width: number | null
   height: number | null
+  durationMs: number | null
+  metadataOrigin: MetadataOrigin | null
+  externalUrl: string | null
+  externalProvider: ExternalProvider | null
+  externalPurpose: ExternalPurpose | null
+  /** Current revision number (1, 2, …) and how many exist. */
+  revisionNumber: number
+  revisionCount: number
   platformTags: MediaPlatform[]
   /** Folder it's in (null = top level of the library). */
   folderId: string | null
@@ -356,12 +379,16 @@ export interface AccountStorage extends MediaUsage {
   percent: number
   nextGrantExpiry: { expiresAt: string; bytes: number; limitAfterBytes: number } | null
   trashBytes: number
-  brands: { id: string; name: string; color: string; logoUrl: string | null; archived: boolean; bytes: number; trashBytes: number; files: number }[]
+  /** Links (Drive, Dropbox, posts): counted apart — they use no storage. */
+  externalLinks: number
+  brands: { id: string; name: string; color: string; logoUrl: string | null; archived: boolean; bytes: number; trashBytes: number; files: number; links: number }[]
   uploads: { open: boolean; blockedBy: UploadBlock }
   platform: { mode: string; paused: boolean; full: boolean }
   thresholds: { warnPercent: number; criticalPercent: number }
   addons: { enabled: boolean; packs: StoragePack[] }
   trashDays: number
+  externalLinksEnabled: boolean
+  nativeVideoEnabled: boolean
 }
 export interface MediaPolicy {
   uploadsEnabled: boolean
@@ -380,12 +407,89 @@ export interface MediaPolicy {
   status: { blockedBy: UploadBlock; level: StorageLevel; availableBytes: number | null }
   /** Bytes this brand's files take (trash included). */
   brandBytes: number
+  /** Links in this brand's library (no storage used). */
+  brandLinks?: number
+  /** Adding external links (every plan). */
+  externalLinksEnabled: boolean
+  /** Native video uploads (beta; off). */
+  nativeVideoEnabled: boolean
+  /** Library media per platform of a post. */
+  maxRefsPerDestination: number
   /** Pooled storage of the brand's billing owner — only for the billing owner (null for everyone else). */
   usage: MediaUsage | null
   isBillingOwner: boolean
 }
 /** `folder`: a folder id, 'root' (top level) or 'all' (whole library, e.g. for search). */
-export interface MediaListQuery { status?: 'ready' | 'trashed'; folder?: string; platform?: MediaPlatform | 'untagged'; q?: string; cursor?: string | null; limit?: number }
+export type MediaKindFilter = 'image' | 'video' | 'external'
+export type MediaSourceFilter = 'native' | 'drive' | 'dropbox' | 'published'
+export interface MediaListQuery { status?: 'ready' | 'trashed'; folder?: string; platform?: MediaPlatform | 'untagged'; kind?: MediaKindFilter; source?: MediaSourceFilter; q?: string; cursor?: string | null; limit?: number }
+/** Add media → External link. Only HTTPS share links from the supported sources are accepted. */
+export interface ExternalLinkInput {
+  title: string
+  url: string
+  purpose?: ExternalPurpose
+  mediaKind?: MediaKind
+  platformTags?: MediaPlatform[]
+  folderId?: string | null
+  width?: number | null
+  height?: number | null
+  durationSeconds?: number | null
+  idempotencyKey?: string
+}
+/** One revision of a library item, and the posts using it. */
+export interface MediaRevision {
+  id: string
+  number: number
+  source: MediaSource
+  status: 'ready' | 'deleting' | 'deleted'
+  mime: string | null
+  bytes: number | null
+  width: number | null
+  height: number | null
+  durationMs: number | null
+  metadataOrigin: MetadataOrigin
+  externalUrl: string | null
+  externalProvider: ExternalProvider | null
+  externalPurpose: ExternalPurpose | null
+  createdAt: ISODateTime | null
+  createdBy: { id: string; name: string } | null
+  current?: boolean
+  usedBy?: { referenceId: string; reviewStatus: MediaReviewStatus; destinationId: string; platform: Platform; destinationStatus: DestinationStatus; contentId: string; contentTitle: string }[]
+}
+export type MediaReviewStatus = 'pending' | 'approved' | 'changes_requested'
+/** A library revision attached to one platform of a post, with its own review. */
+export interface MediaReference {
+  id: string
+  destinationId: string | null
+  assetId: string
+  versionId: string
+  sortOrder: number
+  title: string | null
+  kind: MediaKind | null
+  assetStatus: MediaStatus | 'deleted'
+  revision: MediaRevision | null
+  /** The file's current revision — differs when a newer one was added since. */
+  latestVersionId: string | null
+  latestRevisionNumber: number | null
+  reviewStatus: MediaReviewStatus
+  reviewNote: string | null
+  reviewedBy: { id: string; name: string } | null
+  reviewedAt: ISODateTime | null
+  addedBy: { id: string; name: string } | null
+  createdAt: ISODateTime | null
+}
+/** Separate readiness states — never one "ready" flag (spec §11). */
+export interface MediaReadiness {
+  review: 'none' | MediaReviewStatus
+  manual: 'ready' | 'needs_review'
+  api: 'none' | 'external_unsupported' | 'library_unsupported'
+  publication: { status: string; verification: 'user_reported' | 'api_confirmed' | null; url: string | null }
+}
+export interface ContentMediaState {
+  destinations: Record<string, { references: MediaReference[]; readiness: MediaReadiness }>
+  maxPerDestination: number
+}
+export type MediaReviewAction = 'approve' | 'request_changes' | 'reset'
 /** A folder in a brand's media library (database only — files never move in storage). */
 export interface MediaFolder {
   id: string
@@ -466,6 +570,8 @@ export interface PublishDestination {
   revision: number
   externalPostUrl: string | null
   publishedAt: ISODateTime | null
+  /** How we know it's live: reported by a member (manual) or confirmed by the platform's API. */
+  publicationVerification?: 'user_reported' | 'api_confirmed' | null
   lastErrorCode: string | null
   /** The platform's own words for the last failure. */
   lastErrorMessage?: string | null

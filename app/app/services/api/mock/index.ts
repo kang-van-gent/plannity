@@ -4,7 +4,7 @@
 // idempotency, optimistic versions, sandbox-only payments) so the UI is
 // built against realistic behaviour. Enabled when NUXT_PUBLIC_DATA_SOURCE=mock.
 
-import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, AccountStorage, MediaAsset, MediaFolder, MediaPolicy, MediaPlatform, MediaUsage, StorageLevel } from '~/types'
+import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, AccountStorage, MediaAsset, MediaFolder, MediaPolicy, MediaPlatform, MediaUsage, StorageLevel, ContentMediaState, MediaReference, MediaRevision, ExternalProvider, MediaKind } from '~/types'
 import { DEFAULT_PRICING, FREE_BRANDS, activePlan, addBillingMonths, brandCoverage, brandCreateErrorFor, featureFlags, nextPeriod, renewalStart, seatCount, slotAssignments } from '~/utils/pricing'
 import { normalizePositions } from '~/utils/positions'
 import { TASK_TRANSITIONS, OPEN_TASK_STATUSES, actorCapabilities, assigneeError, isOverdue, transitionError } from '~/utils/tasks'
@@ -18,8 +18,10 @@ import { normalizeImportRow } from './content-import'
 import { buildContentCsv } from '~/utils/csv'
 import { DEFAULT_TIMEZONE, MAX_CAPTION, bangkokToUtc, platformsOf, rollupContent } from '~/utils/destinations'
 import { PLATFORM_META } from '~/utils/content-meta'
+import { SOURCE_GROUPS, checkExternalUrl } from '~/utils/external-media'
+import { LOCKED_DEST_STATUSES, REVIEW_ACTIONS, readiness as mediaReadiness } from '~/utils/media-refs'
 import { ApiError, type DataSource } from '../contract'
-import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockMediaFolder, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
+import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockMediaFolder, type MockMediaRef, type MockLinkRevision, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
 import { hashString, mockGenerate, validateDraft } from './llm'
 
 const DB_KEY = 'plannity-mock-db-v3'
@@ -320,6 +322,9 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     const conn = connOf(c.brandId, dest.platform)
     if (!conn) publishFail('not_connected', `Connect ${PLATFORM_META[dest.platform].label} in Social channels first`)
     if (conn.status !== 'connected') publishFail('reconnect_required', `${PLATFORM_META[dest.platform].label} needs to be connected again`)
+    const refs = refRows().filter((r) => r.destinationId === dest.id)
+    if (refs.some((r) => mediaRows().find((a) => a.id === r.assetId)?.source === 'external')) publishFail('external_auto_publish_unsupported', 'Media linked from Google Drive, Dropbox or a post can’t be posted automatically. Post this platform by hand.')
+    if (refs.length) publishFail('library_media_manual_only', 'Media from the library is posted by hand for now. Remove it from this platform or post by hand.')
     const all = imagesOf(c.id)
     const imgs = dest.mediaOverrideIds ? dest.mediaOverrideIds.filter((id) => all.some((i) => i.id === id)) : all.map((i) => i.id)
     if (dest.platform === 'instagram' && !imgs.length) publishFail('ig_needs_image', 'Instagram posts need at least one image')
@@ -807,6 +812,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         const inFolder = (a: MockMediaAsset) => status === 'trashed' || !q.folder || q.folder === 'all' || (a.folderId ?? null) === (q.folder === 'root' ? null : q.folder)
         let rows = mediaRows().filter((a) => a.brandId === brandId && a.status === status && inFolder(a))
           .filter((a) => !q.platform || (q.platform === 'untagged' ? !a.platformTags.length : a.platformTags.includes(q.platform)))
+          .filter((a) => !q.kind || (q.kind === 'external' ? a.source === 'external' : (a.kind ?? 'image') === q.kind))
+          .filter((a) => !q.source || (q.source === 'native' ? a.source !== 'external' : a.source === 'external' && (SOURCE_GROUPS[q.source] as string[]).includes(a.externalProvider ?? '')))
           .filter((a) => !term || a.displayName.toLowerCase().includes(term) || a.filename.toLowerCase().includes(term))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
         const limit = Math.min(60, q.limit ?? 40)
@@ -825,6 +832,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           uploadsEnabled: true, canUpload, ...MEDIA_RULES,
           status: { blockedBy: pool.level === 'full' ? 'QUOTA_EXCEEDED' : null, level: pool.level, availableBytes: canUpload ? pool.availableBytes : null },
           brandBytes: mediaRows().filter((a) => a.brandId === brandId).reduce((n, a) => n + a.bytes + a.thumbBytes, 0),
+          brandLinks: mediaRows().filter((a) => a.brandId === brandId && a.source === 'external' && a.status === 'ready').length,
+          externalLinksEnabled: true, nativeVideoEnabled: false, maxRefsPerDestination: MAX_REFS,
           usage: isOwner ? pool : null, isBillingOwner: isOwner,
         } satisfies MediaPolicy
       },
@@ -838,7 +847,10 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           ...pool, planEnd: null, baseBytes: pool.limitBytes, grants: [], percent: pool.limitBytes ? Math.round(((pool.usedBytes + pool.reservedBytes) / pool.limitBytes) * 1000) / 10 : 100,
           nextGrantExpiry: null, trashBytes: mediaRows().filter((a) => a.ownerId === me && a.status === 'trashed').reduce((n, a) => n + a.bytes + a.thumbBytes, 0),
           brands: owned.map((b) => ({ id: b.id, name: b.name, color: b.color, logoUrl: b.logoUrl ?? null, archived: !!b.archivedAt,
-            bytes: per(b.id).reduce((n, a) => n + a.bytes + a.thumbBytes, 0), trashBytes: per(b.id, true).reduce((n, a) => n + a.bytes + a.thumbBytes, 0), files: per(b.id, false).length })),
+            bytes: per(b.id).reduce((n, a) => n + a.bytes + a.thumbBytes, 0), trashBytes: per(b.id, true).reduce((n, a) => n + a.bytes + a.thumbBytes, 0),
+            files: per(b.id, false).filter((a) => a.source !== 'external').length, links: per(b.id, false).filter((a) => a.source === 'external').length })),
+          externalLinks: mediaRows().filter((a) => a.ownerId === me && a.source === 'external' && a.status === 'ready').length,
+          externalLinksEnabled: true, nativeVideoEnabled: false,
           uploads: { open: pool.level !== 'full', blockedBy: pool.level === 'full' ? 'QUOTA_EXCEEDED' : null },
           platform: { mode: 'beta_free_guard', paused: false, full: false },
           thresholds: { warnPercent: 80, criticalPercent: 95 },
@@ -903,7 +915,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         await net({ latency: 80, canFail: false })
         return Promise.all(items.slice(0, 60).map(async (it) => {
           const a = mediaRows().find((x) => x.id === it.id)
-          if (!a || !roleCan(roleIn(a.brandId), 'media.read')) return { id: it.id, url: null }
+          if (!a || !roleCan(roleIn(a.brandId), 'media.read') || a.source === 'external') return { id: it.id, url: null }
           const key = it.variant === 'original' ? `media_${a.id}` : `mediathumb_${a.id}`
           return { id: a.id, url: await blobUrl(key), expiresAt: new Date(Date.now() + 300_000).toISOString() }
         }))
@@ -911,6 +923,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
       async downloadUrl(asset) {
         await net({ latency: 120 })
         const a = mediaAccess(asset.id, 'media.read')
+        if (a.source === 'external') throw new ApiError(404, 'NOT_FOUND', 'This is a link: open it at its source.')
         const url = await blobUrl(`media_${a.id}`)
         if (!url) throw new ApiError(404, 'NOT_FOUND', 'This file is no longer available.')
         return { url, filename: a.displayName + ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[a.mime] ?? '') }
@@ -936,6 +949,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
       async trash(assetId) {
         await net({ latency: 200 })
         const a = mediaAccess(assetId, 'media.delete')
+        const inUse = refRows().filter((r) => r.assetId === a.id && load().destinations.some((x) => x.id === r.destinationId)).length
+        if (inUse) throw new ApiError(409, 'MEDIA_IN_USE', 'This file is used by posts. Remove it from them first.', { references: String(inUse) })
         if (a.status === 'ready') { a.status = 'trashed'; a.trashedAt = nowISO(); a.revision++; logActivity(a.brandId, 'media.trashed', 'media', a.id, a.displayName); persist() }
         return mediaView(a)
       },
@@ -1047,6 +1062,140 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         if (moving.length) logActivity(brandId, 'media.moved', 'media', moving[0]!.id, moving.length === 1 ? moving[0]!.displayName : String(moving.length))
         persist()
         return (rows as MockMediaAsset[]).map(mediaView)
+      },
+      // External links: same rules as server/src/services/media/external.js — saved as text, never fetched.
+      async createExternal(brandId, input) {
+        await net({ latency: 200 })
+        const b = brandAccess(brandId, 'media.upload')
+        if (b.archivedAt) throw new ApiError(403, 'FORBIDDEN', 'This brand is archived.')
+        const title = String(input.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
+        if (!title) throw new ApiError(400, 'INVALID_INPUT', 'A title is required', { title: 'required' })
+        const link = linkOrThrow(input.url, input.purpose)
+        const meta = linkMeta(input)
+        if (input.folderId && !folderRows().some((f) => f.id === input.folderId && f.brandId === brandId)) throw new ApiError(404, 'NOT_FOUND', 'Folder not found')
+        if (input.idempotencyKey) {
+          const again = mediaRows().find((a) => a.revisions?.some((r) => r.id === `ver_${input.idempotencyKey}`))
+          if (again) return mediaView(again)
+        }
+        const today = mediaRows().filter((a) => a.ownerId === b.ownerId).flatMap((a) => a.revisions ?? []).filter((r) => Date.parse(r.createdAt) > Date.now() - 86400_000).length
+        if (today >= 100) throw new ApiError(429, 'RATE_LIMITED', 'Up to 100 links can be added per day. Please try again tomorrow.')
+        const kind: MediaKind = input.mediaKind ?? (link.purpose === 'published_post' ? 'link' : 'video')
+        const id = `med_${nextSeq()}`
+        const rev: MockLinkRevision = { id: input.idempotencyKey ? `ver_${input.idempotencyKey}` : `ver_${nextSeq()}`, number: 1, url: link.url, provider: link.provider, purpose: link.purpose, ...meta, createdAt: nowISO(), createdBy: uidOf() }
+        const row: MockMediaAsset = {
+          id, brandId, ownerId: b.ownerId, versionId: rev.id, status: 'ready', displayName: title, filename: '', mime: '', bytes: 0, thumbBytes: 0,
+          width: meta.width, height: meta.height, platformTags: [...new Set(input.platformTags ?? [])], revision: 1, uploadedBy: uidOf(), createdAt: nowISO(), trashedAt: null,
+          folderId: input.folderId ?? null, kind, source: 'external', externalProvider: link.provider, revisions: [rev],
+        }
+        mediaRows().push(row)
+        logActivity(brandId, 'media.link_added', 'media', id, title, [{ field: 'source', from: null, to: link.provider }])
+        persist()
+        return mediaView(row)
+      },
+      async reviseExternal(assetId, input) {
+        await net({ latency: 200 })
+        const a = mediaAccess(assetId, 'media.update')
+        if (a.source !== 'external') throw new ApiError(409, 'CONFLICT', 'Only links can get a new link revision.')
+        if (a.status !== 'ready') throw new ApiError(409, 'CONFLICT', 'Restore this file before changing it.')
+        if (input.revision !== a.revision) throw new ApiError(409, 'CONFLICT', 'This file was changed by someone else. Reload and try again.')
+        const current = a.revisions?.find((r) => r.id === a.versionId)
+        const link = linkOrThrow(input.url, current?.purpose)
+        const meta = linkMeta(input)
+        const number = Math.max(0, ...(a.revisions ?? []).map((r) => r.number)) + 1
+        const rev: MockLinkRevision = { id: `ver_${nextSeq()}`, number, url: link.url, provider: link.provider, purpose: link.purpose, ...meta, createdAt: nowISO(), createdBy: uidOf() }
+        a.revisions = [...(a.revisions ?? []), rev]
+        Object.assign(a, { versionId: rev.id, externalProvider: link.provider, width: meta.width, height: meta.height, revision: a.revision + 1 })
+        logActivity(a.brandId, 'media.link_revised', 'media', a.id, a.displayName, [{ field: 'revision', from: current?.number ?? 1, to: number }])
+        persist()
+        return mediaView(a)
+      },
+      async revisions(assetId) {
+        await net({ latency: 150 })
+        const a = mediaAccess(assetId, 'media.read')
+        const revs: MediaRevision[] = a.source === 'external'
+          ? [...(a.revisions ?? [])].reverse().map((r) => linkRevisionView(a, r))
+          : [{ id: a.versionId, number: 1, source: 'native', status: 'ready', mime: a.mime, bytes: a.bytes, width: a.width, height: a.height, durationMs: null, metadataOrigin: 'verified', externalUrl: null, externalProvider: null, externalPurpose: null, createdAt: a.createdAt, createdBy: userRef(a.uploadedBy), current: true }]
+        return revs.map((r) => ({
+          ...r, current: r.id === a.versionId,
+          usedBy: refRows().filter((x) => x.versionId === r.id).flatMap((x) => {
+            const dest = load().destinations.find((d) => d.id === x.destinationId)
+            const c = dest ? load().contents.find((cc) => cc.id === dest.contentId) : null
+            return dest && c ? [{ referenceId: x.id, reviewStatus: x.reviewStatus, destinationId: dest.id, platform: dest.platform, destinationStatus: dest.status, contentId: c.id, contentTitle: c.title }] : []
+          }),
+        }))
+      },
+    },
+
+    // Library media on a post's platforms (mirrors server/src/services/media/references.js).
+    postMedia: {
+      async get(contentId) {
+        await net({ latency: 150 })
+        return postMediaState(contentAccess(contentId, 'content.read').id)
+      },
+      async attach(destinationId, input) {
+        await net({ latency: 200 })
+        const { dest, c } = destForEdit(destinationId)
+        const a = mediaRows().find((x) => x.id === input.assetId)
+        if (!a || a.brandId !== c.brandId) throw new ApiError(404, 'NOT_FOUND', 'File not found', { media: 'not_found' })
+        if (LOCKED_DEST_STATUSES.includes(dest.status)) throw new ApiError(409, 'CONFLICT', 'This platform is scheduled or posted. Cancel or undo that first.', { media: 'destination_locked' })
+        if (a.status !== 'ready') throw new ApiError(409, 'CONFLICT', 'This file is not available (in the trash or deleted).', { media: 'not_ready' })
+        const versionId = input.versionId ?? a.versionId
+        if (a.source === 'external' ? !a.revisions?.some((r) => r.id === versionId) : versionId !== a.versionId) throw new ApiError(409, 'CONFLICT', 'That revision is not available.', { media: 'not_ready' })
+        const mine = refRows().filter((r) => r.destinationId === dest.id)
+        if (mine.some((r) => r.versionId === versionId)) throw new ApiError(409, 'CONFLICT', 'This revision is already on this platform.', { media: 'duplicate' })
+        if (mine.length >= MAX_REFS) throw new ApiError(400, 'INVALID_INPUT', `A platform can have up to ${MAX_REFS} media items.`, { media: 'too_many' })
+        refRows().push({ id: `ref_${nextSeq()}`, destinationId: dest.id, brandId: c.brandId, assetId: a.id, versionId, sortOrder: mine.length, reviewStatus: 'pending', reviewNote: null, reviewedBy: null, reviewedAt: null, addedBy: uidOf(), createdAt: nowISO() })
+        Object.assign(dest, { revision: dest.revision + 1, updatedAt: nowISO() })
+        logContent(c, 'content.media_attached', [{ field: 'media', from: null, to: `${a.displayName} (${dest.platform})` }])
+        persist()
+        return postMediaState(c.id)
+      },
+      async detach(destinationId, referenceId) {
+        await net({ latency: 150 })
+        const { dest, c } = destForEdit(destinationId)
+        if (LOCKED_DEST_STATUSES.includes(dest.status)) throw new ApiError(409, 'CONFLICT', 'This platform is scheduled or posted. Cancel or undo that first.', { media: 'destination_locked' })
+        const ref = refRows().find((r) => r.id === referenceId && r.destinationId === dest.id)
+        if (!ref) throw new ApiError(404, 'NOT_FOUND', 'This media was already removed from the post.')
+        load().mediaRefs = refRows().filter((r) => r !== ref)
+        Object.assign(dest, { revision: dest.revision + 1, updatedAt: nowISO() })
+        const a = mediaRows().find((x) => x.id === ref.assetId)
+        logContent(c, 'content.media_detached', [{ field: 'media', from: `${a?.displayName ?? ''} (${dest.platform})`, to: null }])
+        persist()
+        return postMediaState(c.id)
+      },
+      async review(destinationId, referenceId, action, note) {
+        await net({ latency: 150 })
+        const { dest, c } = destForEdit(destinationId)
+        if (!(action in REVIEW_ACTIONS)) throw new ApiError(400, 'INVALID_INPUT', 'Invalid review', { action: 'invalid_action' })
+        if (action === 'request_changes' && !note?.trim()) throw new ApiError(400, 'INVALID_INPUT', 'Say what should change.', { note: 'note_required' })
+        if (dest.status === 'published' || dest.status === 'publishing') throw new ApiError(409, 'CONFLICT', 'This platform is already posted.', { media: 'destination_locked' })
+        const ref = refRows().find((r) => r.id === referenceId && r.destinationId === dest.id)
+        if (!ref) throw new ApiError(404, 'NOT_FOUND', 'This media was already removed from the post.')
+        const status = REVIEW_ACTIONS[action]
+        const before = ref.reviewStatus
+        Object.assign(ref, status === 'pending' ? { reviewStatus: status, reviewNote: null, reviewedBy: null, reviewedAt: null } : { reviewStatus: status, reviewNote: note?.trim().slice(0, 1000) || null, reviewedBy: uidOf(), reviewedAt: nowISO() })
+        const a = mediaRows().find((x) => x.id === ref.assetId)
+        logContent(c, `content.media_${status === 'approved' ? 'approved' : status === 'pending' ? 'review_reset' : 'changes_requested'}`, [{ field: 'mediaReview', from: before, to: status }, { field: 'media', from: null, to: `${a?.displayName ?? ''} (${dest.platform})` }])
+        persist()
+        return postMediaState(c.id)
+      },
+      async switchRevision(destinationId, referenceId, versionId) {
+        await net({ latency: 150 })
+        const { dest, c } = destForEdit(destinationId)
+        if (LOCKED_DEST_STATUSES.includes(dest.status)) throw new ApiError(409, 'CONFLICT', 'This platform is scheduled or posted. Cancel or undo that first.', { media: 'destination_locked' })
+        const ref = refRows().find((r) => r.id === referenceId && r.destinationId === dest.id)
+        if (!ref) throw new ApiError(404, 'NOT_FOUND', 'This media was already removed from the post.')
+        const a = mediaRows().find((x) => x.id === ref.assetId)
+        const to = a?.revisions?.find((r) => r.id === versionId)
+        if (!a || a.status !== 'ready' || !to) throw new ApiError(404, 'NOT_FOUND', 'That revision is not available.')
+        if (ref.versionId === versionId) return postMediaState(c.id)
+        if (refRows().some((r) => r.destinationId === dest.id && r.versionId === versionId)) throw new ApiError(409, 'CONFLICT', 'This revision is already on this platform.', { media: 'duplicate' })
+        const from = a.revisions?.find((r) => r.id === ref.versionId)
+        Object.assign(ref, { versionId, reviewStatus: 'pending', reviewNote: null, reviewedBy: null, reviewedAt: null })
+        Object.assign(dest, { revision: dest.revision + 1, updatedAt: nowISO() })
+        logContent(c, 'content.media_revision_changed', [{ field: 'revision', from: from?.number ?? 1, to: to.number }])
+        persist()
+        return postMediaState(c.id)
       },
     },
 
@@ -1511,6 +1660,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         if (before.some((x) => !wanted.has(x.platform) && (x.status === 'published' || x.status === 'publishing'))) {
           throw new ApiError(409, 'CONFLICT', 'A platform that is already published can’t be removed. Undo “published” first.', { destinations: 'published_cannot_remove' })
         }
+        const removedIds = new Set(before.filter((x) => !wanted.has(x.platform)).map((x) => x.id))
+        if (removedIds.size) d.mediaRefs = refRows().filter((r) => !removedIds.has(r.destinationId)) // files stay in the library
         d.destinations = d.destinations.filter((x) => x.contentId !== c.id || wanted.has(x.platform))
         for (const it of items) {
           const fields = { captionOverride: it.captionOverride ?? null, mediaOverrideIds: it.mediaOverrideIds ?? null, scheduledAt: it.scheduledAt ? new Date(it.scheduledAt).toISOString() : null, timezone: it.timezone || DEFAULT_TIMEZONE }
@@ -2201,11 +2352,70 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     if (!roleCan(role, perm)) throw new ApiError(403, 'FORBIDDEN', 'Your role in this brand does not allow this')
     return a
   }
+  const MAX_REFS = 10
+  function refRows(): MockMediaRef[] {
+    return (load().mediaRefs ??= [])
+  }
+  const userRef = (id: string | null) => { const u = id ? load().users.find((x) => x.id === id) : null; return u ? { id: u.id, name: u.name } : null }
+  function linkOrThrow(url: string, purpose?: string | null) {
+    const r = checkExternalUrl(url)
+    if (!r.ok) throw new ApiError(400, r.code, r.code === 'SOURCE_NOT_SUPPORTED' ? 'This link can’t be added.' : 'This doesn’t look like a supported link.', { url: r.reason })
+    if (purpose && purpose.toLowerCase() !== r.purpose) throw new ApiError(400, 'SOURCE_NOT_SUPPORTED', 'The link doesn’t match the purpose.', { purpose: 'mismatch' })
+    return r
+  }
+  function linkMeta(input: { width?: number | null; height?: number | null; durationSeconds?: number | null }) {
+    const n = (v: unknown) => (v === undefined || v === null || v === '' ? null : Number(v))
+    const width = n(input.width), height = n(input.height), dur = n(input.durationSeconds)
+    const errors: Record<string, string> = {}
+    if (width !== null && !(width >= 1 && width <= 20000)) errors.width = 'invalid'
+    if (height !== null && !(height >= 1 && height <= 20000)) errors.height = 'invalid'
+    if ((width === null) !== (height === null)) errors[width === null ? 'width' : 'height'] = 'required'
+    if (dur !== null && !(dur > 0 && dur <= 86400)) errors.durationSeconds = 'invalid'
+    if (Object.keys(errors).length) throw new ApiError(400, 'INVALID_INPUT', 'Check the dimensions and duration.', errors)
+    const known = width !== null || dur !== null
+    return { width: width === null ? null : Math.round(width), height: height === null ? null : Math.round(height), durationMs: dur === null ? null : Math.round(dur * 1000), metadataOrigin: (known ? 'user_reported' : 'unknown') as 'user_reported' | 'unknown' }
+  }
+  function linkRevisionView(a: MockMediaAsset, r: MockLinkRevision): MediaRevision {
+    return { id: r.id, number: r.number, source: 'external', status: 'ready', mime: null, bytes: null, width: r.width, height: r.height, durationMs: r.durationMs, metadataOrigin: r.metadataOrigin,
+      externalUrl: r.url, externalProvider: r.provider as ExternalProvider, externalPurpose: r.purpose, createdAt: r.createdAt, createdBy: userRef(r.createdBy), current: r.id === a.versionId }
+  }
+  function destForEdit(destinationId: string) {
+    const dest = load().destinations.find((x) => x.id === destinationId)
+    if (!dest) throw new ApiError(404, 'NOT_FOUND', 'Not found')
+    const c = contentAccess(dest.contentId, 'content.update')
+    if (c.archivedAt) throw new ApiError(409, 'CONFLICT', 'This post is archived')
+    return { dest, c }
+  }
+  function postMediaState(contentId: string): ContentMediaState {
+    const out: ContentMediaState['destinations'] = {}
+    for (const dest of load().destinations.filter((x) => x.contentId === contentId)) {
+      const refs: MediaReference[] = refRows().filter((r) => r.destinationId === dest.id).sort((x, y) => x.sortOrder - y.sortOrder).map((r) => {
+        const a = mediaRows().find((x) => x.id === r.assetId)
+        const linkRev = a?.revisions?.find((x) => x.id === r.versionId)
+        const revision: MediaRevision | null = !a ? null : linkRev ? linkRevisionView(a, linkRev)
+          : { id: a.versionId, number: 1, source: 'native', status: 'ready', mime: a.mime, bytes: a.bytes, width: a.width, height: a.height, durationMs: null, metadataOrigin: 'verified', externalUrl: null, externalProvider: null, externalPurpose: null, createdAt: a.createdAt, createdBy: userRef(a.uploadedBy) }
+        const latest = a?.revisions?.find((x) => x.id === a.versionId)
+        return {
+          id: r.id, destinationId: r.destinationId, assetId: r.assetId, versionId: r.versionId, sortOrder: r.sortOrder, title: a?.displayName ?? null, kind: a ? a.kind ?? 'image' : null,
+          assetStatus: a?.status ?? 'deleted', revision, latestVersionId: a?.versionId ?? null, latestRevisionNumber: latest?.number ?? (a ? 1 : null),
+          reviewStatus: r.reviewStatus, reviewNote: r.reviewNote, reviewedBy: userRef(r.reviewedBy), reviewedAt: r.reviewedAt, addedBy: userRef(r.addedBy), createdAt: r.createdAt,
+        }
+      })
+      out[dest.id] = { references: refs, readiness: mediaReadiness(refs.map((x) => ({ reviewStatus: x.reviewStatus, source: x.revision?.source ?? 'native' })), dest) }
+    }
+    return { destinations: out, maxPerDestination: MAX_REFS }
+  }
   function mediaView(a: MockMediaAsset): MediaAsset {
     const by = load().users.find((u) => u.id === a.uploadedBy)
+    const external = a.source === 'external'
+    const cur = a.revisions?.find((r) => r.id === a.versionId)
     return {
-      id: a.id, brandId: a.brandId, versionId: a.versionId, status: a.status, displayName: a.displayName, filename: a.filename, mime: a.mime,
-      bytes: a.bytes, width: a.width, height: a.height, platformTags: [...a.platformTags], folderId: a.folderId ?? null, revision: a.revision, createdAt: a.createdAt,
+      id: a.id, brandId: a.brandId, versionId: a.versionId, status: a.status, displayName: a.displayName, filename: a.filename || null, mime: a.mime || null,
+      kind: a.kind ?? 'image', source: external ? 'external' : 'native',
+      durationMs: cur?.durationMs ?? null, metadataOrigin: external ? cur?.metadataOrigin ?? 'unknown' : 'verified',
+      externalUrl: cur?.url ?? null, externalProvider: external ? (cur?.provider as ExternalProvider | undefined) ?? null : null, externalPurpose: cur?.purpose ?? null,
+      revisionNumber: cur?.number ?? 1, revisionCount: Math.max(1, a.revisions?.length ?? 1),
+      bytes: external ? null : a.bytes, width: a.width, height: a.height, platformTags: [...a.platformTags], folderId: a.folderId ?? null, revision: a.revision, createdAt: a.createdAt,
       uploadedBy: by ? { id: by.id, name: by.name } : null, trashedAt: a.trashedAt,
       purgeAt: a.trashedAt ? new Date(Date.parse(a.trashedAt) + MEDIA_RULES.trashDays * 86400_000).toISOString() : null,
     }

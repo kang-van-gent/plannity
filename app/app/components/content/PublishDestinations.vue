@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle, CalendarClock, Check, ChevronDown, Copy, Download, ExternalLink, Eye, Hand, Link2, LoaderCircle, Lock, MoreHorizontal, RotateCcw, Send, Undo2, X, Zap } from '@lucide/vue'
-import type { AutopostInfo, Brand, Content, ContentImage, ContentStatePatch, DestinationInput, Platform, PublishDestination, SocialPlatform, TikTokCreator, TikTokPostOptions } from '~/types'
+import type { AutopostInfo, Brand, Content, ContentImage, ContentMediaState, ContentStatePatch, DestinationInput, Platform, PublishDestination, SocialPlatform, TikTokCreator, TikTokPostOptions } from '~/types'
 import { PLATFORMS } from '~/types'
 import { isApiError } from '~/services/api/contract'
 
@@ -45,6 +45,22 @@ async function loadAuto() {
   try { auto.value = await api.destinations.autopost(props.content.id) } catch { auto.value = null }
 }
 onMounted(loadAuto)
+
+// ---- library media per platform (links, reused files) — loaded once per post, kept in sync by each action
+const postMedia = ref<ContentMediaState | null>(null)
+async function loadPostMedia() {
+  try { postMedia.value = await api.postMedia.get(props.content.id) } catch { postMedia.value = null }
+}
+onMounted(loadPostMedia)
+// Platforms added or removed: their media sections change too.
+watch(() => dests.value.map((d) => d.id).join(), (now, before) => { if (before !== undefined && now !== before) void loadPostMedia() })
+const mediaOf = (d: PublishDestination) => postMedia.value?.destinations[d.id] ?? null
+/** Library media is posted by hand only (external links never automatically). */
+const mediaBlocksAuto = (d: PublishDestination) => {
+  const api2 = mediaOf(d)?.readiness.api
+  return api2 && api2 !== 'none' ? api2 : null
+}
+const brandIdOf = computed(() => props.brand?.id ?? props.content.brandId)
 
 type Kind = 'auto' | 'reconnect' | 'connect' | 'locked' | 'manual'
 function kindOf(d: PublishDestination): Kind {
@@ -136,6 +152,9 @@ function warnings(d: PublishDestination): string[] {
   if (d.platform === 'x' && cap.length > 280) out.push(t('publishing.warn.xLong'))
   if (props.content.format === 'short_video' && ['instagram', 'tiktok', 'youtube'].includes(d.platform)) out.push(t('publishing.warn.videoManual'))
   if (d.mediaOverrideIds && !imgs.length && props.images.length) out.push(t('publishing.warn.noImagesChosen'))
+  const m = mediaBlocksAuto(d)
+  if (m && kindOf(d) === 'auto') out.push(t(`autopost.errors.${m === 'external_unsupported' ? 'external_auto_publish_unsupported' : 'library_media_manual_only'}`))
+  if (mediaOf(d)?.readiness.manual === 'needs_review') out.push(t('postMedia.readiness.manual.needs_review'))
   return out
 }
 const blocked = (d: PublishDestination) => kindOf(d) === 'auto' && warnings(d).length > 0
@@ -496,6 +515,11 @@ const channelsLink = computed(() => `/app/brands/${props.content.brandId}/channe
         <a v-if="d.externalPostUrl" :href="d.externalPostUrl" target="_blank" rel="noopener noreferrer" class="mt-2 flex items-center gap-1 truncate text-xs text-brand-600 underline dark:text-brand-300">
           <ExternalLink class="size-3 shrink-0" />{{ d.externalPostUrl }}
         </a>
+        <!-- How we know it's live: reported by a person (manual) or confirmed by the platform -->
+        <p v-if="d.status === 'published' && d.publicationVerification" class="mt-1 text-[0.6875rem] text-muted" data-test="evidence">{{ t(`postMedia.evidence.${d.publicationVerification}`) }}</p>
+
+        <ContentDestinationMedia :dest="d" :references="mediaOf(d)?.references ?? []" :readiness="mediaOf(d)?.readiness ?? null" :brand-id="brandIdOf" :can-edit="canEdit"
+          :max="postMedia?.maxPerDestination ?? 10" @state="postMedia = $event" />
 
         <!-- Actions -->
         <div class="mt-3 flex flex-wrap items-center gap-2">

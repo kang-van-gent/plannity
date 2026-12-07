@@ -50,6 +50,23 @@ export interface MockMediaAsset {
   width: number | null; height: number | null; platformTags: ('facebook' | 'instagram' | 'tiktok')[]
   revision: number; uploadedBy: string; createdAt: string; trashedAt: string | null
   folderId?: string | null
+  /** External links (added later — missing = a stored image). Links store nothing: bytes 0. */
+  kind?: 'image' | 'video' | 'link'
+  source?: 'native' | 'external'
+  externalProvider?: string | null
+  /** Link revisions, oldest first; the current one is `versionId`. */
+  revisions?: MockLinkRevision[]
+}
+export interface MockLinkRevision {
+  id: string; number: number; url: string; provider: string; purpose: 'source_file' | 'published_post'
+  width: number | null; height: number | null; durationMs: number | null; metadataOrigin: 'user_reported' | 'unknown'
+  createdAt: string; createdBy: string
+}
+/** A library revision attached to one platform of a post, with its own review. */
+export interface MockMediaRef {
+  id: string; destinationId: string; brandId: string; assetId: string; versionId: string; sortOrder: number
+  reviewStatus: 'pending' | 'approved' | 'changes_requested'; reviewNote: string | null; reviewedBy: string | null; reviewedAt: string | null
+  addedBy: string; createdAt: string
 }
 export interface MockMediaFolder { id: string; brandId: string; parentId: string | null; name: string; revision: number; createdAt: string }
 
@@ -69,6 +86,8 @@ export interface MockDB {
   /** Media library (added later — may be missing in saved demo data). */
   mediaAssets?: MockMediaAsset[]
   mediaFolders?: MockMediaFolder[]
+  /** Library media on posts' platforms (added later — may be missing in saved demo data). */
+  mediaRefs?: MockMediaRef[]
   /** Multi-platform content: one row per post and platform (added later — may be missing in saved demo data). */
   destinations: (PublishDestination & { brandId: string })[]
   /** Demo social accounts (connected instantly, never contact a real platform). May be missing in saved demo data. */

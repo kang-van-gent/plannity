@@ -1,4 +1,4 @@
-import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
+import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState, ExternalLinkInput, MediaRevision, ContentMediaState, MediaReviewAction } from '~/types'
 
 /**
  * The single seam between UI and backend. Pages only talk to this interface,
@@ -108,6 +108,28 @@ export interface DataSource {
     deleteFolder(folderId: string, files?: 'move' | 'trash'): Promise<void>
     /** Moves files into a folder (null = top level). */
     move(brandId: string, assetIds: string[], folderId: string | null): Promise<MediaAsset[]>
+    /**
+     * Add media → External link (Drive, Dropbox, a published post). Saved as text only:
+     * never downloaded, previewed or checked, and never posted automatically. Uses no storage.
+     */
+    createExternal(brandId: string, input: ExternalLinkInput): Promise<MediaAsset>
+    /** The file changed at its source: a new link revision becomes current; posts keep the revision they had. */
+    reviseExternal(assetId: string, input: Pick<ExternalLinkInput, 'url' | 'width' | 'height' | 'durationSeconds' | 'idempotencyKey'> & { revision: number }): Promise<MediaAsset>
+    /** Every revision (newest first) and the posts using each. */
+    revisions(assetId: string): Promise<MediaRevision[]>
+  }
+
+  /**
+   * Library media on a post's platforms. Each attachment points at an exact revision and has its
+   * own review per platform. Removing one never deletes the file. Every call returns the post's full state.
+   */
+  postMedia: {
+    get(contentId: string): Promise<ContentMediaState>
+    attach(destinationId: string, input: { assetId: string; versionId?: string }): Promise<ContentMediaState>
+    detach(destinationId: string, referenceId: string): Promise<ContentMediaState>
+    review(destinationId: string, referenceId: string, action: MediaReviewAction, note?: string): Promise<ContentMediaState>
+    /** Use another revision of the same file (its review starts again). */
+    switchRevision(destinationId: string, referenceId: string, versionId: string): Promise<ContentMediaState>
   }
 
   brands: {
@@ -258,6 +280,8 @@ export type ApiErrorCode =
   | 'LINK_EXPIRED'
   // Media library
   | 'QUOTA_EXCEEDED' | 'GLOBAL_STORAGE_LIMIT' | 'UPLOADS_PAUSED' | 'FOLDER_NOT_EMPTY' | 'UPLOAD_EXPIRED' | 'UNSUPPORTED_TYPE' | 'INVALID_MEDIA' | 'SIZE_MISMATCH' | 'PROCESSING_FAILED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE'
+  // External links & post media
+  | 'INVALID_EXTERNAL_URL' | 'SOURCE_NOT_SUPPORTED' | 'EXTERNAL_LINKS_DISABLED' | 'MEDIA_IN_USE' | 'EXTERNAL_AUTO_PUBLISH_UNSUPPORTED'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

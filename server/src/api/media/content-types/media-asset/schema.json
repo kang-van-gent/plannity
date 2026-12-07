@@ -5,7 +5,7 @@
     "singularName": "media-asset",
     "pluralName": "media-assets",
     "displayName": "Media asset",
-    "description": "A brand's library image. Bytes live in private object storage (Backblaze B2; legacy R2/local) as immutable versions; this row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-backblaze-b2.md §5)."
+    "description": "A brand's library item: an image stored in private object storage (Backblaze B2; legacy R2/local) as immutable versions, or an external link (Drive, Dropbox, a published post) kept as link revisions — never downloaded. This row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-backblaze-b2.md §5, plannity-hybrid-media-spec.md §5)."
   },
   "options": { "draftAndPublish": false },
   "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
@@ -16,6 +16,9 @@
     "displayName": { "type": "string", "maxLength": 200 },
     "originalFilename": { "type": "string", "maxLength": 200 },
     "status": { "type": "enumeration", "enum": ["processing", "ready", "quarantined", "trashed", "deleting", "deleted", "error"], "default": "ready", "required": true },
+    "mediaKind": { "type": "enumeration", "enum": ["image", "video", "link"], "description": "What it is. null = image (files stored before links existed)." },
+    "sourceType": { "type": "enumeration", "enum": ["native", "external"], "description": "native = bytes in our storage; external = a link to the creator's own storage (never fetched). null = native. Fixed at creation: every revision has the same source." },
+    "externalProvider": { "type": "string", "maxLength": 40, "description": "External links: provider of the current revision (google_drive, dropbox, facebook, instagram, tiktok, youtube)." },
     "currentVersionUuid": { "type": "string" },
     "versions": { "type": "relation", "relation": "oneToMany", "target": "api::media.media-version", "mappedBy": "asset" },
     "folderUuid": { "type": "string", "description": "Folder it is in (null = top level). Moving changes only this — never the storage keys." },
