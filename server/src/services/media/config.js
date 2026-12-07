@@ -22,6 +22,8 @@ const bool = (name, fallback = false) => {
   return ['1', 'true', 'yes', 'on'].includes(raw);
 };
 const str = (name) => String(process.env[name] ?? '').trim();
+/** A whole number within [min, max], else the fallback. */
+const bounded = (v, min, max, fallback) => (Number.isFinite(v) && v >= min && v <= max ? Math.floor(v) : fallback);
 /**
  * Sizes can be given in bytes (MEDIA_X_BYTES, .env) or in MB/GB (MEDIA_X_MB / _GB —
  * what Content Manager → App settings sets). The MB/GB value wins when both are set.
@@ -120,6 +122,25 @@ function mediaConfig() {
     maxActiveSessions: num('MEDIA_MAX_ACTIVE_UPLOADS_PER_USER', 5),
     maxInitiationsPerHour: num('MEDIA_MAX_UPLOADS_PER_USER_HOUR', 60),
     trashDays: num('MEDIA_TRASH_DAYS', 7),
+    /**
+     * External links (plannity-hybrid-media-spec.md §2, §6): on for every plan; no storage
+     * provider needed. They use no storage bytes, but records are rate-limited.
+     * Out-of-range numbers fall back to the default instead of turning uploads off.
+     */
+    externalLinksEnabled: bool('MEDIA_EXTERNAL_LINKS_ENABLED', true),
+    /** Exact hosts accepted (comma list, a subset of the built-in providers'); empty = all of them. */
+    externalHosts: str('MEDIA_EXTERNAL_HOSTS'),
+    externalDailyLimit: bounded(num('MEDIA_EXTERNAL_CREATE_DAILY_LIMIT', 100), 1, 10_000, 100),
+    externalHourlyPerUser: bounded(num('MEDIA_EXTERNAL_CREATE_HOURLY_PER_USER', 30), 1, 1_000, 30),
+    externalHourlyPerIp: bounded(num('MEDIA_EXTERNAL_CREATE_HOURLY_PER_IP', 60), 1, 10_000, 60),
+    maxRefsPerDestination: bounded(num('MEDIA_MAX_REFS_PER_DESTINATION', 10), 1, 50, 10),
+    /**
+     * Native video uploads (spec §7) are not part of this build: the upload path accepts
+     * images only. The flag is read so a request to turn it on is visible in the log,
+     * but `nativeVideoEnabled` stays false until the Phase 2 safeguards exist.
+     */
+    nativeVideoRequested: bool('MEDIA_NATIVE_VIDEO_ENABLED', false),
+    nativeVideoEnabled: false,
     workerConcurrency: Math.max(1, Math.min(8, num('MEDIA_WORKER_CONCURRENCY', 2) || 2)),
     jobMaxAttempts: 5,
     policyVersion: str('MEDIA_QUOTA_POLICY_VERSION') || 'proposal-2026-11',

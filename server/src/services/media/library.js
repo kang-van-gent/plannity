@@ -14,9 +14,11 @@ const jobs = require('./jobs');
 const { platformTags } = require('./uploads');
 const { record } = require('../activity');
 const folders = require('./folders');
+const { SOURCE_GROUPS } = require('../../utils/external-media');
 
 const ASSET = 'api::media.media-asset';
 const VERSION = 'api::media.media-version';
+const REF = 'api::media.media-reference';
 const VISIBLE = ['ready', 'trashed'];
 const n = (v) => Number(v ?? 0) || 0;
 const iso = (d) => (d ? new Date(d).toISOString() : null);
@@ -24,30 +26,72 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 const ASSET_POPULATE = {
   brand: { fields: ['documentId'] },
   uploadedBy: { fields: ['id', 'name', 'username'] },
-  versions: { fields: ['uuid', 'mime', 'bytes', 'thumbnailBytes', 'width', 'height', 'status', 'createdAt', 'objectKey', 'thumbnailKey', 'storageProvider', 'bucket', 'sha256'] },
+  versions: {
+    fields: ['uuid', 'mime', 'bytes', 'thumbnailBytes', 'width', 'height', 'status', 'createdAt', 'objectKey', 'thumbnailKey', 'storageProvider', 'bucket', 'sha256',
+      'sourceType', 'revisionNumber', 'externalUrl', 'externalProvider', 'externalPurpose', 'metadataOrigin', 'durationMs'],
+    populate: { uploadedBy: { fields: ['id', 'name', 'username'] } },
+  },
 };
 
 const currentVersion = (a) => (a.versions ?? []).find((v) => v.uuid === a.currentVersionUuid) ?? null;
+/** Legacy rows have no source/kind: they are native images. */
+const isExternal = (x) => x?.sourceType === 'external';
+const kindOf = (a) => a.mediaKind || 'image';
+const revisionOf = (v) => v?.revisionNumber ?? 1;
 
 function purgeAt(a) {
   if (a.status !== 'trashed' || !a.trashedAt) return null;
   return iso(new Date(a.trashedAt).getTime() + mediaConfig().trashDays * 86400_000);
 }
 
+/** One revision as the app sees it. External: the link and what the person told us; unknown stays null. */
+function revisionView(v) {
+  const external = isExternal(v);
+  return {
+    id: v.uuid,
+    number: revisionOf(v),
+    source: external ? 'external' : 'native',
+    status: v.status,
+    mime: v.mime ?? null,
+    bytes: external ? null : n(v.bytes),
+    width: v.width ?? null,
+    height: v.height ?? null,
+    durationMs: v.durationMs ?? null,
+    metadataOrigin: v.metadataOrigin ?? (external ? 'unknown' : 'verified'),
+    externalUrl: external ? v.externalUrl ?? null : null,
+    externalProvider: external ? v.externalProvider ?? null : null,
+    externalPurpose: external ? v.externalPurpose ?? null : null,
+    createdAt: iso(v.createdAt),
+    createdBy: v.uploadedBy ? { id: String(v.uploadedBy.id), name: v.uploadedBy.name || v.uploadedBy.username || '' } : null,
+  };
+}
+
 /** API shape of an asset (spec §7 envelope). */
 function view(a) {
   const v = currentVersion(a);
+  const external = isExternal(a);
+  const live = (a.versions ?? []).filter((x) => x.status !== 'deleted');
   return {
     id: a.uuid,
     brandId: a.brand?.documentId ?? null,
     versionId: v?.uuid ?? null,
     status: a.status,
-    displayName: a.displayName || a.originalFilename || 'image',
+    kind: kindOf(a),
+    source: external ? 'external' : 'native',
+    displayName: a.displayName || a.originalFilename || (external ? 'link' : 'image'),
     filename: a.originalFilename,
     mime: v?.mime ?? null,
-    bytes: n(v?.bytes),
+    // External links use no storage: size unknown, never guessed.
+    bytes: external ? null : n(v?.bytes),
     width: v?.width ?? null,
     height: v?.height ?? null,
+    durationMs: v?.durationMs ?? null,
+    metadataOrigin: v ? revisionView(v).metadataOrigin : null,
+    externalUrl: external ? v?.externalUrl ?? null : null,
+    externalProvider: external ? v?.externalProvider ?? a.externalProvider ?? null : null,
+    externalPurpose: external ? v?.externalPurpose ?? null : null,
+    revisionNumber: revisionOf(v),
+    revisionCount: Math.max(1, live.length),
     folderId: a.folderUuid ?? null,
     platformTags: Array.isArray(a.platformTags) ? a.platformTags : [],
     revision: a.revision ?? 1,
@@ -78,15 +122,34 @@ function decodeCursor(c) {
   } catch { return null; }
 }
 
+const NATIVE_ROW = { $or: [{ sourceType: { $null: true } }, { sourceType: 'native' }] };
+
+/** `kind`: image | video | external; `source`: native | drive | dropbox | published → row filters. */
+function typeFilters(query) {
+  const out = [];
+  const kind = query.kind || null;
+  const source = query.source || null;
+  if (kind && !['image', 'video', 'external'].includes(kind)) throw new MediaError('INVALID_INPUT', 'Unknown media type', { fieldErrors: { kind: 'invalid' } });
+  if (source && !['native', ...Object.keys(SOURCE_GROUPS)].includes(source)) throw new MediaError('INVALID_INPUT', 'Unknown media source', { fieldErrors: { source: 'invalid' } });
+  if (kind === 'image') out.push({ $or: [{ mediaKind: { $null: true } }, { mediaKind: 'image' }] });
+  if (kind === 'video') out.push({ mediaKind: 'video' });
+  if (kind === 'external') out.push({ sourceType: 'external' });
+  if (source === 'native') out.push(NATIVE_ROW);
+  else if (source) out.push({ sourceType: 'external', externalProvider: { $in: SOURCE_GROUPS[source] } });
+  return out;
+}
+
 /**
  * GET /brands/:brandId/media — `status`: ready (default) | trashed;
- * `platform`: facebook | instagram | tiktok; `q`: name contains; `limit` ≤ 60.
+ * `platform`: facebook | instagram | tiktok; `kind`: image | video | external;
+ * `source`: native | drive | dropbox | published; `q`: name contains; `limit` ≤ 60.
  */
 async function list(strapi, brandDocumentId, query = {}) {
   const limit = Math.min(60, Math.max(1, Number(query.limit) || 40));
   const status = query.status === 'trashed' ? 'trashed' : 'ready';
   const wanted = query.platform || null;
   if (wanted && !['facebook', 'instagram', 'tiktok', 'untagged'].includes(wanted)) throw new MediaError('INVALID_INPUT', 'Unknown platform');
+  const types = typeFilters(query);
   const search = typeof query.q === 'string' && query.q.trim()
     ? { $or: [{ displayName: { $containsi: query.q.trim().slice(0, 100) } }, { originalFilename: { $containsi: query.q.trim().slice(0, 100) } }] }
     : null;
@@ -101,7 +164,7 @@ async function list(strapi, brandDocumentId, query = {}) {
     brand: { documentId: brandDocumentId },
     status,
     ...(folder !== undefined ? { folderUuid: folder } : {}),
-    $and: [search, a && { $or: [{ createdAt: { $lt: a.at } }, { createdAt: a.at, id: { $lt: a.id } }] }].filter(Boolean),
+    $and: [search, ...types, a && { $or: [{ createdAt: { $lt: a.at } }, { createdAt: a.at, id: { $lt: a.id } }] }].filter(Boolean),
   });
 
   // Platform tags are JSON, so that filter runs after reading; rounds stay bounded.
@@ -150,17 +213,24 @@ async function update(strapi, { asset, user, input }) {
 }
 
 /**
- * Things that still use an asset (scheduled posts, reviews…). Content
- * attachments arrive with the content media picker; until then nothing can
- * reference a library file, so trashing is always allowed.
+ * Posts (publish destinations) that use any revision of an asset. A file in use
+ * can't go to the trash or be deleted: remove it from those posts first
+ * (removing never deletes the file). References whose destination is gone don't count.
  */
-async function references() { return []; }
+async function references(strapi, asset) {
+  const versionIds = (asset.versions ?? []).map((v) => v.uuid);
+  if (!versionIds.length) return [];
+  return strapi.db.query(REF).findMany({
+    where: { versionUuid: { $in: versionIds }, destination: { id: { $notNull: true } } },
+    select: ['uuid', 'versionUuid'], limit: 500,
+  });
+}
 
 async function trash(strapi, { asset, user }) {
   if (asset.status === 'trashed') return view(asset);
   if (asset.status !== 'ready') throw new MediaError('CONFLICT', 'This file can\'t be moved to the trash now.');
   const refs = await references(strapi, asset);
-  if (refs.length) throw new MediaError('CONFLICT', 'This file is used by scheduled posts. Remove it from them first.', { fieldErrors: { references: String(refs.length) } });
+  if (refs.length) throw new MediaError('MEDIA_IN_USE', 'This file is used by posts. Remove it from them first.', { fieldErrors: { references: String(refs.length) } });
   const r = await strapi.db.query(ASSET).updateMany({ where: { uuid: asset.uuid, status: 'ready' }, data: { status: 'trashed', trashedAt: new Date(), revision: (asset.revision ?? 1) + 1 } });
   if (r.count) await record(strapi, { brandId: asset.brand.documentId, actor: user, action: 'media.trashed', entityType: 'media', entityId: asset.uuid, entityTitle: asset.displayName });
   return viewByUuid(strapi, asset.uuid);
@@ -179,6 +249,8 @@ async function restore(strapi, { asset, user }) {
 /** Delete forever (from the trash): marks it `deleting` and queues the purge. Bytes are given back only once really deleted. */
 async function purge(strapi, { asset, user }) {
   if (asset.status !== 'trashed') throw new MediaError('CONFLICT', 'Move the file to the trash first.');
+  const refs = await references(strapi, asset);
+  if (refs.length) throw new MediaError('MEDIA_IN_USE', 'This file is used by posts. Remove it from them first.', { fieldErrors: { references: String(refs.length) } });
   const done = await markDeleting(strapi, asset.uuid);
   if (done && user) await record(strapi, { brandId: asset.brand.documentId, actor: user, action: 'media.deleted', entityType: 'media', entityId: asset.uuid, entityTitle: asset.displayName });
   jobs.kick(strapi);
@@ -199,9 +271,13 @@ async function markDeleting(strapi, uuid) {
 /** Sweep: trash older than MEDIA_TRASH_DAYS is deleted for good. */
 async function purgeExpiredTrash(strapi, limit = 100) {
   const before = new Date(Date.now() - mediaConfig().trashDays * 86400_000).toISOString();
-  const due = await strapi.documents(ASSET).findMany({ filters: { status: 'trashed', trashedAt: { $lt: before } }, fields: ['uuid'], limit });
+  const due = await strapi.documents(ASSET).findMany({ filters: { status: 'trashed', trashedAt: { $lt: before } }, fields: ['uuid'], populate: { versions: { fields: ['uuid'] } }, limit });
   let count = 0;
-  for (const a of due) if (await markDeleting(strapi, a.uuid)) count++;
+  for (const a of due) {
+    // Never purge work a post still points at (it can't normally be trashed while in use).
+    if ((await references(strapi, a)).length) continue;
+    if (await markDeleting(strapi, a.uuid)) count++;
+  }
   return count;
 }
 
@@ -211,6 +287,11 @@ async function purgeJob(strapi, { assetId }) {
   if (!a || a.status !== 'deleting') return;
   for (const v of a.versions ?? []) {
     if (v.status === 'deleted') continue;
+    if (isExternal(v) || !v.objectKey) {
+      // A link: nothing stored, nothing to give back. The source file stays with its owner.
+      await strapi.db.query(VERSION).updateMany({ where: { uuid: v.uuid, status: { $in: ['ready', 'deleting'] } }, data: { status: 'deleted' } });
+      continue;
+    }
     // The bucket this version was written to — not today's default provider.
     const bucket = bucketFor(strapi, v.storageProvider, v.bucket);
     await strapi.db.query(VERSION).updateMany({ where: { uuid: v.uuid, status: 'ready' }, data: { status: 'deleting' } });
@@ -237,6 +318,8 @@ async function signedUrl(strapi, asset, variant, versionUuid = null) {
   if (!VISIBLE.includes(asset.status)) throw new MediaError('NOT_FOUND', 'This file is no longer available.');
   const v = versionUuid ? (asset.versions ?? []).find((x) => x.uuid === versionUuid) : currentVersion(asset);
   if (!v || v.status !== 'ready') throw new MediaError('NOT_FOUND', 'This file is no longer available.');
+  // Links are opened at their source by the person, with their own access — never signed or proxied here.
+  if (isExternal(v) || !v.objectKey) throw new MediaError('NOT_FOUND', 'This is a link: open it at its source.');
   const c = mediaConfig();
   const bucket = bucketFor(strapi, v.storageProvider, v.bucket);
   const expiresAt = new Date(Date.now() + c.readUrlTtl * 1000).toISOString();
@@ -264,6 +347,10 @@ function uploadPolicy() {
     // Each upload reserves its size plus this much (the thumbnail) until it is processed.
     reserveExtraBytes: c.thumbnailBudget,
     trashDays: c.trashDays,
+    // External links (plannity-hybrid-media-spec.md §2): every plan, no storage used.
+    externalLinksEnabled: c.externalLinksEnabled,
+    nativeVideoEnabled: c.nativeVideoEnabled,
+    maxRefsPerDestination: c.maxRefsPerDestination,
   };
 }
 
@@ -275,6 +362,8 @@ function uploadPolicy() {
 async function issueProviderReadUrl(strapi, { versionId, ttlSeconds = 3600 }) {
   const v = await strapi.documents(VERSION).findFirst({ filters: { uuid: versionId, status: 'ready' }, populate: { asset: { fields: ['uuid', 'status'] } } });
   if (!v || v.asset?.status !== 'ready') throw new MediaError('NOT_FOUND', 'Media version not available');
+  // External links are never fetched or handed to a platform (spec §6, §11).
+  if (isExternal(v) || !v.objectKey) throw new MediaError('EXTERNAL_AUTO_PUBLISH_UNSUPPORTED', 'Linked media can\'t be posted automatically');
   const ttl = Math.max(60, Math.min(7 * 86400, Number(ttlSeconds) || 3600));
   return { url: await bucketFor(strapi, v.storageProvider, v.bucket).signRead({ key: v.objectKey, expiresIn: ttl, contentType: v.mime }), mime: v.mime, width: v.width, height: v.height, bytes: n(v.bytes), expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
 }
@@ -306,7 +395,7 @@ async function move(strapi, { brand, user, input }) {
 }
 
 module.exports = {
-  move,
+  move, revisionView, isExternal, currentVersion, ASSET_POPULATE,
   view, viewByUuid, findAsset, list, update, trash, restore, purge, purgeJob, purgeExpiredTrash, signedUrl, uploadPolicy,
   issueProviderReadUrl, references, encodeCursor, decodeCursor,
 };

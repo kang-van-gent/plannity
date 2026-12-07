@@ -40,7 +40,10 @@ const AUTHENTICATED_ACTIONS = {
   'api::subscription.subscription': ['me'],
   'api::account.account': ['dashboard', 'verify', 'me', 'updateMe', 'avatarUpload', 'avatarSet', 'exportCsv'],
   'api::task.task': ['forContent', 'create', 'mine', 'forBrand', 'updateAssignment', 'transition'],
-  'api::media.media': ['list', 'usage', 'accountStorage', 'folders', 'createFolder', 'updateFolder', 'deleteFolder', 'move', 'initiate', 'uploadStatus', 'renew', 'complete', 'cancel', 'readUrls', 'update', 'remove', 'restore', 'readUrl', 'download'],
+  'api::media.media': ['list', 'usage', 'accountStorage', 'folders', 'createFolder', 'updateFolder', 'deleteFolder', 'move', 'initiate', 'uploadStatus', 'renew', 'complete', 'cancel', 'readUrls', 'update', 'remove', 'restore', 'readUrl', 'download',
+    // External links (plannity-hybrid-media-spec.md Phase 1)
+    'createExternal', 'reviseExternal', 'revisions'],
+  'api::media.media-reference': ['list', 'attach', 'detach', 'review', 'revision'],
 };
 
 /** Actions anyone may call without signing in (the public blog). */

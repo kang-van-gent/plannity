@@ -4,7 +4,7 @@
 // business operations (credits, generation, payments, export) call custom
 // Strapi controllers listed in README → "Strapi endpoints".
 
-import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState } from '~/types'
+import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
 import { sniffFile } from '~/utils/images'
 
@@ -171,7 +171,7 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
     },
 
     media: {
-      list: (brandId, q = {}) => call<{ data: MediaAsset[]; nextCursor: string | null }>(`${BFF}/brands/${brandId}/media${qs({ status: q.status, folder: q.folder, platform: q.platform, q: q.q, cursor: q.cursor, limit: q.limit })}`),
+      list: (brandId, q = {}) => call<{ data: MediaAsset[]; nextCursor: string | null }>(`${BFF}/brands/${brandId}/media${qs({ status: q.status, folder: q.folder, platform: q.platform, kind: q.kind, source: q.source, q: q.q, cursor: q.cursor, limit: q.limit })}`),
       policy: (brandId) => data<MediaPolicy>(`${BFF}/brands/${brandId}/storage-usage`),
       accountStorage: () => data<AccountStorage>(`${BFF}/account/storage`),
       async upload(brandId, file, opts = {}) {
@@ -227,6 +227,17 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
       updateFolder: (id, patch) => data<MediaFolder>(`${BFF}/media/folders/${id}`, { method: 'PATCH', body: patch }),
       deleteFolder: async (id, files) => { await call(`${BFF}/media/folders/${id}${qs({ files })}`, { method: 'DELETE' }) },
       move: (brandId, assetIds, folderId) => data<MediaAsset[]>(`${BFF}/brands/${brandId}/media/move`, { method: 'POST', body: { assetIds, folderId } }),
+      createExternal: (brandId, input) => data<MediaAsset>(`${BFF}/brands/${brandId}/media/external`, { method: 'POST', body: input }),
+      reviseExternal: (assetId, input) => data<MediaAsset>(`${BFF}/media/${assetId}/revisions/external`, { method: 'POST', body: input }),
+      revisions: (assetId) => data<MediaRevision[]>(`${BFF}/media/${assetId}/revisions`),
+    },
+
+    postMedia: {
+      get: (contentId) => data<ContentMediaState>(`${BFF}/contents/${contentId}/media`),
+      attach: (destId, input) => data<ContentMediaState>(`${BFF}/destinations/${destId}/media`, { method: 'POST', body: input }),
+      detach: (destId, refId) => data<ContentMediaState>(`${BFF}/destinations/${destId}/media/${refId}`, { method: 'DELETE' }),
+      review: (destId, refId, action, note) => data<ContentMediaState>(`${BFF}/destinations/${destId}/media/${refId}/review`, { method: 'POST', body: { action, note } }),
+      switchRevision: (destId, refId, versionId) => data<ContentMediaState>(`${BFF}/destinations/${destId}/media/${refId}/revision`, { method: 'POST', body: { versionId } }),
     },
 
     contents: {

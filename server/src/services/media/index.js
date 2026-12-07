@@ -9,6 +9,8 @@ const { mediaConfig } = require('./config');
 const uploads = require('./uploads');
 const library = require('./library');
 const folders = require('./folders');
+const external = require('./external');
+const references = require('./references');
 const capacity = require('./capacity');
 const reconcile = require('./reconcile');
 const jobs = require('./jobs');
@@ -27,8 +29,13 @@ function bootstrap(strapi) {
       strapi.log.error(`[media] storage is not usable — uploads stay off: ${c.problems.join('; ')}`);
     } else if (c.ready) strapi.log.info('[media] storage ready, uploads off (App settings → Media upload enabled)');
   }
+  if (c.nativeVideoRequested && !lastVideoWarned) {
+    lastVideoWarned = true;
+    strapi.log.warn('[media] MEDIA_NATIVE_VIDEO_ENABLED is set, but native video uploads are not part of this build — they stay off (external links work for every plan).');
+  }
   if (c.ready && c.workerEnabled) jobs.start(strapi);
 }
+let lastVideoWarned = false;
 
 /** Readiness without calling the provider (no paid probes). */
 function health() {
@@ -36,4 +43,4 @@ function health() {
   return { provider: c.provider, ready: c.ready, uploadsEnabled: c.canUpload, problems: c.problems.length };
 }
 
-module.exports = { bootstrap, health, uploads, library, folders, capacity, reconcile, jobs, storage, mediaConfig };
+module.exports = { bootstrap, health, uploads, library, folders, external, references, capacity, reconcile, jobs, storage, mediaConfig };

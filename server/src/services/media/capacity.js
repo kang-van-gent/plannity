@@ -142,14 +142,20 @@ module.exports = { activeGrants, ownerCapacity, ownerPool, levelOf, summarize, g
 async function brandBreakdown(strapi, ownerId) {
   const versions = await strapi.db.query('api::media.media-version').findMany({
     where: { status: { $in: ['ready', 'deleting'] }, asset: { ownerId } },
-    select: ['bytes', 'thumbnailBytes'],
+    select: ['bytes', 'thumbnailBytes', 'sourceType'],
     populate: { asset: { select: ['status', 'uuid'], populate: { brand: { select: ['documentId'] } } } },
   });
   const per = new Map();
   for (const v of versions) {
     const id = v.asset?.brand?.documentId;
     if (!id) continue;
-    const e = per.get(id) ?? { bytes: 0, trashBytes: 0, files: 0, assets: new Set() };
+    const e = per.get(id) ?? { bytes: 0, trashBytes: 0, files: 0, links: 0, assets: new Set() };
+    per.set(id, e);
+    // External links store no bytes: counted apart, never as files (plannity-hybrid-media-spec.md §4).
+    if (v.sourceType === 'external') {
+      if (v.asset.status !== 'trashed' && !e.assets.has(v.asset.uuid)) { e.assets.add(v.asset.uuid); e.links++; }
+      continue;
+    }
     const b = n(v.bytes) + n(v.thumbnailBytes);
     e.bytes += b;
     if (v.asset.status === 'trashed') e.trashBytes += b;
@@ -171,15 +177,18 @@ async function accountStorage(strapi, ownerId, c = mediaConfig()) {
   return {
     ...pool,
     trashBytes: [...per.values()].reduce((s, e) => s + e.trashBytes, 0),
+    externalLinks: [...per.values()].reduce((s, e) => s + e.links, 0),
     brands: brands.map((b) => {
       const e = per.get(b.documentId);
-      return { id: b.documentId, name: b.name, color: b.color, logoUrl: b.logoUrl ?? null, archived: !!b.archivedAt, bytes: e?.bytes ?? 0, trashBytes: e?.trashBytes ?? 0, files: e?.files ?? 0 };
+      return { id: b.documentId, name: b.name, color: b.color, logoUrl: b.logoUrl ?? null, archived: !!b.archivedAt, bytes: e?.bytes ?? 0, trashBytes: e?.trashBytes ?? 0, files: e?.files ?? 0, links: e?.links ?? 0 };
     }),
     uploads: { open: !gate, blockedBy: gate?.code ?? null },
     platform: { mode: g.mode, paused: g.blockedBy === 'paused' || g.blockedBy === 'accounting', full: g.blockedBy === 'full' },
     thresholds: { warnPercent: c.ownerWarnPercent, criticalPercent: c.ownerCriticalPercent },
     addons: { enabled: c.addonsEnabled, packs: c.addonsEnabled ? c.addonPacks.filter(Boolean) : [] },
     trashDays: c.trashDays,
+    externalLinksEnabled: c.externalLinksEnabled,
+    nativeVideoEnabled: c.nativeVideoEnabled,
   };
 }
 

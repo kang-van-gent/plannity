@@ -30,6 +30,7 @@ const { brandFeatures } = require('./entitlements');
 const { record } = require('./activity');
 const destinations = require('./destinations');
 const { orderImages } = require('../utils/image-order');
+const { autoPublishBlock } = require('../utils/media-refs');
 
 const DEST = destinations.DEST;
 const CONTENT = 'api::content.content';
@@ -125,6 +126,10 @@ async function preflight(strapi, content, dest, { images } = {}) {
   const f = await brandFeatures(strapi, brandId);
   if (f.locked) throw new PublishError('brand_locked', 'This brand is locked until its plan is renewed', 403);
   if (!f.features.socialConnections) throw new PublishError('plan_required', 'Automatic posting is part of Team and Studio', 403);
+  // Library media on this platform (external links above all) is posted by hand only (plannity-hybrid-media-spec.md §6, §11).
+  const mediaBlock = autoPublishBlock(await require('./media/references').sourcesFor(strapi, dest.documentId));
+  if (mediaBlock === 'external_auto_publish_unsupported') throw new PublishError(mediaBlock, 'Media linked from Google Drive, Dropbox or a post can’t be posted automatically. Post this platform by hand.');
+  if (mediaBlock) throw new PublishError(mediaBlock, 'Media from the library is posted by hand for now. Remove it from this platform or post by hand.');
   const conn = await connectionFor(strapi, brandId, dest.platform);
   if (!conn) throw new PublishError('not_connected', `Connect ${LABEL[dest.platform]} in Social channels first`);
   if (conn.status !== 'connected') throw new PublishError('reconnect_required', `${LABEL[dest.platform]} needs to be connected again`);

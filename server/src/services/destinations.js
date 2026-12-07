@@ -10,6 +10,7 @@ const { randomUUID } = require('node:crypto');
 const { record } = require('./activity');
 const { PLATFORMS, DEFAULT_TIMEZONE, destinationKey, isMaterialChange, rollup, effective, isHttpUrl, isIsoDateTime } = require('../utils/destinations');
 const { orderImages } = require('../utils/image-order');
+const { publicationOf } = require('../utils/media-refs');
 
 const DEST = 'api::publish-destination.publish-destination';
 const CONTENT = 'api::content.content';
@@ -31,6 +32,8 @@ function view(d, contentDocumentId, imageIds) {
     revision: d.revision,
     externalPostUrl: d.externalPostUrl ?? null,
     publishedAt: d.postedAt ?? null,
+    /** Evidence that it is live: confirmed by the platform's API, or reported by a member (manual). */
+    publicationVerification: publicationOf(d).verification,
     lastErrorCode: d.lastErrorCode ?? null,
     lastErrorMessage: d.lastErrorMessage ?? null,
     /** When an automatic post will go out (scheduled), UTC. */
@@ -118,6 +121,8 @@ async function applySet(strapi, content, list, user) {
 
   const brandDocumentId = content.brand?.documentId ?? null;
   const result = await strapi.db.transaction(async () => {
+    // Library media attached to a removed platform is detached (the files stay in the library).
+    if (removed.length) await require('./media/references').removeForDestinations(strapi, removed.map((d) => d.documentId));
     for (const d of removed) await strapi.documents(DEST).delete({ documentId: d.documentId });
     for (const item of list) {
       const cur = before.find((d) => d.platform === item.platform);

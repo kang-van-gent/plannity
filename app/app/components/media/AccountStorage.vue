@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowRight, HardDrive, Loader2, PackagePlus, PauseCircle, Trash2 } from '@lucide/vue'
+import { AlertTriangle, ArrowRight, HardDrive, Link2, Loader2, PackagePlus, PauseCircle, Trash2 } from '@lucide/vue'
 import type { AccountStorage, PaymentOrder, StoragePack } from '~/types'
 
 /**
@@ -93,13 +93,14 @@ watch(s, (v, old) => {
             <div class="min-w-0 flex-1">
               <div class="flex items-baseline gap-2">
                 <p class="truncate text-sm font-semibold" :class="b.archived && 'text-muted'">{{ b.name }}</p>
-                <span class="ml-auto shrink-0 text-xs tabular-nums text-muted">{{ formatStorage(b.bytes) }} · {{ t('settings.storage.files', { n: b.files }) }}</span>
+                <span class="ml-auto shrink-0 text-xs tabular-nums text-muted">{{ formatStorage(b.bytes) }} · {{ t('settings.storage.files', { n: b.files }) }}<template v-if="b.links"> · {{ t('settings.storage.links', { n: b.links }) }}</template></span>
               </div>
               <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><span class="block h-full rounded-full bg-brand-500/70" :style="{ width: `${(b.bytes / brandMax) * 100}%` }" /></div>
             </div>
             <NuxtLink v-tip="t('settings.storage.openLibrary')" :to="`/app/brands/${b.id}/media`" class="btn-ghost btn-sm shrink-0" :aria-label="`${t('settings.storage.openLibrary')} · ${b.name}`"><ArrowRight class="size-4" /></NuxtLink>
           </li>
         </ul>
+        <p v-if="s.externalLinks" class="mt-2 flex items-start gap-2 text-xs text-muted" data-test="storage-links"><Link2 class="mt-0.5 size-3.5 shrink-0" />{{ t('settings.storage.externalLinks', { n: s.externalLinks }) }}</p>
         <p v-if="s.trashBytes" class="mt-2 flex items-start gap-2 text-xs text-muted"><Trash2 class="mt-0.5 size-3.5 shrink-0" />{{ t('settings.storage.trash', { n: formatStorage(s.trashBytes), days: s.trashDays }) }}</p>
       </div>
 

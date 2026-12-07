@@ -55,6 +55,23 @@ async function requireFolder(ctx, perm) {
   return { folder, role };
 }
 
+/**
+ * Per-IP limit on new link records (in memory, per process) on top of the per-person
+ * and per-owner limits in the database. Behind a proxy set PLANNITY_TRUST_PROXY=true.
+ */
+const ipHits = new Map();
+function ipAllowed(ctx) {
+  const limit = media.mediaConfig().externalHourlyPerIp;
+  const now = Date.now();
+  const ip = String(ctx.request.ip || 'unknown');
+  const recent = (ipHits.get(ip) ?? []).filter((t) => now - t < 3600_000);
+  if (recent.length >= limit) { ipHits.set(ip, recent); return false; }
+  recent.push(now);
+  ipHits.set(ip, recent);
+  if (ipHits.size > 10_000) for (const [k, v] of ipHits) if (!v.some((t) => now - t < 3600_000)) ipHits.delete(k);
+  return true;
+}
+
 const noStore = (ctx) => { ctx.set('Cache-Control', 'no-store'); ctx.set('Referrer-Policy', 'no-referrer'); };
 
 let localImpl = null;
@@ -76,8 +93,49 @@ module.exports = {
     const ok = await requireBrand(ctx, ctx.params.brandId, 'media.read');
     if (!ok) return;
     await run(ctx, async () => {
-      const { status, platform, q, cursor, limit, folder } = ctx.query;
-      ctx.body = await media.library.list(strapi, ok.brand.documentId, { status, platform, q, cursor, limit, folder });
+      const { status, platform, q, cursor, limit, folder, kind, source } = ctx.query;
+      noStore(ctx); // rows may carry members' share links
+      ctx.body = await media.library.list(strapi, ok.brand.documentId, { status, platform, q, cursor, limit, folder, kind, source });
+    });
+  },
+
+  /**
+   * POST /brands/:brandId/media/external — save a link (Drive, Dropbox, a published post).
+   * No request is ever made to the link (plannity-hybrid-media-spec.md §6).
+   */
+  async createExternal(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.brandId, 'media.upload');
+    if (!ok) return;
+    if (!ipAllowed(ctx)) { ctx.set('Retry-After', '600'); return fail(ctx, 429, 'RATE_LIMITED', 'Too many links from this network. Please wait a little.'); }
+    await run(ctx, async () => {
+      const asset = await media.external.create(strapi, { user: ctx.state.user, brand: ok.brand, input: bodyOf(ctx) });
+      noStore(ctx);
+      ctx.status = 201;
+      ctx.body = { data: asset };
+    });
+  },
+
+  /** POST /media/:assetId/revisions/external { url, revision, … } — a new link revision (the old ones stay). */
+  async reviseExternal(ctx) {
+    const ok = await requireAsset(ctx, 'media.update');
+    if (!ok) return;
+    const brand = await strapi.documents('api::brand.brand').findOne({ documentId: ok.asset.brand.documentId, fields: ['archivedAt'] });
+    if (brand?.archivedAt) return fail(ctx, 403, 'FORBIDDEN', 'This brand is archived.');
+    if (!ipAllowed(ctx)) { ctx.set('Retry-After', '600'); return fail(ctx, 429, 'RATE_LIMITED', 'Too many links from this network. Please wait a little.'); }
+    await run(ctx, async () => {
+      noStore(ctx);
+      ctx.status = 201;
+      ctx.body = { data: await media.external.revise(strapi, { asset: ok.asset, user: ctx.state.user, input: bodyOf(ctx) }) };
+    });
+  },
+
+  /** GET /media/:assetId/revisions — every revision and the posts using each. */
+  async revisions(ctx) {
+    const ok = await requireAsset(ctx, 'media.read');
+    if (!ok) return;
+    await run(ctx, async () => {
+      noStore(ctx);
+      ctx.body = { data: await media.external.revisions(strapi, { asset: ok.asset }) };
     });
   },
 
@@ -103,6 +161,7 @@ module.exports = {
           // What uploaders need to know: can I upload, and roughly how much room is left.
           status: { blockedBy: gate?.code ?? null, level: pool?.level ?? 'ok', availableBytes: canUpload ? pool?.availableBytes ?? 0 : null },
           brandBytes: brandBytes?.bytes ?? 0,
+          brandLinks: brandBytes?.links ?? 0,
           usage: isOwner && pool ? { planKey: pool.planKey, limitBytes: pool.limitBytes, usedBytes: pool.usedBytes, reservedBytes: pool.reservedBytes, availableBytes: pool.availableBytes, overLimit: pool.overLimit, overByBytes: pool.overByBytes, level: pool.level, grantBytes: pool.grantBytes } : null,
           isBillingOwner: isOwner,
         },
@@ -230,6 +289,8 @@ module.exports = {
         const brandId = asset?.brand?.documentId;
         if (brandId && !roles.has(brandId)) roles.set(brandId, await roleFor(strapi, brandId, user.id));
         if (!asset || !roleCan(roles.get(brandId), 'media.read')) { out.push({ id: it?.id ?? null, url: null }); continue; }
+        // Links have no stored file or thumbnail: nothing to sign (and nothing fetched).
+        if (media.library.isExternal(asset)) { out.push({ id: asset.uuid, url: null }); continue; }
         try {
           const variant = it.variant === 'original' ? 'original' : 'thumb';
           out.push({ id: asset.uuid, variant, ...(await media.library.signedUrl(strapi, asset, variant)) });

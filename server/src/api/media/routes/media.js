@@ -12,6 +12,10 @@ module.exports = {
     { method: 'POST', path: '/brands/:brandId/media/move', handler: 'media.move' },
     { method: 'PATCH', path: '/media/folders/:folderId', handler: 'media.updateFolder' },
     { method: 'DELETE', path: '/media/folders/:folderId', handler: 'media.deleteFolder' },
+    // External links (plannity-hybrid-media-spec.md §10): saved as text, never fetched.
+    { method: 'POST', path: '/brands/:brandId/media/external', handler: 'media.createExternal' },
+    { method: 'POST', path: '/media/:assetId/revisions/external', handler: 'media.reviseExternal' },
+    { method: 'GET', path: '/media/:assetId/revisions', handler: 'media.revisions' },
     { method: 'POST', path: '/brands/:brandId/media/uploads', handler: 'media.initiate' },
     { method: 'GET', path: '/media/uploads/:sessionId', handler: 'media.uploadStatus' },
     { method: 'POST', path: '/media/uploads/:sessionId/url', handler: 'media.renew' },

@@ -22,6 +22,12 @@ const STATUS = {
   UPLOADS_PAUSED: 503,
   GLOBAL_STORAGE_LIMIT: 503,
   STORAGE_UNAVAILABLE: 503,
+  // External links & media references (plannity-hybrid-media-spec.md §10)
+  INVALID_EXTERNAL_URL: 400,
+  SOURCE_NOT_SUPPORTED: 400,
+  EXTERNAL_LINKS_DISABLED: 503,
+  MEDIA_IN_USE: 409,
+  EXTERNAL_AUTO_PUBLISH_UNSUPPORTED: 409,
 };
 
 class MediaError extends Error {
