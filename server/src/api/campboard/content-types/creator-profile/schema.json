@@ -1,0 +1,135 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_creator_profiles",
+  "info": {
+    "singularName": "creator-profile",
+    "pluralName": "creator-profiles",
+    "displayName": "Creator Profile",
+    "description": "STAFF: verify identity here \u2014 set identityStatus to VERIFIED (dates are filled in). Brands never see legal name, contact details or ID data."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "displayName": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "identityStatus": {
+      "type": "enumeration",
+      "enum": [
+        "NOT_STARTED",
+        "PENDING",
+        "VERIFIED",
+        "REJECTED",
+        "REVOKED",
+        "EXPIRED"
+      ],
+      "required": true,
+      "default": "NOT_STARTED"
+    },
+    "identityMethod": {
+      "type": "enumeration",
+      "enum": [
+        "PROVIDER",
+        "MANUAL_REVIEW"
+      ],
+      "required": false
+    },
+    "identityVerifiedAt": {
+      "type": "datetime"
+    },
+    "identityExpiresAt": {
+      "type": "datetime"
+    },
+    "identityReasonCode": {
+      "type": "string"
+    },
+    "identityProviderRef": {
+      "type": "string",
+      "private": true
+    },
+    "identityReviewedBy": {
+      "type": "string",
+      "private": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DRAFT",
+        "ACTIVE",
+        "SUSPENDED"
+      ],
+      "required": true,
+      "default": "DRAFT"
+    },
+    "termsAcceptedAt": {
+      "type": "datetime"
+    },
+    "ageConfirmed": {
+      "type": "boolean",
+      "default": false
+    },
+    "bio": {
+      "type": "text",
+      "maxLength": 600
+    },
+    "avatarUrl": {
+      "type": "string"
+    },
+    "categories": {
+      "type": "json"
+    },
+    "languages": {
+      "type": "json"
+    },
+    "region": {
+      "type": "string"
+    },
+    "portfolioLinks": {
+      "type": "json"
+    },
+    "rateFromSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "MARKETPLACE",
+        "HIDDEN"
+      ],
+      "required": true,
+      "default": "MARKETPLACE"
+    },
+    "availability": {
+      "type": "enumeration",
+      "enum": [
+        "AVAILABLE",
+        "LIMITED",
+        "UNAVAILABLE"
+      ],
+      "required": true,
+      "default": "AVAILABLE"
+    },
+    "socials": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::campboard.creator-social-account",
+      "mappedBy": "profile"
+    },
+    "userKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    }
+  }
+}

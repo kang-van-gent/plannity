@@ -29,7 +29,7 @@ const hasSearch = computed(() => search.value !== undefined)
 </script>
 
 <template>
-  <div :class="inline ? 'min-w-0' : 'mb-4 sm:mb-5'">
+  <div v-anim="inline ? false : undefined" :class="inline ? 'min-w-0' : 'mb-4 sm:mb-5'">
     <!-- phones -->
     <div class="space-y-2 sm:hidden">
       <div class="flex items-center gap-2">

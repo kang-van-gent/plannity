@@ -1,22 +1,21 @@
 {
   "kind": "collectionType",
-  "collectionName": "cb_social_accounts",
+  "collectionName": "cb_creator_social_accounts",
   "info": {
-    "singularName": "cb-social-account",
-    "pluralName": "cb-social-accounts",
-    "displayName": "CampBoard \u00b7 Creator social account",
-    "description": "Ownership is proven with a temporary bio code reviewed by staff (or a trusted OAuth connection). Ownership is not follower verification."
+    "singularName": "creator-social-account",
+    "pluralName": "creator-social-accounts",
+    "displayName": "Creator Social Account",
+    "description": "STAFF: open the profile URL, check the bio code, then set ownership to VERIFIED. Proves ownership only \u2014 follower numbers stay self-reported."
   },
   "options": {
     "draftAndPublish": false
   },
   "pluginOptions": {},
   "attributes": {
-    "profile": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::campboard.cb-creator-profile",
-      "inversedBy": "socials"
+    "handle": {
+      "type": "string",
+      "required": true,
+      "maxLength": 30
     },
     "platform": {
       "type": "enumeration",
@@ -27,11 +26,6 @@
         "youtube"
       ],
       "required": true
-    },
-    "handle": {
-      "type": "string",
-      "required": true,
-      "maxLength": 30
     },
     "profileUrl": {
       "type": "string"
@@ -48,11 +42,6 @@
       ],
       "required": true,
       "default": "UNVERIFIED"
-    },
-    "verifiedKey": {
-      "type": "string",
-      "unique": true,
-      "private": true
     },
     "challengeCode": {
       "type": "string",
@@ -92,6 +81,17 @@
     },
     "metricAsOf": {
       "type": "datetime"
+    },
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.creator-profile",
+      "inversedBy": "socials"
+    },
+    "verifiedKey": {
+      "type": "string",
+      "unique": true,
+      "private": true
     }
   }
 }
