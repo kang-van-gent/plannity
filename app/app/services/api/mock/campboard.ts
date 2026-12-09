@@ -10,7 +10,7 @@ import type {
   AccountPrefs, Application, Assignment, AssignmentDeliverable, AssignmentEvent, AssignmentPayment, AssignmentRole,
   AssignmentSummary, BoardQuery, Campaign, CampaignBrief, CampaignDraftInput, CampaignLifecycle, CampboardApi, CreatorCard,
   CreatorProfile, Earnings, EarningsLine, ExternalJob, HiringOverview, MarketCampaign, Offer, RecruitmentState,
-  VerificationStatus, AssignmentShipping, AssignmentAmendment, AssignmentDispute, CampboardSummary, ExternalJobInput, CbPlatform,
+  VerificationStatus, AssignmentShipping, AssignmentAmendment, AssignmentDispute, CampboardSummary, ExternalJobInput, CbPlatform, DemoTarget,
 } from '~/types/campboard'
 import { ApiError } from '../contract'
 import { roleCan, type Permission } from '~/utils/permissions'
@@ -191,9 +191,20 @@ export function createCampboardMock(ctx: CampboardCtx): CampboardApi {
     const ps = paymentState(a)
     return ps === 'CONFIRMED' || ps === 'NOT_REQUIRED'
   }
+  /** True while the demo helper acts for the other side (those steps have no real person behind them). */
+  let simulating = false
   function event(a: StoredAssignment, actor: AssignmentEvent['actor'], type: string, params?: AssignmentEvent['params'], comment?: string) {
     const actorName = actor === 'system' ? 'Plannity' : actor === 'creator' ? profileById(a.profileId)?.displayName ?? '—' : brandInfo(a.brandId).name
-    a.events.push({ id: nextId('ev'), at: nowISO(), actor, actorName, type, ...(params ? { params } : {}), ...(comment ? { comment } : {}) })
+    const actorUserId = actor === 'system' || simulating ? null : me().id
+    a.events.push({ id: nextId('ev'), at: nowISO(), actor, actorName, type, ...(params ? { params } : {}), ...(comment ? { comment } : {}), ...(actorUserId ? { actorUserId } : {}) } as AssignmentEvent)
+  }
+  /** Timeline entry for display: the person's current photo (creators fall back to their profile photo). */
+  function eventView(a: StoredAssignment, e: AssignmentEvent & { actorUserId?: string }): AssignmentEvent {
+    const { actorUserId, ...rest } = e
+    const mine = !!actorUserId && actorUserId === me().id
+    const creatorPhoto = e.actor === 'creator' ? profileById(a.profileId)?.avatarUrl ?? null : null
+    const ownPhoto = mine ? me().avatarUrl ?? null : null
+    return { ...rest, actorPersonName: e.actor === 'hiring' && mine ? me().name : null, actorAvatarUrl: ownPhoto || creatorPhoto }
   }
   function maybeComplete(a: StoredAssignment, actor: AssignmentEvent['actor'] = 'system') {
     if (a.completedAt || a.cancelledAt || openDispute(a)) return
@@ -250,7 +261,7 @@ export function createCampboardMock(ctx: CampboardCtx): CampboardApi {
       deliverables: x.deliverables.map((d) => ({ ...d, overdue: !a.completedAt && !a.cancelledAt && isDeliverableOverdue(d, t) })),
       payments: x.payments.map(({ key: _k, ...p }) => p), paymentDueDate: a.paymentDueDate, deliveryAcceptedAt: a.deliveryAcceptedAt,
       completedAt: a.completedAt, cancelledAt: a.cancelledAt, amendments: x.amendments, disputes: x.disputes,
-      events: [...x.events].reverse(), creator: card(profileById(a.profileId)),
+      events: [...x.events].reverse().map((e) => eventView(a, e)), creator: card(profileById(a.profileId)),
       caps: { review: role === 'hiring' && can(a.brandId, 'campaign.review'), payment: role === 'hiring' && can(a.brandId, 'campaign.payment_report') },
       version: a.version,
     }
@@ -1248,6 +1259,13 @@ export function createCampboardMock(ctx: CampboardCtx): CampboardApi {
 
     // ---------------------------------------------------------- demo: the other side
     async simulate(target) {
+      simulating = true
+      try { return await simulateStep(target) } finally { simulating = false }
+    },
+  }
+  /** One step for the other party (or staff review). Events it records have no real person behind them. */
+  async function simulateStep(target: DemoTarget): Promise<{ did: string }> {
+    {
       await ctx.net()
       sweep()
       const d = load()
@@ -1353,7 +1371,7 @@ export function createCampboardMock(ctx: CampboardCtx): CampboardApi {
         event(a, 'hiring', 'payment_reported', { amount: left }); touch(a); return { did: 'brand_paid' }
       }
       return err(409, 'INVALID_TRANSITION', 'Waiting on you, not the brand')
-    },
+    }
   }
   return api
 }

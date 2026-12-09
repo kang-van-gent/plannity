@@ -325,8 +325,16 @@ module.exports = ({ strapi }) => {
       deliverablesDone: a.deliverables.filter((d) => d.state === 'ACCEPTED').length, deliverablesTotal: a.deliverables.length,
     };
   }
+  /** id → { name, avatarUrl } for the people in a timeline (one query). */
+  async function peopleOf(ids) {
+    const uniq = [...new Set(ids.filter(Boolean))];
+    if (!uniq.length) return new Map();
+    const rows = await strapi.db.query(USER).findMany({ where: { id: { $in: uniq } }, select: ['id', 'name', 'username', 'avatarUrl'] });
+    return new Map(rows.map((u) => [u.id, { name: u.name || u.username || null, avatarUrl: u.avatarUrl ?? null }]));
+  }
   async function assignmentView(a, role, user) {
     const t = today();
+    const people = await peopleOf(a.events.map((e) => e.actorUserId));
     // Delivery address: the creator, and the hiring side only while the parcel is on its way.
     const showAddress = role === 'creator' || ['ADDRESS_SHARED', 'SHIPPED'].includes(a.shippingState);
     return {
@@ -338,7 +346,11 @@ module.exports = ({ strapi }) => {
       amendments: a.amendments.map(({ proposerId: _p, ...m }) => m),
       // Dispute details are private to the two parties (and staff).
       disputes: a.disputes.map((d) => ({ id: d.documentId, openedBy: d.openedBy, reason: d.reason, details: d.details ?? '', status: d.status, outcome: d.outcome ?? null, createdAt: d.createdAt })),
-      events: [...a.events].reverse().map(({ actorUserId: _u, ...e }) => e),
+      // The photo is the person's current one; creators fall back to their profile photo.
+      events: [...a.events].reverse().map(({ actorUserId, ...e }) => {
+        const p = people.get(actorUserId);
+        return { ...e, actorPersonName: e.actor === 'hiring' ? p?.name ?? null : null, actorAvatarUrl: p?.avatarUrl ?? (e.actor === 'creator' ? a.profile?.avatarUrl ?? null : null) };
+      }),
       creator: card(a.profile),
       caps: { review: role === 'hiring' && (await can(user, a.brand?.documentId, 'campaign.review')), payment: role === 'hiring' && (await can(user, a.brand?.documentId, 'campaign.payment_report')) },
       version: a.version,

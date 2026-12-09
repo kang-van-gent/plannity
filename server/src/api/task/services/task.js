@@ -83,8 +83,8 @@ module.exports = ({ strapi }) => {
   }
 
   async function eventsOf(taskDocumentId) {
-    const rows = await docs(EVENT).findMany({ filters: { task: { documentId: taskDocumentId } }, sort: 'createdAt:asc', limit: 200 });
-    return rows.map((e) => ({ id: e.documentId, action: e.action, fromStatus: e.fromStatus ?? null, toStatus: e.toStatus ?? null, actorName: e.actorName, note: e.note ?? null, createdAt: e.createdAt }));
+    const rows = await docs(EVENT).findMany({ filters: { task: { documentId: taskDocumentId } }, sort: 'createdAt:asc', limit: 200, populate: { actor: { fields: ['id', 'avatarUrl'] } } });
+    return rows.map((e) => ({ id: e.documentId, action: e.action, fromStatus: e.fromStatus ?? null, toStatus: e.toStatus ?? null, actorName: e.actorName, actorAvatarUrl: e.actor?.avatarUrl ?? null, note: e.note ?? null, createdAt: e.createdAt }));
   }
 
   async function addEvent(task, actor, action, fromStatus, toStatus, note = null) {

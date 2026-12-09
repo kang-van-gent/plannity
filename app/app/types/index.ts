@@ -161,7 +161,7 @@ export const TASK_STATUSES = ['todo', 'in_progress', 'in_review', 'changes_reque
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type TaskAction = 'start' | 'submit' | 'approve' | 'request_changes' | 'cancel'
 export type TaskPriority = 'normal' | 'high'
-export interface TaskEvent { id: string; action: TaskAction | 'assigned' | 'reassigned' | 'updated'; fromStatus: TaskStatus | null; toStatus: TaskStatus | null; actorName: string; note: string | null; createdAt: ISODateTime }
+export interface TaskEvent { id: string; action: TaskAction | 'assigned' | 'reassigned' | 'updated'; fromStatus: TaskStatus | null; toStatus: TaskStatus | null; actorName: string; /** Current profile photo (null = initials). */ actorAvatarUrl?: string | null; note: string | null; createdAt: ISODateTime }
 export interface Task {
   id: string
   brandId: string
@@ -285,6 +285,8 @@ export interface ActivityEntry {
   actorId: string | null
   /** Name at the time of the action (stays readable after renames/removal). */
   actorName: string
+  /** The person's current profile photo (null = initials). */
+  actorAvatarUrl?: string | null
   /** e.g. content.updated, content.status_changed, brand.archived, member.role_changed */
   action: string
   entityType: ActivityEntityType

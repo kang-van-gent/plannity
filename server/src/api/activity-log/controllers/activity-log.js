@@ -17,12 +17,12 @@ module.exports = {
     if (q.entityId) filters.entityId = String(q.entityId);
     const docs = strapi.documents('api::activity-log.activity-log');
     const [rows, total] = await Promise.all([
-      docs.findMany({ filters, sort: 'createdAt:desc', start: (page - 1) * pageSize, limit: pageSize, populate: { actor: { fields: ['id'] } } }),
+      docs.findMany({ filters, sort: 'createdAt:desc', start: (page - 1) * pageSize, limit: pageSize, populate: { actor: { fields: ['id', 'avatarUrl'] } } }),
       docs.count({ filters }),
     ]);
     ctx.body = {
       data: rows.map((r) => ({
-        id: r.documentId, brandId: ok.brand.documentId, actorId: r.actor ? String(r.actor.id) : null, actorName: r.actorName,
+        id: r.documentId, brandId: ok.brand.documentId, actorId: r.actor ? String(r.actor.id) : null, actorName: r.actorName, actorAvatarUrl: r.actor?.avatarUrl ?? null,
         action: r.action, entityType: r.entityType, entityId: r.entityId, entityTitle: r.entityTitle, changes: r.changes ?? [], createdAt: r.createdAt,
       })),
       meta: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },

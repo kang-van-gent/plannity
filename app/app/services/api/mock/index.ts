@@ -1584,7 +1584,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         const pageSize = Math.min(50, Math.max(1, q.pageSize ?? 30))
         const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
         const page = Math.min(pageCount, Math.max(1, q.page ?? 1))
-        return { data: clone(rows.slice((page - 1) * pageSize, page * pageSize)), meta: { page, pageSize, total: rows.length, pageCount } }
+        const avatar = (id: string | null) => (id ? load().users.find((u) => u.id === id)?.avatarUrl ?? null : null)
+        return { data: clone(rows.slice((page - 1) * pageSize, page * pageSize)).map((r) => ({ ...r, actorAvatarUrl: avatar(r.actorId) })), meta: { page, pageSize, total: rows.length, pageCount } }
       },
     },
 
@@ -2589,7 +2590,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
       isMine: !!m && m.status === 'active' && m.userId === uidOf(), suspended: !brandPlan(t.brandId).features.taskAssignment,
       caps: (({ assignee, reviewer, manager }) => brandPlan(t.brandId).features.taskAssignment ? { assignee, reviewer, manager } : { assignee: false, reviewer: false, manager: false })(
         actorCapabilities(roleIn(t.brandId), !!m && m.status === 'active' && m.userId === uidOf(), assignedByUserId === uidOf())),
-      events: withEvents ? d.taskEvents.filter((e) => e.taskId === t.id).map(({ taskId: _t, actorId: _x, ...e }) => clone(e)) : undefined,
+      events: withEvents ? d.taskEvents.filter((e) => e.taskId === t.id).map(({ taskId: _t, actorId, ...e }) => ({ ...clone(e), actorAvatarUrl: d.users.find((u) => u.id === actorId)?.avatarUrl ?? null })) : undefined,
     }
   }
 
