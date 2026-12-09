@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { Coins, FlaskConical, MessageSquareHeart, PanelLeftClose, PanelLeftOpen, WandSparkles } from '@lucide/vue'
+import { FlaskConical, MessageSquareHeart, PanelLeftClose, PanelLeftOpen } from '@lucide/vue'
 
 const { t } = useLocale()
 const brands = useBrands()
-const { wallet, refresh } = useWallet()
+// Keeps the header credit pill current.
+const { refresh } = useWallet()
 const notify = useNotify()
 const isMock = useIsMock()
 const navOpen = ref(false)
 const feedbackOpen = ref(false)
-const features = useFeatures()
-// The credits card's call to action: Generate when AI is open, otherwise Credits.
-const cta = computed(() => features.aiGenerate ? { to: '/app/generate', label: t('nav.generate'), icon: WandSparkles } : { to: '/app/credits', label: t('credits.buy'), icon: Coins })
 // Desktop sidebar: full (272px) or an icon rail. Cookie so SSR renders the right width.
 const collapsed = useCookie<boolean>('sidebar-collapsed', { default: () => false, maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
 const route = useRoute()
@@ -53,23 +51,6 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
         <AppNav :collapsed="collapsed" />
       </div>
       <div class="shrink-0 space-y-3 pt-2 [@media(max-height:720px)]:space-y-2">
-        <NuxtLink v-if="collapsed" :to="cta.to" class="mx-auto flex size-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-pop transition hover:scale-105"
-          v-tip="{ text: `${t('credits.available')}: ${wallet?.available ?? '–'} · ${cta.label}`, side: 'right' }" :aria-label="cta.label">
-          <component :is="cta.icon" class="size-4" /><span class="mt-0.5 font-display text-sm font-bold tabular-nums">{{ wallet?.available ?? '–' }}</span>
-        </NuxtLink>
-        <NuxtLink v-if="!collapsed" :to="cta.to" class="hidden items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 px-3 py-2.5 text-white shadow-pop transition hover:brightness-110 [@media(max-height:720px)]:flex">
-          <span class="grid size-8 place-items-center rounded-xl bg-white/20"><component :is="cta.icon" class="size-4" /></span>
-          <span class="min-w-0 flex-1 truncate text-sm font-bold">{{ cta.label }}</span>
-          <span class="rounded-lg bg-white/20 px-2 py-0.5 font-display text-sm font-bold tabular-nums" :title="t('credits.available')">{{ wallet?.available ?? '–' }}</span>
-        </NuxtLink>
-        <div v-if="!collapsed" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-500 to-brand-700 p-4 text-white [@media(max-height:720px)]:hidden">
-          <Doodle variant="burst" class="absolute right-3 top-2 size-8 text-sun" />
-          <p class="text-xs font-semibold text-white/75">{{ t('credits.available') }}</p>
-          <p class="font-display text-3xl font-bold tabular-nums">{{ wallet?.available ?? '–' }}</p>
-          <NuxtLink :to="cta.to" class="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-white/95 px-3 py-2 text-sm font-bold text-brand-600 transition hover:bg-white">
-            <component :is="cta.icon" class="size-4" />{{ cta.label }}
-          </NuxtLink>
-        </div>
         <button type="button" class="btn-ghost w-full" :class="collapsed ? 'justify-center px-0' : 'justify-start'" v-tip="collapsed ? { text: t('feedback.title'), side: 'right' } : null" :aria-label="collapsed ? t('feedback.title') : undefined" @click="feedbackOpen = true">
           <MessageSquareHeart class="size-4" /><span v-if="!collapsed">{{ t('feedback.title') }}</span>
         </button>
