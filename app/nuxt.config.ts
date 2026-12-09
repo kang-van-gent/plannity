@@ -85,6 +85,9 @@ export default defineNuxtConfig({
     // The user panel is a client-rendered app and must never be indexed.
     '/app': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
     '/app/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+    // Staff console: client-rendered like the app, never indexed, never cached.
+    '/admin': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' } },
+    '/admin/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } },
     // Mobile payment hand-off: the token in the URL is a credential — never cached, indexed or sent as a referrer.
     '/pay/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
   },

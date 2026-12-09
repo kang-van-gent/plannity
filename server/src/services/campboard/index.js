@@ -169,7 +169,7 @@ module.exports = ({ strapi }) => {
       asg,
     };
   }
-  const isListedRow = (c) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && c.brand?.campboardVerification === 'VERIFIED' && !c.brand?.archivedAt;
+  const isListedRow = (c) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && c.brand?.campboardVerification === 'VERIFIED' && !c.brand?.archivedAt && !c.moderationHidden;
 
   async function campaignView(c, user) {
     const brandDoc = c.brand?.documentId;
@@ -600,7 +600,7 @@ module.exports = ({ strapi }) => {
     // ---------------------------------------------------------- marketplace
     async board(user, q = {}) {
       await sweep();
-      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { campboardVerification: 'VERIFIED', archivedAt: { $null: true } } }, { populate: CAMPAIGN_POP });
+      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { campboardVerification: 'VERIFIED', archivedAt: { $null: true } }, $or: [{ moderationHidden: false }, { moderationHidden: { $null: true } }] }, { populate: CAMPAIGN_POP });
       const profile = await profileOf(user.id);
       let rows = await Promise.all(all.map((c) => marketView(c, user, profile)));
       const search = String(q.search ?? '').trim().toLowerCase().slice(0, 100);

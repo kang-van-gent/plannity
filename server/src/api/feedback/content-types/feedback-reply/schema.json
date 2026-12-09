@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "feedback_replies",
+  "info": {
+    "singularName": "feedback-reply",
+    "pluralName": "feedback-replies",
+    "displayName": "Feedback reply",
+    "description": "Thread on a feedback ticket. USER_VISIBLE replies are shown to the user in My Feedback; INTERNAL notes are staff-only and never sent to the user."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "feedback": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::feedback.feedback"
+    },
+    "author": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "authorRole": {
+      "type": "enumeration",
+      "enum": [
+        "USER",
+        "STAFF"
+      ],
+      "required": true
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "USER_VISIBLE",
+        "INTERNAL"
+      ],
+      "default": "USER_VISIBLE",
+      "required": true
+    },
+    "body": {
+      "type": "text",
+      "maxLength": 4000,
+      "required": true
+    }
+  }
+}

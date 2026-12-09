@@ -5,6 +5,7 @@
 // Strapi controllers listed in README → "Strapi endpoints".
 
 import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
+import type { FeedbackTicket, Page } from '~/types/support'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
 import { createStrapiCampboard } from './campboard-strapi'
 import { sniffFile } from '~/utils/images'
@@ -24,7 +25,7 @@ interface StrapiErrorBody {
   }
 }
 
-function toApiError(e: unknown): ApiError {
+export function toApiError(e: unknown): ApiError {
   const err = e as { status?: number; statusCode?: number; data?: StrapiErrorBody & { data?: StrapiErrorBody }; message?: string }
   const status = err.status ?? err.statusCode ?? 0
   // Strapi errors (through the BFF proxy) arrive as { error: {...} }; errors thrown by
@@ -369,6 +370,10 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
 
     feedback: {
       submit: ({ contentId, ...rest }) => call<void>(`${BFF}/feedbacks`, { method: 'POST', body: { data: { ...rest, content: contentId } } }),
+      create: (input) => call<{ data: FeedbackTicket }>(`${BFF}/feedbacks`, { method: 'POST', body: { data: input } }).then((r) => r.data),
+      mine: (cursor) => call<{ data: Page<FeedbackTicket> }>(`${BFF}/feedback/me${qs({ cursor })}`).then((r) => r.data),
+      get: (id) => call<{ data: FeedbackTicket }>(`${BFF}/feedback/${id}`).then((r) => r.data),
+      reply: (id, body) => call<{ data: FeedbackTicket }>(`${BFF}/feedback/${id}/replies`, { method: 'POST', body: { data: { body } } }).then((r) => r.data),
     },
 
     // CampBoard (server/src/api/campboard). The server answers 501 NOT_IMPLEMENTED unless CAMPBOARD_ENABLED=true.

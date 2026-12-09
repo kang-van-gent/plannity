@@ -1,5 +1,6 @@
 import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState, ExternalLinkInput, MediaRevision, ContentMediaState, MediaReviewAction } from '~/types'
 import type { CampboardApi } from '~/types/campboard'
+import type { FeedbackTicket, Page, TicketInput } from '~/types/support'
 
 /**
  * The single seam between UI and backend. Pages only talk to this interface,
@@ -266,7 +267,13 @@ export interface DataSource {
   }
 
   feedback: {
+    /** Legacy star rating (kept for older callers). */
     submit(input: FeedbackInput): Promise<void>
+    /** Bug report, idea, question or campaign issue; lands in the staff console. */
+    create(input: TicketInput): Promise<FeedbackTicket>
+    mine(cursor?: string | null): Promise<Page<FeedbackTicket>>
+    get(id: string): Promise<FeedbackTicket>
+    reply(id: string, body: string): Promise<FeedbackTicket>
   }
 
   /** CampBoard & Creator Workspace (plannity-campboard-spec.md). Demo backend only for now. */
@@ -289,6 +296,10 @@ export type ApiErrorCode =
   // CampBoard
   | 'VERIFICATION_REQUIRED' | 'CAMPAIGN_CLOSED' | 'ALREADY_APPLIED' | 'CAPACITY_REACHED' | 'BUDGET_EXCEEDED' | 'OFFER_EXPIRED'
   | 'INVALID_TRANSITION' | 'PAYMENT_AMOUNT_EXCEEDED' | 'NOT_IMPLEMENTED'
+  // Staff console (01-super-admin-panel.md)
+  | 'STAFF_LOCKED' | 'STEP_UP_REQUIRED' | 'MFA_ENROLLMENT_REQUIRED' | 'ALREADY_ENROLLED' | 'INVALID_CODE' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED'
+  | 'STALE' | 'STALE_CASE' | 'STALE_SOURCE' | 'SOURCE_GONE' | 'SELF_REVIEW' | 'ASSIGNED_TO_OTHER' | 'MODULE_UNAVAILABLE' | 'STAFF_ACCOUNT'
+  | 'LAST_SUPER_ADMIN' | 'TRANSFER_ALREADY_USED' | 'AMOUNT_MISMATCH' | 'NOT_CONFIGURED'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

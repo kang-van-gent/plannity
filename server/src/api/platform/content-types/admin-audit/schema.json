@@ -1,0 +1,66 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_admin_audits",
+  "info": {
+    "singularName": "admin-audit",
+    "pluralName": "admin-audits",
+    "displayName": "Platform \u00b7 Admin audit",
+    "description": "Append-only record of staff actions in the /admin console (decisions, suspensions, staff grants, sensitive reads, reconciliations, replays). The database refuses edits and deletes. Holds no secrets, slips, evidence or message bodies."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "actorUserId": {
+      "type": "string",
+      "required": true
+    },
+    "staffRole": {
+      "type": "string"
+    },
+    "permission": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "required": true
+    },
+    "targetType": {
+      "type": "string"
+    },
+    "targetId": {
+      "type": "string"
+    },
+    "caseId": {
+      "type": "string"
+    },
+    "reasonCode": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "text",
+      "maxLength": 500
+    },
+    "sanitizedDiff": {
+      "type": "json"
+    },
+    "result": {
+      "type": "json"
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "datetime",
+      "required": true
+    }
+  }
+}

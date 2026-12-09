@@ -1,9 +1,11 @@
 import type { Messages } from './th'
 import cb from './campboard.en'
+import adm from './admin.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
   cb,
+  adm,
   filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -875,6 +877,17 @@ const en: Messages = {
     title: 'Send feedback', subtitle: 'Help make Plannity better for everyone', rating: 'Satisfaction', ratingRequired: 'Pick a rating first',
     comment: 'Comments', commentPh: 'What you liked or what to improve', send: 'Send feedback', thanks: 'Thanks for the feedback!',
     thanksBody: 'The team reads every message',
+    typeLabel: 'What is it about?',
+    types: { BUG: 'Report a problem', FEATURE: 'Suggest an idea', SUPPORT: 'Get help', GENERAL: 'Rating / general feedback', CAMPAIGN_ISSUE: 'Report a campaign' },
+    typeHints: { BUG: 'Something is not working right', FEATURE: 'Something you wish Plannity could do', SUPPORT: 'Stuck, unsure how to do something, or an account question', GENERAL: 'Tell us what you like or what to improve', CAMPAIGN_ISSUE: 'This listing is inappropriate, misleading or breaks the rules' },
+    subject: 'Subject', subjectPh: 'A short summary', description: 'Details', descriptionShort: 'Add a few more words (at least 5 characters)',
+    descriptionPh: { BUG: 'What happened, and what did you expect?', FEATURE: 'What should it do, and how would it help you?', SUPPORT: 'What are you trying to do and where are you stuck?', GENERAL: 'What you liked or what to improve', CAMPAIGN_ISSUE: 'What is wrong with this listing?' },
+    ratingOptional: 'Satisfaction (optional)', contextNote: 'We attach only the page you are on — no personal data, passwords or cookies.',
+    sent: 'Sent', sentBody: 'Follow replies in “My requests”', view: 'View', myRequests: 'My requests', myRequestsSub: 'Feedback and help requests you sent, with the team’s replies',
+    newRequest: 'New request', empty: 'No requests yet', emptyBody: 'Report a problem, suggest an idea or ask for help any time.',
+    status: { NEW: 'Received', TRIAGED: 'Triaged', IN_PROGRESS: 'In progress', WAITING_USER: 'Waiting for you', RESOLVED: 'Resolved', CLOSED: 'Closed' },
+    you: 'You', team: 'Plannity team', reply: 'Reply', replyPh: 'Write to the team…', replied: 'Message sent', closedNote: 'This request is closed. If you still need help, send a new one.',
+    updatedAt: 'Last update {date}', back: 'My requests', noTitle: '(no subject)', report: 'Report this campaign', reportSubtitle: 'The team will review it. The listing may be hidden meanwhile; ongoing work is not affected.',
   },
 
   settings: {

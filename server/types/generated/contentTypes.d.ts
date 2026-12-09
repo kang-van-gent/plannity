@@ -1032,6 +1032,9 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
       'api::campboard.campaign'
     > &
       Schema.Attribute.Private;
+    moderationHidden: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    moderationReasonCode: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     publishKey: Schema.Attribute.String &
       Schema.Attribute.Private &
@@ -1850,7 +1853,7 @@ export interface ApiCreditWalletCreditWallet
 export interface ApiFeedbackFeedback extends Struct.CollectionTypeSchema {
   collectionName: 'feedbacks';
   info: {
-    description: 'User feedback, optionally about a content item.';
+    description: 'User feedback and support tickets: bug reports, feature ideas, support requests and campaign issues (type), handled by staff in the /admin console. Older rating-only feedback has no type/status and shows as GENERAL / NEW.';
     displayName: 'Feedback';
     pluralName: 'feedbacks';
     singularName: 'feedback';
@@ -1859,14 +1862,23 @@ export interface ApiFeedbackFeedback extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    assignedStaffId: Schema.Attribute.String;
+    campaign: Schema.Attribute.Relation<'manyToOne', 'api::campboard.campaign'>;
+    closedAt: Schema.Attribute.DateTime;
     comment: Schema.Attribute.Text &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 2000;
       }>;
     content: Schema.Attribute.Relation<'manyToOne', 'api::content.content'>;
+    contextRef: Schema.Attribute.JSON;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    description: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 5000;
+      }>;
+    lastActivityAt: Schema.Attribute.DateTime;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1877,9 +1889,12 @@ export interface ApiFeedbackFeedback extends Struct.CollectionTypeSchema {
       'manyToOne',
       'plugin::users-permissions.user'
     >;
+    priority: Schema.Attribute.Enumeration<
+      ['LOW', 'NORMAL', 'HIGH', 'URGENT']
+    > &
+      Schema.Attribute.DefaultTo<'NORMAL'>;
     publishedAt: Schema.Attribute.DateTime;
     rating: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
       Schema.Attribute.SetMinMax<
         {
           max: 5;
@@ -1887,9 +1902,75 @@ export interface ApiFeedbackFeedback extends Struct.CollectionTypeSchema {
         },
         number
       >;
+    route: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    status: Schema.Attribute.Enumeration<
+      ['NEW', 'TRIAGED', 'IN_PROGRESS', 'WAITING_USER', 'RESOLVED', 'CLOSED']
+    > &
+      Schema.Attribute.DefaultTo<'NEW'>;
+    subject: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    tags: Schema.Attribute.JSON;
+    type: Schema.Attribute.Enumeration<
+      ['BUG', 'FEATURE', 'GENERAL', 'SUPPORT', 'CAMPAIGN_ISSUE']
+    > &
+      Schema.Attribute.DefaultTo<'GENERAL'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiFeedbackFeedbackReply extends Struct.CollectionTypeSchema {
+  collectionName: 'feedback_replies';
+  info: {
+    description: 'Thread on a feedback ticket. USER_VISIBLE replies are shown to the user in My Feedback; INTERNAL notes are staff-only and never sent to the user.';
+    displayName: 'Feedback reply';
+    pluralName: 'feedback-replies';
+    singularName: 'feedback-reply';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    author: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    authorRole: Schema.Attribute.Enumeration<['USER', 'STAFF']> &
+      Schema.Attribute.Required;
+    body: Schema.Attribute.Text &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 4000;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    feedback: Schema.Attribute.Relation<'manyToOne', 'api::feedback.feedback'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::feedback.feedback-reply'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['USER_VISIBLE', 'INTERNAL']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'USER_VISIBLE'>;
   };
 }
 
@@ -2948,6 +3029,56 @@ export interface ApiPaymentOrderPaymentOrder
   };
 }
 
+export interface ApiPlatformAdminAudit extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_admin_audits';
+  info: {
+    description: 'Append-only record of staff actions in the /admin console (decisions, suspensions, staff grants, sensitive reads, reconciliations, replays). The database refuses edits and deletes. Holds no secrets, slips, evidence or message bodies.';
+    displayName: 'Platform \u00B7 Admin audit';
+    pluralName: 'admin-audits';
+    singularName: 'admin-audit';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    action: Schema.Attribute.String & Schema.Attribute.Required;
+    actorUserId: Schema.Attribute.String & Schema.Attribute.Required;
+    caseId: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    idempotencyKey: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.admin-audit'
+    > &
+      Schema.Attribute.Private;
+    occurredAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    permission: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    reasonCode: Schema.Attribute.String;
+    requestId: Schema.Attribute.String;
+    result: Schema.Attribute.JSON;
+    sanitizedDiff: Schema.Attribute.JSON;
+    staffRole: Schema.Attribute.String;
+    targetId: Schema.Attribute.String;
+    targetType: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiPlatformConsumerReceipt
   extends Struct.CollectionTypeSchema {
   collectionName: 'platform_consumer_receipts';
@@ -3102,6 +3233,151 @@ export interface ApiPlatformPlatformStaff extends Struct.CollectionTypeSchema {
       Schema.Attribute.Required &
       Schema.Attribute.Unique;
     version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiPlatformReviewCase extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_review_cases';
+  info: {
+    description: 'Work queue pointer for staff review. Not the source of truth: the subject (creator profile, social account, brand, campaign, dispute, payment order) keeps its own status. One case per (caseType, subjectId, reviewCycle).';
+    displayName: 'Platform \u00B7 Review case';
+    pluralName: 'review-cases';
+    singularName: 'review-case';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    assignedStaffId: Schema.Attribute.String;
+    assignedUntil: Schema.Attribute.DateTime;
+    brandId: Schema.Attribute.String;
+    caseKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    caseType: Schema.Attribute.Enumeration<
+      [
+        'IDENTITY',
+        'SOCIAL',
+        'BUSINESS',
+        'CAMPAIGN_REPORT',
+        'DISPUTE',
+        'PAYMENT_EXCEPTION',
+        'CHAT_REPORT',
+      ]
+    > &
+      Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    lastEventId: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.review-case'
+    > &
+      Schema.Attribute.Private;
+    openedAt: Schema.Attribute.DateTime;
+    priority: Schema.Attribute.Enumeration<
+      ['LOW', 'NORMAL', 'HIGH', 'URGENT']
+    > &
+      Schema.Attribute.DefaultTo<'NORMAL'>;
+    publishedAt: Schema.Attribute.DateTime;
+    reportCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    resolvedAt: Schema.Attribute.DateTime;
+    reviewCycle: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    sourceVersion: Schema.Attribute.String;
+    status: Schema.Attribute.Enumeration<
+      [
+        'OPEN',
+        'IN_REVIEW',
+        'NEEDS_INFORMATION',
+        'ESCALATED',
+        'PENDING_ACTION',
+        'RESOLVED',
+        'REJECTED',
+        'CLOSED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    subjectId: Schema.Attribute.String & Schema.Attribute.Required;
+    subjectType: Schema.Attribute.String & Schema.Attribute.Required;
+    subjectUserId: Schema.Attribute.String;
+    title: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiPlatformReviewDecision extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_review_decisions';
+  info: {
+    description: 'One row per staff decision on a review case (approve, reject, request changes, escalate, close, reopen). Append-only.';
+    displayName: 'Platform \u00B7 Review decision';
+    pluralName: 'review-decisions';
+    singularName: 'review-decision';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    action: Schema.Attribute.Enumeration<
+      [
+        'APPROVE',
+        'REJECT',
+        'REQUEST_CHANGES',
+        'ESCALATE',
+        'CLOSE',
+        'REOPEN',
+        'HIDE_LISTING',
+        'RESTORE_LISTING',
+        'RECORD_OUTCOME',
+      ]
+    > &
+      Schema.Attribute.Required;
+    actorUserId: Schema.Attribute.String & Schema.Attribute.Required;
+    case: Schema.Attribute.Relation<'manyToOne', 'api::platform.review-case'>;
+    caseKey: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    idempotencyKey: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.review-decision'
+    > &
+      Schema.Attribute.Private;
+    occurredAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    privateNote: Schema.Attribute.Text &
+      Schema.Attribute.Private &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 2000;
+      }>;
+    publicReason: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    reasonCode: Schema.Attribute.String & Schema.Attribute.Required;
+    sourceVersion: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -4249,6 +4525,7 @@ declare module '@strapi/strapi' {
       'api::credit-ledger.credit-ledger': ApiCreditLedgerCreditLedger;
       'api::credit-wallet.credit-wallet': ApiCreditWalletCreditWallet;
       'api::feedback.feedback': ApiFeedbackFeedback;
+      'api::feedback.feedback-reply': ApiFeedbackFeedbackReply;
       'api::generation-item.generation-item': ApiGenerationItemGenerationItem;
       'api::generation-job.generation-job': ApiGenerationJobGenerationJob;
       'api::holiday.holiday': ApiHolidayHoliday;
@@ -4266,9 +4543,12 @@ declare module '@strapi/strapi' {
       'api::payment-claim.payment-claim': ApiPaymentClaimPaymentClaim;
       'api::payment-event.payment-event': ApiPaymentEventPaymentEvent;
       'api::payment-order.payment-order': ApiPaymentOrderPaymentOrder;
+      'api::platform.admin-audit': ApiPlatformAdminAudit;
       'api::platform.consumer-receipt': ApiPlatformConsumerReceipt;
       'api::platform.domain-outbox': ApiPlatformDomainOutbox;
       'api::platform.platform-staff': ApiPlatformPlatformStaff;
+      'api::platform.review-case': ApiPlatformReviewCase;
+      'api::platform.review-decision': ApiPlatformReviewDecision;
       'api::promotion-inquiry.promotion-inquiry': ApiPromotionInquiryPromotionInquiry;
       'api::publish-destination.publish-destination': ApiPublishDestinationPublishDestination;
       'api::site-setting.site-setting': ApiSiteSettingSiteSetting;

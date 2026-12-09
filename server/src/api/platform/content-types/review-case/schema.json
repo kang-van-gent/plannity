@@ -1,0 +1,111 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_review_cases",
+  "info": {
+    "singularName": "review-case",
+    "pluralName": "review-cases",
+    "displayName": "Platform \u00b7 Review case",
+    "description": "Work queue pointer for staff review. Not the source of truth: the subject (creator profile, social account, brand, campaign, dispute, payment order) keeps its own status. One case per (caseType, subjectId, reviewCycle)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "caseType": {
+      "type": "enumeration",
+      "enum": [
+        "IDENTITY",
+        "SOCIAL",
+        "BUSINESS",
+        "CAMPAIGN_REPORT",
+        "DISPUTE",
+        "PAYMENT_EXCEPTION",
+        "CHAT_REPORT"
+      ],
+      "required": true
+    },
+    "subjectType": {
+      "type": "string",
+      "required": true
+    },
+    "subjectId": {
+      "type": "string",
+      "required": true
+    },
+    "reviewCycle": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    },
+    "caseKey": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "OPEN",
+        "IN_REVIEW",
+        "NEEDS_INFORMATION",
+        "ESCALATED",
+        "PENDING_ACTION",
+        "RESOLVED",
+        "REJECTED",
+        "CLOSED"
+      ],
+      "default": "OPEN",
+      "required": true
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": [
+        "LOW",
+        "NORMAL",
+        "HIGH",
+        "URGENT"
+      ],
+      "default": "NORMAL"
+    },
+    "subjectUserId": {
+      "type": "string"
+    },
+    "brandId": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "reportCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "assignedStaffId": {
+      "type": "string"
+    },
+    "assignedUntil": {
+      "type": "datetime"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "sourceVersion": {
+      "type": "string"
+    },
+    "openedAt": {
+      "type": "datetime"
+    },
+    "resolvedAt": {
+      "type": "datetime"
+    },
+    "lastEventId": {
+      "type": "string"
+    }
+  }
+}

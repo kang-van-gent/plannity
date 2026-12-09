@@ -94,6 +94,48 @@ Shared by the admin console, rewards, notifications and chat (`00-shared-integra
 
 Tables (Content Manager → *Platform · …*): `platform_domain_outbox`, `platform_consumer_receipts`, `platform_staff`. Unique indexes on event id, receipt key and staff user are created at boot. Tests: `node --test test/platform.test.js`.
 
+## Staff console (`/admin`)
+
+Platform operations for Plannity staff (`01-super-admin-panel.md`): review queue, users and brands, CampBoard reports and disputes, feedback and support, billing exceptions, audit log and staff. It is separate from the Strapi admin panel and from brand roles.
+
+**Turn it on:** Content Manager → App settings → `platformAdminEnabled` (fallback: `PLATFORM_ADMIN_ENABLED=true`). While it is off, every `/api/admin/*` route answers 404, and user feedback keeps working.
+
+**First staff member** (there is no sign-up path for staff):
+
+```bash
+npm run staff -- grant you@example.com SUPER_ADMIN --operator your-name   # account must exist with a confirmed email
+npm run staff -- list
+npm run staff -- revoke someone@example.com --operator your-name
+npm run staff -- reset-mfa someone@example.com --operator your-name
+```
+
+Then the person opens `/admin` in the app, sets up an authenticator app (TOTP) and saves the 10 one-time recovery codes. Each visit unlocks a 30-minute staff session. Suspending users, billing reconciliation, staff changes, viewing restricted evidence and event replay also need a code from the last 5 minutes.
+
+| Role | Can |
+|---|---|
+| SUPER_ADMIN | Everything below, plus staff management, audit, sensitive evidence and event replay |
+| MODERATOR | Identity, social, business verification; campaign reports; disputes |
+| SUPPORT | Feedback and support tickets; user and brand lookup |
+| FINANCE_REVIEWER | Payment exceptions (reconcile through the transfer-claim path) |
+| GROWTH_MANAGER | Rewards (slot only until the rewards module ships) |
+
+How it works:
+- **Access:** user JWT + active `platform_staff` row + MFA session token (HttpOnly cookie in the Nuxt BFF, sent as `x-staff-session` on `admin/*` calls only) + role permission + step-up where needed. Any role change, revocation or MFA reset bumps `sessionEpoch`, which ends that person's console session at once. Nobody can change their own role, and the last active super admin cannot be removed.
+- **Review queue:** `platform_review_cases` only points at the real record (creator profile, social account, brand, campaign, dispute, payment order). Cases open from outbox events (`verification.requested`, `campaign.reported`, `campaign.dispute.opened`, `billing.purchase.review_requested`) and from a reconcile scan every 10 minutes. One case per `(caseType, subjectId, reviewCycle)`. A decision needs the case version and the submission version, and commits together with the change to the record, the decision row, the audit row and the canonical event. Staff cannot decide cases about themselves or their own brand or order.
+- **Payment exceptions** are never approved from the queue. `/admin/billing` claims the bank transfer through `payment_claims` (one transfer pays one order), then marks the order paid; the existing paid → fulfil hook delivers it once.
+- **Campaign reports** come in as `CAMPAIGN_ISSUE` feedback. Hiding a listing (`moderationHidden`) only removes it from discovery; assignments, the workroom and payment obligations are untouched.
+- **Feedback:** the old `POST /feedbacks` rating payload still works. Older rows were backfilled to `GENERAL` / `NEW`. Users see their own tickets and `USER_VISIBLE` replies only; internal notes are never serialized to them.
+- **Audit:** `platform_admin_audits` and `platform_review_decisions` are append-only; a database trigger refuses `UPDATE` and `DELETE`.
+
+Tests: `node --test test/platform-admin.test.js` (unit). End-to-end (local only; it changes the `*.test` accounts' staff and verification state and creates test orders):
+
+```bash
+PLATFORM_ADMIN_ENABLED=true CAMPBOARD_ENABLED=true PORT=1338 npm run start
+PLATFORM_IT_API=http://localhost:1338/api node --test test/platform-admin.integration.test.js
+```
+
+Rollback: switch `platformAdminEnabled` off. The tables are additive. With the console off, verification can still be done in the Strapi admin as before, and feedback submissions are kept.
+
 ## Media library storage (Backblaze B2)
 
 Spec: `plannity-context-backblaze-b2.md` (quota policy: its Appendix A). Code: `src/services/media/`, routes in `src/api/media/`. Brand library images go **directly from the browser to a private bucket**: no image bytes pass through Nuxt or Strapi. They are verified, then shown and downloaded only through URLs that expire after 5 minutes. Existing post images, logos, avatars and payment slips are unchanged; they still use Strapi's upload plugin. Migrating them is a separate branch.
