@@ -639,6 +639,8 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 40;
       }>;
+    notificationsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     paymentOrderTtlMinutes: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -681,6 +683,8 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
         maxLength: 63;
       }>;
     r2SecretAccessKey: Schema.Attribute.Text & Schema.Attribute.Private;
+    realtimeEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     receiverAccountNumber: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 20;
@@ -2762,6 +2766,221 @@ export interface ApiMediaStorageLedger extends Struct.CollectionTypeSchema {
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     usedDelta: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+  };
+}
+
+export interface ApiNotificationNotification
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'ntf_notifications';
+  info: {
+    description: 'In-app notice for one user (03-notifications.md \u00A75). Safe params only; links resolved at read time.';
+    displayName: 'Notification';
+    pluralName: 'notifications';
+    singularName: 'notification';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    category: Schema.Attribute.Enumeration<
+      [
+        'ACCOUNT',
+        'TEAM',
+        'CONTENT',
+        'CAMPBOARD',
+        'BILLING',
+        'REWARDS',
+        'FEEDBACK',
+        'REMINDERS',
+      ]
+    > &
+      Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    essential: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    groupKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    hiddenAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::notification.notification'
+    > &
+      Schema.Attribute.Private;
+    priority: Schema.Attribute.Enumeration<['LOW', 'NORMAL', 'HIGH']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NORMAL'>;
+    publishedAt: Schema.Attribute.DateTime;
+    readAt: Schema.Attribute.DateTime;
+    resourceId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    resourceType: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    safeParams: Schema.Attribute.JSON;
+    semanticKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    sourceEventId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    templateKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    templateVersion: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    userSemanticKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 250;
+      }>;
+  };
+}
+
+export interface ApiNotificationNotificationPreference
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'ntf_preferences';
+  info: {
+    description: 'One row per user: category/channel toggles, digest mode, quiet hours.';
+    displayName: 'Notification Preference';
+    pluralName: 'notification-preferences';
+    singularName: 'notification-preference';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    categories: Schema.Attribute.JSON;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    digestMode: Schema.Attribute.Enumeration<['OFF', 'DAILY', 'WEEKLY']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OFF'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::notification.notification-preference'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    quietEnd: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 5;
+      }>;
+    quietStart: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 5;
+      }>;
+    timezone: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }> &
+      Schema.Attribute.DefaultTo<'Asia/Bangkok'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiNotificationNotificationReminder
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'ntf_reminders';
+  info: {
+    description: 'Deadline reminder job. Unique per (source, version, kind, recipient); revalidated before sending.';
+    displayName: 'Notification Reminder';
+    pluralName: 'notification-reminders';
+    singularName: 'notification-reminder';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dueAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    kind: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    leaseUntil: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::notification.notification-reminder'
+    > &
+      Schema.Attribute.Private;
+    processedAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    recipientId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    reminderKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 250;
+      }>;
+    skipReason: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    sourceId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    sourceType: Schema.Attribute.Enumeration<
+      ['OFFER', 'DELIVERABLE', 'PAYMENT', 'REWARD_GRANT', 'CREDIT_LOT']
+    > &
+      Schema.Attribute.Required;
+    sourceVersion: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    state: Schema.Attribute.Enumeration<
+      ['PENDING', 'SENT', 'SKIPPED', 'CANCELLED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -5267,6 +5486,9 @@ declare module '@strapi/strapi' {
       'api::media.storage-grant': ApiMediaStorageGrant;
       'api::media.storage-job': ApiMediaStorageJob;
       'api::media.storage-ledger': ApiMediaStorageLedger;
+      'api::notification.notification': ApiNotificationNotification;
+      'api::notification.notification-preference': ApiNotificationNotificationPreference;
+      'api::notification.notification-reminder': ApiNotificationNotificationReminder;
       'api::payment-attempt.payment-attempt': ApiPaymentAttemptPaymentAttempt;
       'api::payment-claim.payment-claim': ApiPaymentClaimPaymentClaim;
       'api::payment-event.payment-event': ApiPaymentEventPaymentEvent;

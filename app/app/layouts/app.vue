@@ -19,7 +19,10 @@ useSeoMeta({ robots: 'noindex, nofollow' })
 const fontSize = useFontSize()
 useHead({ htmlAttrs: { 'data-font-size': computed(() => (fontSize.pref.value === 'md' ? undefined : fontSize.pref.value)) } })
 
+const notifications = useNotifications()
+onBeforeUnmount(() => notifications.stop())
 onMounted(async () => {
+  watch(notifications.enabled, (on) => (on ? notifications.start() : notifications.stop()), { immediate: true })
   refresh()
   try { await brands.load() } catch (e) { notify.fromError(e, { retry: () => brands.load(true) }) }
   // Keep lock state current: check end dates every 30s, and re-read brands when the tab regains focus.
@@ -67,6 +70,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
           <NuxtLink to="/app" class="hidden shrink-0 sm:flex lg:hidden" aria-label="Plannity"><AppLogo variant="mark" eager class="h-8" /></NuxtLink>
           <AppBrandSwitcher class="min-w-0 flex-1 sm:flex-none" />
           <div class="ml-auto flex shrink-0 items-center gap-2">
+            <AppNotificationBell />
             <AppCreditPill />
             <div class="hidden sm:block"><LocaleSwitch /></div>
             <div class="hidden sm:block"><ThemeToggle /></div>

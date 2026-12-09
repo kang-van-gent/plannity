@@ -2,12 +2,14 @@ import type { Messages } from './th'
 import cb from './campboard.en'
 import adm from './admin.en'
 import rw from './rewards.en'
+import nt from './notifications.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
   cb,
   adm,
   rw,
+  nt,
   filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 

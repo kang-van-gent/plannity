@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Camera, Database, Eye, EyeOff, KeyRound, LoaderCircle, Mail, Monitor, Moon, Palette, Pencil, RotateCcw, ShieldAlert, Sun, Trash2, User as UserIcon } from '@lucide/vue'
+import { Bell, Camera, ChevronRight, Database, Eye, EyeOff, KeyRound, LoaderCircle, Mail, Monitor, Moon, Palette, Pencil, RotateCcw, ShieldAlert, Sun, Trash2, User as UserIcon } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import type { NoticeType } from '~/composables/useNotify'
 import type { ThemePref } from '~/composables/useTheme'
 import type { FontSizePref } from '~/composables/useFontSize'
 import { mockAdmin, type MockConfig } from '~/services/api/mock'
+
+const notificationsOn = computed(() => useNotifications().enabled.value)
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale, setLocale } = useLocale()
@@ -215,6 +217,12 @@ async function requestDeletion() {
 
     <!-- Media storage (as the owner of brands) -->
     <MediaAccountStorage />
+
+    <NuxtLink v-if="notificationsOn" v-anim to="/app/settings/notifications" class="card card-pad mt-5 flex items-center gap-3 transition hover:border-brand-300">
+      <Bell class="size-5 text-brand-500" />
+      <span class="min-w-0 flex-1"><span class="block font-display text-lg font-bold">{{ t('nt.prefs.title') }}</span><span class="block text-sm text-muted">{{ t('nt.prefs.subtitle') }}</span></span>
+      <ChevronRight class="size-5 text-muted" />
+    </NuxtLink>
 
     <section v-anim class="card card-pad mt-5 space-y-4">
       <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Palette class="size-5 text-pink" />{{ t('settings.appearance') }}</h2>

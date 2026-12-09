@@ -2,5 +2,5 @@
 // reads useFeatures(). Server-rendered once, then reused in the browser.
 export default defineNuxtPlugin(async () => {
   const remote = useState<RemoteFeatures | null>('remote-features', () => null)
-  if (!remote.value) remote.value = await $fetch<RemoteFeatures>('/api/features').catch(() => ({ campboard: false, rewards: false, referrals: false }))
+  if (!remote.value) remote.value = await $fetch<RemoteFeatures>('/api/features').catch(() => ({ campboard: false, rewards: false, referrals: false, notifications: false, realtime: false }))
 })

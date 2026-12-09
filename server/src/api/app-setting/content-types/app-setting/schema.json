@@ -323,6 +323,16 @@
     "rewardReferralsEnabled": {
       "type": "boolean",
       "description": "REWARD_REFERRALS_ENABLED. Invite & Earn: referral codes at sign-up and referral rewards (needs rewardsEnabled and a published referral program). Off = codes are not attached and no new referral rewards are given. Empty = .env (off)."
+    },
+    "notificationsEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Notification Center: in-app inbox, bell, settings, reminders (03-notifications.md). Off = no new notices are created."
+    },
+    "realtimeEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Realtime gateway (WebSocket /realtime) for instant inbox updates. Off = the app polls every 45 s instead."
     }
   }
 }

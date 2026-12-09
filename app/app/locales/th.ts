@@ -2,11 +2,13 @@
 import cb from './campboard.th'
 import adm from './admin.th'
 import rw from './rewards.th'
+import nt from './notifications.th'
 
 const th = {
   cb,
   adm,
   rw,
+  nt,
   filters: { title: 'ตัวกรอง', open: 'ตัวกรอง ({n} ที่ใช้อยู่)', clearAll: 'ล้างทั้งหมด', clearN: 'ล้างตัวกรอง ({n})', removeOne: 'เอาตัวกรอง {label} ออก', done: 'เสร็จ', showResults: 'ดู {n} รายการ', sort: 'เรียงตาม', platform: 'แพลตฟอร์ม', status: 'สถานะ', dates: 'ช่วงวันที่' },
   brand: { tagline: 'Less planning. More creating.' },
 

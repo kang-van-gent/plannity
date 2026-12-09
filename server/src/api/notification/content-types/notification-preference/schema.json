@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "ntf_preferences",
+  "info": {
+    "singularName": "notification-preference",
+    "pluralName": "notification-preferences",
+    "displayName": "Notification Preference",
+    "description": "One row per user: category/channel toggles, digest mode, quiet hours."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "userId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true,
+      "unique": true
+    },
+    "categories": {
+      "type": "json"
+    },
+    "digestMode": {
+      "type": "enumeration",
+      "enum": [
+        "OFF",
+        "DAILY",
+        "WEEKLY"
+      ],
+      "required": true,
+      "default": "OFF"
+    },
+    "quietStart": {
+      "type": "string",
+      "maxLength": 5
+    },
+    "quietEnd": {
+      "type": "string",
+      "maxLength": 5
+    },
+    "timezone": {
+      "type": "string",
+      "maxLength": 60,
+      "default": "Asia/Bangkok"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}
