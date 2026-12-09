@@ -1,0 +1,78 @@
+{
+  "kind": "collectionType",
+  "collectionName": "ntf_reminders",
+  "info": {
+    "singularName": "notification-reminder",
+    "pluralName": "notification-reminders",
+    "displayName": "Notification Reminder",
+    "description": "Deadline reminder job. Unique per (source, version, kind, recipient); revalidated before sending."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "reminderKey": {
+      "type": "string",
+      "maxLength": 250,
+      "required": true,
+      "unique": true
+    },
+    "sourceType": {
+      "type": "enumeration",
+      "enum": [
+        "OFFER",
+        "DELIVERABLE",
+        "PAYMENT",
+        "REWARD_GRANT",
+        "CREDIT_LOT"
+      ],
+      "required": true
+    },
+    "sourceId": {
+      "type": "string",
+      "maxLength": 120,
+      "required": true
+    },
+    "sourceVersion": {
+      "type": "string",
+      "maxLength": 80,
+      "required": true
+    },
+    "recipientId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "kind": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "dueAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "SENT",
+        "SKIPPED",
+        "CANCELLED"
+      ],
+      "required": true,
+      "default": "PENDING"
+    },
+    "leaseUntil": {
+      "type": "datetime"
+    },
+    "skipReason": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "processedAt": {
+      "type": "datetime"
+    }
+  }
+}

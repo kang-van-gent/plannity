@@ -15,6 +15,11 @@ const UID = {
   campaign: 'api::campboard.campaign',
   assignment: 'api::campboard.campaign-assignment',
   feedback: 'api::feedback.feedback',
+  invitation: 'api::brand-invitation.brand-invitation',
+  application: 'api::campboard.campaign-application',
+  profile: 'api::campboard.creator-profile',
+  order: 'api::payment-order.payment-order',
+  grant: 'api::reward.reward-grant',
 };
 
 async function brandPerm(strapi, userId, brandId, perm) {
@@ -45,6 +50,38 @@ const RESOLVERS = {
   async feedback(strapi, actor, id) {
     const row = await strapi.documents(UID.feedback).findOne({ documentId: id, fields: ['documentId'], populate: { owner: { fields: ['id'] } } });
     return row?.owner?.id === actor.id ? `/app/feedback/${id}` : null;
+  },
+  /** The team page of a brand the actor still belongs to. */
+  async team(strapi, actor, id) {
+    return (await brandPerm(strapi, actor.id, id, 'member.read')) ? `/app/brands/${id}/team` : null;
+  },
+  /** A still-pending invitation addressed to the actor's email: answered from the brands page banner. */
+  async invitation(strapi, actor, id) {
+    const inv = await strapi.documents(UID.invitation).findOne({ documentId: id, fields: ['email', 'status', 'expiresAt'] });
+    if (!inv || inv.status !== 'pending' || new Date(inv.expiresAt) < new Date()) return null;
+    const u = await strapi.db.query('plugin::users-permissions.user').findOne({ where: { id: actor.id }, select: ['email'] });
+    return u?.email && u.email.toLowerCase() === String(inv.email).toLowerCase() ? '/app/brands' : null;
+  },
+  /** Creator side of a campaign: open while listed, or while the actor has an application on it. */
+  async listing(strapi, actor, id) {
+    const c = await strapi.documents(UID.campaign).findOne({ documentId: id, fields: ['lifecycle', 'moderationHidden'] });
+    if (!c) return null;
+    if (['RECRUITING', 'ACTIVE'].includes(c.lifecycle) && !c.moderationHidden) return `/app/campboard/${id}`;
+    const mine = await strapi.documents(UID.application).findFirst({ filters: { campaign: { documentId: id }, profile: { user: { id: actor.id } } }, fields: ['id'] });
+    return mine ? `/app/campboard/${id}` : null;
+  },
+  async creator_profile(strapi, actor, id) {
+    const p = await strapi.documents(UID.profile).findOne({ documentId: id, fields: ['documentId'], populate: { user: { fields: ['id'] } } });
+    return p?.user?.id === actor.id ? '/app/creator/profile' : null;
+  },
+  async order(strapi, actor, id) {
+    const o = await strapi.documents(UID.order).findOne({ documentId: id, fields: ['kind'], populate: { user: { fields: ['id'] } } });
+    if (o?.user?.id !== actor.id) return null;
+    return !o.kind || o.kind === 'credits' ? '/app/credits' : '/app/plan';
+  },
+  async reward(strapi, actor, id) {
+    const g = await strapi.documents(UID.grant).findOne({ documentId: id, fields: ['beneficiaryId'] });
+    return g && String(g.beneficiaryId) === String(actor.id) ? '/app/rewards?tab=my-rewards' : null;
   },
 };
 

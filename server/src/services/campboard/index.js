@@ -60,6 +60,9 @@ module.exports = ({ strapi }) => {
   const docs = (uid) => strapi.documents(uid);
   const many = (uid, filters, extra = {}) => docs(uid).findMany({ filters, limit: 5000, ...extra });
   const today = () => R.todayBangkok();
+  // Domain facts (00-shared-integration-contract.md §3): written in the same transaction as the change.
+  const fact = (input) => require('../../platform/facts').fact(strapi, input);
+  const offerIdOf = (appId, number) => `${appId}#${n(number) || 1}`;
 
   // ------------------------------------------------------------ locking & transactions
   const isPg = () => strapi.db.config.connection.client === 'postgres';
@@ -251,9 +254,10 @@ module.exports = ({ strapi }) => {
     const expired = await many(APP, { offerStatus: 'PENDING', offerExpiresAt: { $lte: nowISO() } }, { fields: ['documentId'], populate: { campaign: { fields: ['documentId'] } } });
     for (const row of expired) {
       await tx([`campaign:${row.campaign?.documentId}`, `application:${row.documentId}`], async () => {
-        const a = await docs(APP).findOne({ documentId: row.documentId, fields: ['status', 'version', 'offerStatus', 'offerExpiresAt'] });
+        const a = await docs(APP).findOne({ documentId: row.documentId, fields: ['status', 'version', 'offerStatus', 'offerExpiresAt', 'offerNumber'] });
         if (a?.offerStatus !== 'PENDING' || new Date(a.offerExpiresAt) > new Date()) return;
         await docs(APP).update({ documentId: row.documentId, data: { offerStatus: 'EXPIRED', offerRespondedAt: a.offerExpiresAt, ...(a.status === 'OFFERED' ? { status: 'OFFER_EXPIRED' } : {}), version: n(a.version) + 1 } });
+        await fact({ type: 'campaign.offer.expired', aggregateType: 'campaign_application', aggregateId: row.documentId, aggregateVersion: n(a.version) + 1, data: { offerId: offerIdOf(row.documentId, a.offerNumber), applicationId: row.documentId, campaignId: row.campaign?.documentId } });
       });
     }
   }
@@ -301,12 +305,54 @@ module.exports = ({ strapi }) => {
     const first = await assignmentAccess(user, docId, need, perm);
     return tx([lockCampaign ? `campaign:${first.a.campaign.documentId}` : null, `assignment:${docId}`], async () => {
       const { a, role } = await assignmentAccess(user, docId, need, perm);
+      const seen = a.events.length;
       const data = (await fn(a, role)) ?? {};
       await docs(ASG).update({ documentId: docId, data: { deliverables: a.deliverables, amendments: a.amendments, events: a.events, ...data, version: n(a.version) + 1 } });
+      for (const ev of a.events.slice(seen)) await timelineFact(a, ev, user);
       return role;
     });
   }
   const closedAsg = (a) => !!(a.completedAt || a.cancelledAt);
+  /**
+   * Assignment timeline entry → canonical domain fact (ids only; never comments, amounts or
+   * addresses). Disputes are emitted by the dispute row itself (platform producers), so not here.
+   */
+  async function timelineFact(a, ev, user) {
+    const p = ev.params ?? {};
+    const base = { aggregateType: 'campaign_assignment', aggregateId: a.documentId, aggregateVersion: n(a.version) + 1, actorUserId: user?.id, brandId: a.brand?.documentId };
+    const asg = { assignmentId: a.documentId };
+    const deliverable = (type) => {
+      const d = a.deliverables.find((x) => x.ordinal === p.n);
+      if (!d) return null;
+      const rev = d.revisions?.length ? d.revisions[d.revisions.length - 1] : null;
+      return { ...base, type, data: { ...asg, deliverableId: d.id, revisionId: `${d.id}.r${rev?.revisionNumber ?? p.rev ?? 0}`, ordinal: d.ordinal } };
+    };
+    const lastAmendment = () => a.amendments?.[a.amendments.length - 1];
+    let input = null;
+    switch (ev.type) {
+      case 'address_shared': input = { ...base, type: 'campaign.shipping.changed', data: { ...asg, state: 'ADDRESS_SHARED' } }; break;
+      case 'shipped': input = { ...base, type: 'campaign.shipping.changed', data: { ...asg, state: 'SHIPPED' } }; break;
+      case 'received': input = { ...base, type: 'campaign.shipping.changed', data: { ...asg, state: 'RECEIVED' } }; break;
+      case 'draft_submitted': input = deliverable('campaign.deliverable.submitted'); break;
+      case 'posted': input = deliverable('campaign.deliverable.submitted'); if (input) input.data.revisionId = `${input.data.deliverableId}.post`; break;
+      case 'revision_requested': input = deliverable('campaign.deliverable.revision_requested'); break;
+      case 'draft_approved': input = deliverable('campaign.deliverable.approved'); break;
+      case 'delivery_accepted': input = deliverable('campaign.deliverable.accepted'); break;
+      case 'payment_reported': case 'payment_confirmed': case 'payment_disputed': {
+        const paymentId = a.factRef?.paymentId;
+        const type = { payment_reported: 'campaign.payment.submitted', payment_confirmed: 'campaign.payment.confirmed', payment_disputed: 'campaign.payment.disputed' }[ev.type];
+        if (paymentId) input = { ...base, type, data: { ...asg, paymentId } };
+        break;
+      }
+      case 'amendment_proposed': { const m = lastAmendment(); if (m) input = { ...base, type: 'campaign.amendment.requested', data: { ...asg, amendmentId: m.id } }; break; }
+      default:
+        if (ev.type.startsWith('amendment_') && a.factRef?.amendmentId) {
+          const m = a.amendments.find((x) => x.id === a.factRef.amendmentId);
+          if (m) input = { ...base, type: 'campaign.amendment.decided', data: { ...asg, amendmentId: m.id, decision: m.status } };
+        }
+    }
+    if (input) await fact(input);
+  }
   /** Adds a timeline entry to `a.events` (saved with the assignment). */
   function pushEvent(a, actor, type, user, params, comment) {
     const actorName = actor === 'system' ? 'Plannity' : actor === 'creator' ? a.profile?.displayName ?? '—' : brandInfo(a.brand).name;
@@ -364,6 +410,7 @@ module.exports = ({ strapi }) => {
       if (!a || closedAsg(a) || a.disputes.some(isOpenDispute) || !a.deliveryAcceptedAt || !settledState(paymentStateOf(a))) return null;
       pushEvent(a, 'system', 'completed');
       await docs(ASG).update({ documentId: docId, data: { completedAt: nowISO(), events: a.events, version: n(a.version) + 1 } });
+      await fact({ type: 'campaign.assignment.completed', aggregateType: 'campaign_assignment', aggregateId: docId, aggregateVersion: n(a.version) + 1, brandId: a.brand?.documentId, data: { assignmentId: docId, campaignId: a.campaign?.documentId } });
       return a.campaign.documentId;
     });
     if (done) await maybeCompleteCampaign(done);
@@ -738,6 +785,7 @@ module.exports = ({ strapi }) => {
           throw e;
         }
         await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'RECRUITING', recruitmentState: 'OPEN', listedAt: nowISO(), feeCredits: R.CONFIG.publishCredits, publishKey: key, version: c.version + 1 } });
+        await fact({ type: 'campaign.published', aggregateType: 'campaign', aggregateId: id, aggregateVersion: c.version + 1, actorUserId: user.id, brandId: c.brand.documentId, data: { campaignId: id } });
         strapi.log.info(`[campboard] campaign ${id} published (${R.CONFIG.publishCredits} credits from user ${ownerId})`);
         return campaignView(await loadCampaign(id), user);
       });
@@ -777,9 +825,12 @@ module.exports = ({ strapi }) => {
         if (c.lifecycle === 'COMPLETED' || c.lifecycle === 'CANCELLED') transition('Already closed');
         // Accepted work is never silently abandoned: those need an agreed cancellation.
         if (await docs(ASG).findFirst({ filters: { campaign: { documentId: id }, completedAt: { $null: true }, cancelledAt: { $null: true } }, fields: ['id'] })) transition('Creators are already working. Agree a cancellation in each assignment first.');
-        for (const a of await many(APP, { campaign: { documentId: id }, status: { $in: ['APPLIED', 'SHORTLISTED', 'OFFERED'] } }, { fields: ['documentId', 'version', 'offerStatus'] })) {
+        const affected = [];
+        for (const a of await many(APP, { campaign: { documentId: id }, status: { $in: ['APPLIED', 'SHORTLISTED', 'OFFERED'] } }, { fields: ['documentId', 'version', 'offerStatus'], populate: { profile: { populate: { user: { fields: ['id'] } } } } })) {
           await docs(APP).update({ documentId: a.documentId, data: { status: 'REJECTED', ...(a.offerStatus === 'PENDING' ? closeOffer('REVOKED') : {}), version: n(a.version) + 1 } });
+          if (a.profile?.user?.id) affected.push(String(a.profile.user.id));
         }
+        await fact({ type: 'campaign.cancelled', aggregateType: 'campaign', aggregateId: id, aggregateVersion: c.version + 1, actorUserId: user.id, brandId: c.brand?.documentId, data: { campaignId: id, affectedUserIds: affected.slice(0, 500) } });
         // No automatic credit refund: reversals are a staff action (spec §9).
         await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'CANCELLED', recruitmentState: 'CLOSED', cancelReason: why, version: c.version + 1 } });
         return campaignView(await loadCampaign(id), user);
@@ -831,6 +882,7 @@ module.exports = ({ strapi }) => {
           campaign: campaignId, profile: profile.documentId, appKey: `${campaignId}:${profile.documentId}`, briefRevision: c.briefRevision, status: 'APPLIED',
           pitch, selectedSocialIds: picked, submittedAt: nowISO(), feeSnapshotCredits: el.feeCredits, offerHistory: [], version: 1,
         } });
+        await fact({ type: 'campaign.application.created', aggregateType: 'campaign_application', aggregateId: a.documentId, aggregateVersion: 1, actorUserId: user.id, brandId: c.brand.documentId, data: { campaignId, applicationId: a.documentId } });
         return applicationView(await loadApp(a.documentId), user);
       });
     },
@@ -853,6 +905,12 @@ module.exports = ({ strapi }) => {
           else invalid({ action: 'invalid' });
         }
         await docs(APP).update({ documentId: id, data: { ...data, version: a.version + 1 } });
+        const appData = { campaignId: c.documentId, applicationId: id };
+        const meta = { aggregateType: 'campaign_application', aggregateId: id, aggregateVersion: a.version + 1, actorUserId: user.id, brandId: c.brand.documentId };
+        if (data.status === 'WITHDRAWN') {
+          await fact({ ...meta, type: 'campaign.application.withdrawn', data: appData });
+          if (a.offerStatus === 'PENDING') await fact({ ...meta, type: 'campaign.offer.declined', data: { ...appData, offerId: offerIdOf(id, a.offerNumber) } });
+        } else await fact({ ...meta, type: 'campaign.application.decided', data: { ...appData, status: data.status } });
         return applicationView(await loadApp(id), user);
       });
     },
@@ -889,6 +947,7 @@ module.exports = ({ strapi }) => {
           offerMessage: message, offerExpiresAt: hoursFromNow(hours), offerCreatedAt: nowISO(), offerRespondedAt: null, offerNumber: n(a.offerNumber) + 1, offerTerms: brief,
           offerHistory: history, version: a.version + 1,
         } });
+        await fact({ type: 'campaign.offer.created', aggregateType: 'campaign_application', aggregateId: applicationId, aggregateVersion: a.version + 1, actorUserId: user.id, brandId: c.brand.documentId, data: { offerId: offerIdOf(applicationId, n(a.offerNumber) + 1), applicationId, campaignId: c.documentId } });
         return applicationView(await loadApp(applicationId), user);
       });
     },
@@ -902,6 +961,7 @@ module.exports = ({ strapi }) => {
           if (!(await can(user, c.brand.documentId, 'campaign.review'))) forbidden();
           if (a.offerStatus !== 'PENDING') transition('This offer is no longer pending');
           await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('REVOKED'), status: 'SHORTLISTED', version: a.version + 1 } });
+          await fact({ type: 'campaign.offer.revoked', aggregateType: 'campaign_application', aggregateId: applicationId, aggregateVersion: a.version + 1, actorUserId: user.id, brandId: c.brand.documentId, data: { offerId: offerIdOf(applicationId, a.offerNumber), applicationId, campaignId: c.documentId } });
         } else {
           if (!mine) forbidden('Only the applicant can answer an offer');
           // Evaluated now, not by a worker: an expired offer can never be accepted.
@@ -909,6 +969,7 @@ module.exports = ({ strapi }) => {
           if (a.offerStatus !== 'PENDING') transition('This offer is no longer pending');
           if (action === 'decline') {
             await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('DECLINED'), status: 'WITHDRAWN', version: a.version + 1 } });
+            await fact({ type: 'campaign.offer.declined', aggregateType: 'campaign_application', aggregateId: applicationId, aggregateVersion: a.version + 1, actorUserId: user.id, brandId: c.brand.documentId, data: { offerId: offerIdOf(applicationId, a.offerNumber), applicationId, campaignId: c.documentId } });
           } else if (action === 'accept') {
             if (c.lifecycle === 'CANCELLED') err(409, 'CAMPAIGN_CLOSED', 'This campaign was cancelled');
             const u = await userBrief(user.id);
@@ -916,6 +977,10 @@ module.exports = ({ strapi }) => {
             // The slot was reserved by this offer; acceptance converts it to committed in this transaction.
             const asg = await createAssignment(a, c, user);
             await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('ACCEPTED'), status: 'ACCEPTED', assignmentId: asg.documentId, version: a.version + 1 } });
+            // offer.accepted is the canonical notice; assignment.created is for chat (workroom) and stats.
+            const meta = { aggregateType: 'campaign_application', aggregateId: applicationId, aggregateVersion: a.version + 1, actorUserId: user.id, brandId: c.brand.documentId };
+            await fact({ ...meta, type: 'campaign.offer.accepted', data: { offerId: offerIdOf(applicationId, a.offerNumber), applicationId, campaignId: c.documentId, assignmentId: asg.documentId } });
+            await fact({ ...meta, type: 'campaign.assignment.created', aggregateType: 'campaign_assignment', aggregateId: asg.documentId, aggregateVersion: 1, data: { assignmentId: asg.documentId, campaignId: c.documentId } });
             const data = { version: c.version + 1 };
             if (c.lifecycle === 'RECRUITING') data.lifecycle = 'ACTIVE';
             if ((await capacity(c.documentId)).committed >= c.slotLimit && c.recruitmentState === 'OPEN') data.recruitmentState = 'CLOSED';
@@ -1053,10 +1118,11 @@ module.exports = ({ strapi }) => {
         if (!R.isDate(input.transferDate) || input.transferDate > today()) invalid({ transferDate: 'invalid_date' });
         const ref = String(input.maskedReference ?? '').trim();
         if (ref && !R.MASKED_REF.test(ref)) invalid({ reference: 'masked' }, 'Use only the last digits of the reference');
-        await docs(PAY).create({ data: {
+        const pay = await docs(PAY).create({ data: {
           assignment: assignmentId, amountSatang: amount, transferDate: input.transferDate, maskedReference: ref, note: R.str(input.note, 300), status: 'SUBMITTED',
           submittedBy: user.id, submittedByName: displayName(user).slice(0, 120), idempotencyKey: key,
         } });
+        a.factRef = { paymentId: pay.documentId }; // in-memory only: names the payment in the domain fact
         pushEvent(a, r, 'payment_reported', user, { amount });
         return {};
       });
@@ -1073,6 +1139,7 @@ module.exports = ({ strapi }) => {
         const text = String(note ?? '').trim().slice(0, 300);
         if (action === 'dispute' && text.length < 5) invalid({ note: 'required' }, 'Say what is wrong');
         await docs(PAY).update({ documentId: paymentId, data: { status: action === 'confirm' ? 'CONFIRMED' : 'DISPUTED', respondedAt: nowISO(), responseNote: text } });
+        a.factRef = { paymentId };
         pushEvent(a, r, action === 'confirm' ? 'payment_confirmed' : 'payment_disputed', user, { amount: p.amountSatang });
         return {};
       });
@@ -1122,6 +1189,7 @@ module.exports = ({ strapi }) => {
           if (action === 'accept') changes = await applyAmendment(a, m);
         } else invalid({ action: 'invalid' });
         m.respondedAt = nowISO();
+        a.factRef = { amendmentId: m.id };
         pushEvent(a, r, `amendment_${m.status.toLowerCase()}`, user, { kind: m.kind });
         campaignDoc = a.campaign.documentId; kind = m.kind;
         return changes;

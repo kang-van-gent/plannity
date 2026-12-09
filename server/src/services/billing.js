@@ -15,7 +15,15 @@ async function fulfillOrder(strapi, orderDocumentId) {
   if (!order || order.status !== 'paid' || !order.user) return false;
   const done = await deliver(strapi, order);
   // Delivered now or earlier (idempotent keys): record it once, so the recovery job stops retrying.
-  if (!order.fulfilledAt) await strapi.documents(ORDER).update({ documentId: order.documentId, data: { fulfilledAt: new Date().toISOString() } });
+  if (!order.fulfilledAt) {
+    // The receipt fact commits with the fulfilledAt mark, so it is emitted exactly once per order.
+    await strapi.db.transaction(async () => {
+      const fresh = await strapi.documents(ORDER).findOne({ documentId: order.documentId, fields: ['fulfilledAt'] });
+      if (fresh?.fulfilledAt) return;
+      await strapi.documents(ORDER).update({ documentId: order.documentId, data: { fulfilledAt: new Date().toISOString() } });
+      await require('../platform/facts').fact(strapi, { type: 'billing.purchase.fulfilled', aggregateType: 'payment_order', aggregateId: order.documentId, data: { orderId: order.documentId, billingOwnerId: String(order.user.id), kind: order.kind || 'credits' } });
+    });
+  }
   return done;
 }
 

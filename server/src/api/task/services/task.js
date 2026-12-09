@@ -14,9 +14,12 @@
 const { roleFor, MEMBERSHIP } = require('../../../utils/brand-access');
 const { brandFeatures } = require('../../../services/entitlements');
 const { record } = require('../../../services/activity');
+const { fact } = require('../../../platform/facts');
 const R = require('../../../utils/task-rules');
 
 const TASK = 'api::task.task';
+/** Task timeline action → canonical content fact. */
+const TASK_FACTS = { assigned: 'content.task.assigned', reassigned: 'content.task.assigned', submit: 'content.review.requested', approve: 'content.review.decided', request_changes: 'content.review.decided' };
 const EVENT = 'api::task-event.task-event';
 const CONTENT = 'api::content.content';
 
@@ -89,6 +92,14 @@ module.exports = ({ strapi }) => {
 
   async function addEvent(task, actor, action, fromStatus, toStatus, note = null) {
     await docs(EVENT).create({ data: { task: task.documentId, actor: actor.id, actorName: displayName(actor).slice(0, 120), action, fromStatus, toStatus, note } });
+    // Domain fact in the same transaction (notifications route it; ids only, never the note).
+    const type = TASK_FACTS[action];
+    if (type && task.content?.documentId) {
+      await fact(strapi, {
+        type, aggregateType: 'task', aggregateId: task.documentId, aggregateVersion: Number(task.version ?? 1), actorUserId: actor.id, brandId: task.brand?.documentId,
+        data: { contentId: task.content.documentId, taskId: task.documentId, ...(type === 'content.review.decided' ? { decision: action === 'approve' ? 'approved' : 'changes_requested' } : {}) },
+      });
+    }
   }
 
   /** The post's activity log also shows task milestones. */

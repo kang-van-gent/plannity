@@ -16,6 +16,7 @@
 const crypto = require('node:crypto');
 const { roleChangeError, removeError, leaveError, inviteError, seatsUsed } = require('../../../utils/permissions');
 const { sendInvitation } = require('../../../services/notifier');
+const { fact } = require('../../../platform/facts');
 const { normalizePositions } = require('../../../utils/positions');
 const P = require('../../../utils/pricing');
 const { brandFeatures, seatUsage, lockAccount, invalidate } = require('../../../services/entitlements');
@@ -161,6 +162,8 @@ module.exports = ({ strapi }) => {
         },
       });
       await log(brand.documentId, actor, 'member.invited', created.documentId, email, [{ field: 'role', from: null, to: input.role }, ...(positionKeys.length ? [{ field: 'positions', from: null, to: positionKeys }] : [])]);
+      // Existing account: in-app notice too. Unknown email: the invitation email stays the only path.
+      await fact(strapi, { type: 'brand.invitation.created', aggregateType: 'brand_invitation', aggregateId: created.documentId, aggregateVersion: 1, actorUserId: actor.id, brandId: brand.documentId, data: { invitationId: created.documentId, brandId: brand.documentId, ...(user ? { inviteeUserId: String(user.id) } : {}) } });
       return created;
     }, ownerId);
     return notify(brand, actor, invitation, token);
@@ -221,7 +224,10 @@ module.exports = ({ strapi }) => {
         data.positionKeys = positionKeys;
       }
       const updated = await docs(MEMBERSHIP).update({ documentId: m.documentId, data, populate: { user: { fields: ['id', 'email', 'username', 'name', 'avatarUrl'] } } });
-      if (wantsRole && input.role !== m.role) await log(brand.documentId, actor, 'member.role_changed', m.documentId, displayName(m.user), [{ field: 'role', from: m.role, to: input.role }]);
+      if (wantsRole && input.role !== m.role) {
+        await log(brand.documentId, actor, 'member.role_changed', m.documentId, displayName(m.user), [{ field: 'role', from: m.role, to: input.role }]);
+        if (m.user?.id) await fact(strapi, { type: 'brand.membership.changed', aggregateType: 'brand_membership', aggregateId: m.documentId, actorUserId: actor.id, brandId: brand.documentId, data: { brandId: brand.documentId, userId: String(m.user.id), change: 'role', role: input.role } });
+      }
       const before = Array.isArray(m.positionKeys) ? m.positionKeys : [];
       if (wantsPositions && before.join() !== positionKeys.join()) await log(brand.documentId, actor, 'member.positions_changed', m.documentId, displayName(m.user), [{ field: 'positions', from: before, to: positionKeys }]);
       return memberView(updated, actor.id);
@@ -237,6 +243,7 @@ module.exports = ({ strapi }) => {
       // Access ends immediately; their content, images and attribution stay.
       await docs(MEMBERSHIP).update({ documentId: m.documentId, data: { status: 'removed' } });
       await log(brand.documentId, actor, m.user?.id === actor.id ? 'member.left' : 'member.removed', m.documentId, displayName(m.user), [{ field: 'role', from: m.role, to: null }]);
+      if (m.user?.id) await fact(strapi, { type: 'brand.membership.changed', aggregateType: 'brand_membership', aggregateId: m.documentId, actorUserId: actor.id, brandId: brand.documentId, data: { brandId: brand.documentId, userId: String(m.user.id), change: m.user.id === actor.id ? 'left' : 'removed' } });
     });
   }
 
@@ -247,6 +254,7 @@ module.exports = ({ strapi }) => {
       fail(leaveError(m.role, ownerCount(await activeMembers(brand.documentId))));
       await docs(MEMBERSHIP).update({ documentId: m.documentId, data: { status: 'removed' } });
       await log(brand.documentId, actor, 'member.left', m.documentId, displayName(actor), [{ field: 'role', from: m.role, to: null }]);
+      await fact(strapi, { type: 'brand.membership.changed', aggregateType: 'brand_membership', aggregateId: m.documentId, actorUserId: actor.id, brandId: brand.documentId, data: { brandId: brand.documentId, userId: String(actor.id), change: 'left' } });
     });
   }
 
@@ -295,13 +303,18 @@ module.exports = ({ strapi }) => {
       else await docs(MEMBERSHIP).create({ data: { brand: brandId, user: user.id, role: inv.role, positionKeys, status: 'active', joinedAt: now, memberKey: `${brandId}:${user.id}` } });
       await docs(INVITATION).update({ documentId: inv.documentId, data: { status: 'accepted', acceptedBy: user.id, acceptedAt: now, pendingKey: null } });
       await log(brandId, user, 'member.joined', inv.documentId, displayName(user), [{ field: 'role', from: null, to: inv.role }]);
+      await fact(strapi, { type: 'brand.invitation.accepted', aggregateType: 'brand_invitation', aggregateId: inv.documentId, actorUserId: user.id, brandId, data: { invitationId: inv.documentId, brandId, userId: String(user.id), memberName: displayName(user).slice(0, 80) } });
+      await fact(strapi, { type: 'brand.membership.changed', aggregateType: 'brand_membership', aggregateId: `${brandId}:${user.id}`, actorUserId: user.id, brandId, data: { brandId, userId: String(user.id), change: 'joined', role: inv.role } });
       return { brandId };
     }, ownerId);
   }
 
   async function decline(inv, user) {
     checkPending(inv, user);
-    await docs(INVITATION).update({ documentId: inv.documentId, data: { status: 'declined', pendingKey: null } });
+    await strapi.db.transaction(async () => {
+      await docs(INVITATION).update({ documentId: inv.documentId, data: { status: 'declined', pendingKey: null } });
+      if (inv.brand) await fact(strapi, { type: 'brand.invitation.declined', aggregateType: 'brand_invitation', aggregateId: inv.documentId, actorUserId: user.id, brandId: inv.brand.documentId, data: { invitationId: inv.documentId, brandId: inv.brand.documentId } });
+    });
     if (inv.brand) await log(inv.brand.documentId, user, 'member.invite_declined', inv.documentId, inv.email);
   }
 

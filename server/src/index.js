@@ -56,6 +56,10 @@ const AUTHENTICATED_ACTIONS = {
   'api::reward.reward': Object.keys(require('./api/reward/controllers/reward')),
   // Rewards admin: same staff guard as the console (staff + MFA session + platform.rewards.manage).
   'api::reward.admin-rewards': Object.keys(require('./api/reward/controllers/admin-rewards')),
+  // Notification Center (03-notifications.md): own inbox only (status is public below), plus the realtime ticket.
+  'api::notification.notification': Object.keys(require('./api/notification/controllers/notification')).filter((a) => a !== 'status'),
+  // Notification health for staff: same console guard (staff + MFA session + platform.audit.read / events.replay).
+  'api::notification.admin-notifications': Object.keys(require('./api/notification/controllers/admin-notifications')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -65,6 +69,8 @@ const PUBLIC_ACTIONS = {
   'api::site-setting.site-setting': ['find'],
   // Whether CampBoard is switched on (App settings), so the app can show or hide it.
   'api::campboard.campboard': ['status'],
+  // Whether the Notification Center / realtime gateway are on, so the app can show the bell.
+  'api::notification.notification': ['status'],
 };
 
 async function grantPermissions(strapi, roleType, map) {
@@ -144,6 +150,8 @@ module.exports = {
     await platform.bootstrap(strapi);
     // Rewards, referral & marketing events (02-rewards-events.md): guards, consumers, coupon settlement, sweeps.
     await require('./rewards').bootstrap(strapi);
+    // Notification Center & realtime gateway (03-notifications.md): inbox consumer, reminders, /realtime.
+    await require('./notifications').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

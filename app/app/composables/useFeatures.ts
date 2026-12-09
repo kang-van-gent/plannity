@@ -5,9 +5,9 @@
  * CampBoard is switched in Strapi (App settings → campboardEnabled), see campboard below.
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
-export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean }
+export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean }
 
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' }[] = [
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
@@ -16,6 +16,8 @@ export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 
   { prefix: '/app/assignments', flag: 'campboard' },
   { prefix: '/app/creator', flag: 'campboard' },
   { prefix: '/app/rewards', flag: 'rewards' },
+  { prefix: '/app/notifications', flag: 'notifications' },
+  { prefix: '/app/settings/notifications', flag: 'notifications' },
 ]
 
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1'
@@ -34,6 +36,9 @@ export function useFeatures() {
     // Rewards Center and Invite & Earn: App settings → rewardsEnabled / rewardReferralsEnabled.
     rewards: remote?.rewards === true,
     referrals: remote?.referrals === true,
+    // Notification Center and its realtime socket: App settings → notificationsEnabled / realtimeEnabled.
+    notifications: remote?.notifications === true,
+    realtime: remote?.realtime === true,
   }
 }
 
