@@ -280,12 +280,16 @@ const termsOpen = ref(false)
               <button class="btn-secondary" :disabled="busy || !comment.trim()"><Send class="size-4" />{{ t('cb.assignment.commentSend') }}</button>
             </form>
             <p class="text-xs text-muted">{{ t('cb.assignment.commentHint') }}</p>
-            <ol class="relative space-y-3 border-l border-line pl-4">
-              <li v-for="e in a.events" :key="e.id" class="relative text-sm">
-                <span class="absolute -left-[1.3rem] top-1.5 size-2.5 rounded-full border-2 border-surface" :class="e.actor === 'creator' ? 'bg-pink' : e.actor === 'hiring' ? 'bg-brand-500' : 'bg-success'" />
-                <p><b>{{ e.actorName }}</b> · <span :class="e.type === 'comment' ? 'text-muted' : ''">{{ eventText(e) }}</span></p>
-                <p v-if="e.comment" class="mt-1 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2">{{ e.comment }}</p>
-                <p class="text-xs text-muted">{{ formatDateTime(e.at, locale) }}</p>
+            <ol class="relative space-y-3 before:absolute before:bottom-2 before:left-[0.9375rem] before:top-2 before:w-px before:bg-line">
+              <li v-for="e in a.events" :key="e.id" class="relative flex gap-3 text-sm">
+                <!-- Who acted: their current photo (brand-side actions show the team member). -->
+                <span v-if="e.actor === 'system'" class="relative z-[1] grid size-8 shrink-0 place-items-center rounded-full bg-success/15 text-success ring-4 ring-surface"><CheckCircle2 class="size-4" /></span>
+                <UiAvatar v-else :name="e.actorPersonName || e.actorName" :url="e.actorAvatarUrl" :size="32" class="relative z-[1] shrink-0 rounded-full ring-4 ring-surface" />
+                <div class="min-w-0 flex-1">
+                  <p><b>{{ e.actorPersonName || e.actorName }}</b><span v-if="e.actorPersonName" class="text-muted"> · {{ e.actorName }}</span> · <span :class="e.type === 'comment' ? 'text-muted' : ''">{{ eventText(e) }}</span></p>
+                  <p v-if="e.comment" class="mt-1 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2">{{ e.comment }}</p>
+                  <p class="text-xs text-muted">{{ formatDateTime(e.at, locale) }}</p>
+                </div>
               </li>
             </ol>
           </section>

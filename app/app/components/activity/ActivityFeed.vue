@@ -79,7 +79,6 @@ const groups = computed(() => {
   }
   return out
 })
-const initials = (s: string) => s.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]!.toUpperCase()).join('') || '?'
 const shown = (c: ActivityChange) => c.field !== 'archivedAt' // the sentence already says it
 </script>
 
@@ -100,7 +99,7 @@ const shown = (c: ActivityChange) => c.field !== 'archivedAt' // the sentence al
         <h3 class="section-label sticky top-0 z-[1] bg-inherit">{{ g.label }}</h3>
         <ol class="relative space-y-1 before:absolute before:bottom-3 before:left-[1.125rem] before:top-3 before:w-px before:bg-line">
           <li v-for="e in g.items" :key="e.id" class="relative flex gap-3 rounded-2xl p-2 transition-colors hover:bg-surface-2/60">
-            <span class="relative z-[1] grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-pink font-display text-xs font-bold text-white ring-4 ring-surface">{{ initials(e.actorName) }}</span>
+            <UiAvatar :name="e.actorName" :url="e.actorAvatarUrl" :size="36" class="relative z-[1] shrink-0 rounded-full ring-4 ring-surface" />
             <div class="min-w-0 flex-1 pt-0.5">
               <p class="text-sm leading-snug">
                 <b>{{ e.actorName }}</b> {{ sentence(e) }}

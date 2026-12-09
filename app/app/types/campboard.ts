@@ -403,7 +403,11 @@ export interface AssignmentEvent {
   id: string
   at: ISODateTime
   actor: AssignmentRole | 'system'
+  /** Creator display name, or the brand for hiring-side actions. */
   actorName: string
+  /** The person who acted (hiring side: the team member) and their current photo. */
+  actorPersonName?: string | null
+  actorAvatarUrl?: string | null
   type: string
   params?: Record<string, string | number>
   comment?: string

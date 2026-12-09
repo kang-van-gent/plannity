@@ -158,7 +158,7 @@ const dueText = (task: Task) => !task.dueDate ? t('tasks.noDue')
         </button>
         <ol v-if="showHistory" class="mt-2 space-y-1.5 text-xs">
           <li v-for="e in latest.events" :key="e.id" class="flex gap-2">
-            <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
+            <UiAvatar :name="e.actorName" :url="e.actorAvatarUrl" :size="20" class="mt-px shrink-0" />
             <span><b>{{ e.actorName }}</b> {{ t(`tasks.events.${e.action}`) }} · <span class="text-muted">{{ formatDateTime(e.createdAt, locale) }}</span>
               <span v-if="e.note" class="block whitespace-pre-line text-muted">“{{ e.note }}”</span></span>
           </li>
