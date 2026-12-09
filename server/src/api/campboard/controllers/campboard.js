@@ -3,7 +3,8 @@
 const { fail } = require('../../../utils/brand-access');
 const createService = require('../../../services/campboard');
 
-// Thin HTTP layer: all rules live in src/services/campboard. Off unless CAMPBOARD_ENABLED=true.
+// Thin HTTP layer: all rules live in src/services/campboard. Off unless CAMPBOARD_ENABLED=true
+// (App settings → campboardEnabled, which writes that value as soon as it is saved).
 let svc;
 const service = () => (svc ??= createService({ strapi }));
 const enabled = () => process.env.CAMPBOARD_ENABLED === 'true';
@@ -23,6 +24,7 @@ async function run(ctx, fn) {
 const h = (fn) => (ctx) => run(ctx, (s, u) => fn(s, u, ctx));
 
 module.exports = {
+  status: (ctx) => { ctx.body = { data: { enabled: enabled() } }; },
   prefs: h((s, u) => s.prefs(u)),
   updatePrefs: h((s, u, ctx) => s.updatePrefs(u, body(ctx))),
 

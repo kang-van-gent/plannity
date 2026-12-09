@@ -83,12 +83,15 @@ function subscribeReviewHooks(strapi) {
 let timer;
 function bootstrap(strapi) {
   subscribeReviewHooks(strapi);
-  if (process.env.CAMPBOARD_ENABLED !== 'true') return ensureConstraints(strapi);
   const svc = createService({ strapi });
   clearInterval(timer);
-  timer = setInterval(() => svc.sweep().catch((e) => strapi.log.error(`[campboard] sweep: ${e.message}`)), 5 * 60_000);
+  // Runs always but does nothing while CampBoard is off, so switching it on in App settings needs no restart.
+  timer = setInterval(() => {
+    if (process.env.CAMPBOARD_ENABLED !== 'true') return;
+    svc.sweep().catch((e) => strapi.log.error(`[campboard] sweep: ${e.message}`));
+  }, 5 * 60_000);
   timer.unref?.();
-  strapi.log.info('[campboard] enabled');
+  strapi.log.info(`[campboard] ${process.env.CAMPBOARD_ENABLED === 'true' ? 'enabled' : 'off (App settings → campboardEnabled)'}`);
   return ensureConstraints(strapi);
 }
 

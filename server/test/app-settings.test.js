@@ -41,3 +41,10 @@ test('every schema field is mapped', () => {
   const schema = require('../src/api/app-setting/content-types/app-setting/schema.json');
   assert.deepEqual(Object.keys(schema.attributes).sort(), [...Object.keys(MAP), ...NOT_ENV].sort());
 });
+
+test('CampBoard is switched from App settings (campboardEnabled → CAMPBOARD_ENABLED)', () => {
+  assert.equal(MAP.campboardEnabled, 'CAMPBOARD_ENABLED');
+  assert.equal(toEnv({ campboardEnabled: true }, { CAMPBOARD_ENABLED: undefined }).CAMPBOARD_ENABLED, 'true');
+  assert.equal(toEnv({ campboardEnabled: false }, { CAMPBOARD_ENABLED: 'true' }).CAMPBOARD_ENABLED, 'false', 'off in the admin wins over .env');
+  assert.equal(toEnv({ campboardEnabled: null }, { CAMPBOARD_ENABLED: 'true' }).CAMPBOARD_ENABLED, 'true', 'empty = .env');
+});

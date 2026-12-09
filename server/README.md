@@ -55,7 +55,7 @@ Also needed: SQL migrations for the constraints the schema can't express:
 
 ## CampBoard & Creator Workspace
 
-Spec: `plannity-campboard-spec.md`. Off unless `CAMPBOARD_ENABLED=true` (routes answer `501 NOT_IMPLEMENTED`); the app also needs `NUXT_PUBLIC_FEATURE_CAMPBOARD=true`.
+Spec: `plannity-campboard-spec.md`. **Switch it on in the admin: Content Manager → App settings → `campboardEnabled`** (applies within a minute, no restart or redeploy; the app shows or hides the CampBoard menu by itself). While off, the API answers `501 NOT_IMPLEMENTED` and nothing is deleted. `CAMPBOARD_ENABLED` in `.env` is only the fallback when the field is empty.
 
 **8 collections** (admin → Content Manager; tables prefixed `cb_`):
 
