@@ -1,4 +1,5 @@
 import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState, ExternalLinkInput, MediaRevision, ContentMediaState, MediaReviewAction } from '~/types'
+import type { CampboardApi } from '~/types/campboard'
 
 /**
  * The single seam between UI and backend. Pages only talk to this interface,
@@ -267,6 +268,9 @@ export interface DataSource {
   feedback: {
     submit(input: FeedbackInput): Promise<void>
   }
+
+  /** CampBoard & Creator Workspace (plannity-campboard-spec.md). Demo backend only for now. */
+  campboard: CampboardApi
 }
 
 export type ApiErrorCode =
@@ -282,6 +286,9 @@ export type ApiErrorCode =
   | 'QUOTA_EXCEEDED' | 'GLOBAL_STORAGE_LIMIT' | 'UPLOADS_PAUSED' | 'FOLDER_NOT_EMPTY' | 'UPLOAD_EXPIRED' | 'UNSUPPORTED_TYPE' | 'INVALID_MEDIA' | 'SIZE_MISMATCH' | 'PROCESSING_FAILED' | 'UPLOADS_DISABLED' | 'STORAGE_UNAVAILABLE'
   // External links & post media
   | 'INVALID_EXTERNAL_URL' | 'SOURCE_NOT_SUPPORTED' | 'EXTERNAL_LINKS_DISABLED' | 'MEDIA_IN_USE' | 'EXTERNAL_AUTO_PUBLISH_UNSUPPORTED'
+  // CampBoard
+  | 'VERIFICATION_REQUIRED' | 'CAMPAIGN_CLOSED' | 'ALREADY_APPLIED' | 'CAPACITY_REACHED' | 'BUDGET_EXCEEDED' | 'OFFER_EXPIRED'
+  | 'INVALID_TRANSITION' | 'PAYMENT_AMOUNT_EXCEEDED' | 'NOT_IMPLEMENTED'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

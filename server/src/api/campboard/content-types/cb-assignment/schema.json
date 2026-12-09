@@ -1,0 +1,114 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_assignments",
+  "info": {
+    "singularName": "cb-assignment",
+    "pluralName": "cb-assignments",
+    "displayName": "CampBoard \u00b7 Campaign assignment",
+    "description": "Shared workroom record (not brand membership). Created only by accepting an offer."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaign": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-campaign"
+    },
+    "application": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-application"
+    },
+    "offer": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-offer"
+    },
+    "offerKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-creator-profile"
+    },
+    "brand": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::brand.brand"
+    },
+    "terms": {
+      "type": "json"
+    },
+    "grossSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "withholdingSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "netDueSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "giftValueSatang": {
+      "type": "integer",
+      "default": 0
+    },
+    "shippingState": {
+      "type": "enumeration",
+      "enum": [
+        "NOT_REQUIRED",
+        "AWAITING_ADDRESS",
+        "ADDRESS_SHARED",
+        "SHIPPED",
+        "RECEIVED"
+      ],
+      "required": true,
+      "default": "NOT_REQUIRED"
+    },
+    "shippingCarrier": {
+      "type": "string"
+    },
+    "shippingTracking": {
+      "type": "string"
+    },
+    "shippingAddress": {
+      "type": "text",
+      "private": true
+    },
+    "shippedAt": {
+      "type": "datetime"
+    },
+    "receivedAt": {
+      "type": "datetime"
+    },
+    "paymentDueDate": {
+      "type": "date"
+    },
+    "deliveryAcceptedAt": {
+      "type": "datetime"
+    },
+    "completedAt": {
+      "type": "datetime"
+    },
+    "cancelledAt": {
+      "type": "datetime"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

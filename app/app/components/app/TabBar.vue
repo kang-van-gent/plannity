@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, LayoutDashboard, Library, Lock, Menu, WandSparkles } from '@lucide/vue'
+import { Briefcase, CalendarDays, LayoutDashboard, Library, Lock, Menu, Tickets, WandSparkles } from '@lucide/vue'
 import { gsap } from 'gsap'
 
 // Phone/tablet bottom navigation (hidden on lg+, where the sidebar shows).
@@ -10,7 +10,14 @@ const { t } = useLocale()
 const route = useRoute()
 const features = useFeatures()
 const notify = useNotify()
-const items = computed(() => ([
+// Main features: the content planner and CampBoard (centre). Library and the rest live under "More".
+// With CampBoard switched off, the original layout returns.
+const items = computed(() => (features.campboard ? [
+  { to: '/app', label: t('nav.tabHome'), icon: LayoutDashboard, exact: true },
+  { to: '/app/calendar', label: t('cb.nav.tabPlanner'), icon: CalendarDays },
+  { to: '/app/campboard', label: t('cb.nav.board'), icon: Tickets, primary: true },
+  { to: '/app/campaigns', label: t('cb.nav.tabCampaigns'), icon: Briefcase, also: '/app/assignments' },
+] : [
   { to: '/app', label: t('nav.tabHome'), icon: LayoutDashboard, exact: true },
   { to: '/app/content', label: t('nav.tabLibrary'), icon: Library },
   { to: '/app/generate', label: t('nav.tabCreate'), icon: WandSparkles, also: '/app/jobs', primary: true },

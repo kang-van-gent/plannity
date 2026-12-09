@@ -1,5 +1,9 @@
 // Thai is the default locale and the source of truth for message keys.
+import cb from './campboard.th'
+
 const th = {
+  cb,
+  filters: { title: 'ตัวกรอง', open: 'ตัวกรอง ({n} ที่ใช้อยู่)', clearAll: 'ล้างทั้งหมด', clearN: 'ล้างตัวกรอง ({n})', removeOne: 'เอาตัวกรอง {label} ออก', done: 'เสร็จ', showResults: 'ดู {n} รายการ', sort: 'เรียงตาม', platform: 'แพลตฟอร์ม', status: 'สถานะ', dates: 'ช่วงวันที่' },
   brand: { tagline: 'Less planning. More creating.' },
 
   common: {
@@ -486,7 +490,7 @@ const th = {
     demoTitle: 'โหมดเดโม', demoBody: 'ในระบบจริงสลิปจะถูกตรวจโดยทีมงาน (และอัตโนมัติในอนาคต) จำลองผลได้ที่นี่:', demoApprove: 'อนุมัติ', demoReject: 'ปฏิเสธ',
   },
   nav: {
-    sections: { workspace: 'พื้นที่ทำงาน', content: 'คอนเทนต์', account: 'บัญชี' },
+    sections: { workspace: 'พื้นที่ทำงาน', content: 'คอนเทนต์', campboard: 'CampBoard', account: 'บัญชี' },
     comingSoon: 'เร็วๆ นี้', lockedTitle: 'เร็วๆ นี้', lockedBody: 'ฟีเจอร์นี้กำลังพัฒนา จะเปิดให้ใช้ในอัปเดตถัดไป',
     collapse: 'ย่อแถบเมนู', expand: 'ขยายแถบเมนู',
     more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',

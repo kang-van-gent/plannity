@@ -512,7 +512,9 @@ export interface ApiActivityLogActivityLog extends Struct.CollectionTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 200;
       }>;
-    entityType: Schema.Attribute.Enumeration<['brand', 'content', 'member']> &
+    entityType: Schema.Attribute.Enumeration<
+      ['brand', 'content', 'member', 'media']
+    > &
       Schema.Attribute.Required;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -530,7 +532,7 @@ export interface ApiActivityLogActivityLog extends Struct.CollectionTypeSchema {
 export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   collectionName: 'app_settings';
   info: {
-    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go and the mail server (Brevo). A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
+    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) and media storage (Backblaze B2). A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
     displayName: 'App settings';
     pluralName: 'app-settings';
     singularName: 'app-setting';
@@ -562,6 +564,67 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 120;
       }>;
+    mediaAlertEmail: Schema.Attribute.Email &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    mediaControlReason: Schema.Attribute.Text;
+    mediaGlobalBudgetGb: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 1000000;
+          min: 0;
+        },
+        number
+      >;
+    mediaGlobalMode: Schema.Attribute.Enumeration<
+      ['beta_free_guard', 'paid_capacity', 'uploads_paused']
+    >;
+    mediaMaxImageMb: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100;
+          min: 0.1;
+        },
+        number
+      >;
+    mediaQuotaSoloGb: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000;
+          min: 0;
+        },
+        number
+      >;
+    mediaQuotaStudioGb: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000;
+          min: 0;
+        },
+        number
+      >;
+    mediaQuotaTeamGb: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000;
+          min: 0;
+        },
+        number
+      >;
+    mediaStorageAddonsEnabled: Schema.Attribute.Boolean;
+    mediaStorageProvider: Schema.Attribute.Enumeration<
+      ['backblaze', 'r2', 'local']
+    >;
+    mediaTrashDays: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 365;
+          min: 0;
+        },
+        number
+      >;
+    mediaUploadEnabled: Schema.Attribute.Boolean;
     metaAppId: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 40;
@@ -595,6 +658,27 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       ['phone_number', 'citizen_id', 'e_wallet']
     >;
     publishedAt: Schema.Attribute.DateTime;
+    r2AccessKeyId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 128;
+      }>;
+    r2AccountId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    r2Endpoint: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    r2MediaBucket: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 63;
+      }>;
+    r2QuarantineBucket: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 63;
+      }>;
+    r2SecretAccessKey: Schema.Attribute.Text & Schema.Attribute.Private;
     receiverAccountNumber: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 20;
@@ -614,6 +698,34 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
     receiverNameTh: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 120;
+      }>;
+    s3ConditionalWrites: Schema.Attribute.Boolean;
+    s3Endpoint: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    s3MediaAccessKeyId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 128;
+      }>;
+    s3MediaBucket: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 63;
+      }>;
+    s3MediaSecretAccessKey: Schema.Attribute.Text & Schema.Attribute.Private;
+    s3QuarantineAccessKeyId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 128;
+      }>;
+    s3QuarantineBucket: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 63;
+      }>;
+    s3QuarantineSecretAccessKey: Schema.Attribute.Text &
+      Schema.Attribute.Private;
+    s3Region: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
       }>;
     slip2goApiUrl: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
@@ -832,6 +944,11 @@ export interface ApiBrandBrand extends Struct.CollectionTypeSchema {
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::brand.brand'> &
       Schema.Attribute.Private;
+    logo: Schema.Attribute.Media<'images'>;
+    logoUrl: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
     maxSeats: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -857,6 +974,953 @@ export interface ApiBrandBrand extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbAmendment extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_amendments';
+  info: {
+    description: 'Proposed changes to agreed terms; the original terms stay until the other side agrees.';
+    displayName: 'CampBoard \u00B7 Assignment change request';
+    pluralName: 'cb-amendments';
+    singularName: 'cb-amendment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-assignment'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    fromTerms: Schema.Attribute.JSON;
+    kind: Schema.Attribute.Enumeration<
+      ['DEADLINE', 'COMPENSATION', 'CANCELLATION']
+    > &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-amendment'
+    > &
+      Schema.Attribute.Private;
+    proposedBy: Schema.Attribute.Enumeration<['creator', 'hiring']> &
+      Schema.Attribute.Required;
+    proposer: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text;
+    respondedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PROPOSED', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PROPOSED'>;
+    toTerms: Schema.Attribute.JSON;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbApplication extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_applications';
+  info: {
+    description: 'One per campaign and creator.';
+    displayName: 'CampBoard \u00B7 Campaign application';
+    pluralName: 'cb-applications';
+    singularName: 'cb-application';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    appKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    assignmentId: Schema.Attribute.String;
+    briefRevision: Schema.Attribute.Integer & Schema.Attribute.Required;
+    campaign: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-campaign'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    feeSnapshotCredits: Schema.Attribute.Integer &
+      Schema.Attribute.DefaultTo<0>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-application'
+    > &
+      Schema.Attribute.Private;
+    pitch: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1500;
+      }>;
+    profile: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-creator-profile'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    selectedSocialIds: Schema.Attribute.JSON;
+    status: Schema.Attribute.Enumeration<
+      [
+        'APPLIED',
+        'SHORTLISTED',
+        'OFFERED',
+        'ACCEPTED',
+        'REJECTED',
+        'WITHDRAWN',
+        'OFFER_EXPIRED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'APPLIED'>;
+    submittedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiCampboardCbAssignment extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_assignments';
+  info: {
+    description: 'Shared workroom record (not brand membership). Created only by accepting an offer.';
+    displayName: 'CampBoard \u00B7 Campaign assignment';
+    pluralName: 'cb-assignments';
+    singularName: 'cb-assignment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    application: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-application'
+    >;
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    campaign: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-campaign'
+    >;
+    cancelledAt: Schema.Attribute.DateTime;
+    completedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliveryAcceptedAt: Schema.Attribute.DateTime;
+    giftValueSatang: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    grossSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-assignment'
+    > &
+      Schema.Attribute.Private;
+    netDueSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    offer: Schema.Attribute.Relation<'manyToOne', 'api::campboard.cb-offer'>;
+    offerKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    paymentDueDate: Schema.Attribute.Date;
+    profile: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-creator-profile'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    receivedAt: Schema.Attribute.DateTime;
+    shippedAt: Schema.Attribute.DateTime;
+    shippingAddress: Schema.Attribute.Text & Schema.Attribute.Private;
+    shippingCarrier: Schema.Attribute.String;
+    shippingState: Schema.Attribute.Enumeration<
+      [
+        'NOT_REQUIRED',
+        'AWAITING_ADDRESS',
+        'ADDRESS_SHARED',
+        'SHIPPED',
+        'RECEIVED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NOT_REQUIRED'>;
+    shippingTracking: Schema.Attribute.String;
+    terms: Schema.Attribute.JSON;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    withholdingSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+  };
+}
+
+export interface ApiCampboardCbBrandVerification
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_brand_verifications';
+  info: {
+    description: 'Staff review of the business behind a brand. Publishing needs VERIFIED.';
+    displayName: 'CampBoard \u00B7 Hiring brand verification';
+    pluralName: 'cb-brand-verifications';
+    singularName: 'cb-brand-verification';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    brandKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-brand-verification'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    requestedAt: Schema.Attribute.DateTime;
+    reviewedAt: Schema.Attribute.DateTime;
+    reviewNote: Schema.Attribute.Text & Schema.Attribute.Private;
+    status: Schema.Attribute.Enumeration<
+      ['NOT_STARTED', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED', 'EXPIRED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbCampaign extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaigns';
+  info: {
+    description: 'A marketplace campaign owned by one brand. `brief` is the current revision; every revision is kept in Campaign brief.';
+    displayName: 'CampBoard \u00B7 Campaign';
+    pluralName: 'cb-campaigns';
+    singularName: 'cb-campaign';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    author: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    brief: Schema.Attribute.JSON;
+    briefRevision: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    budgetSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    cancelReason: Schema.Attribute.Text;
+    closesOn: Schema.Attribute.Date;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    feeCredits: Schema.Attribute.Integer;
+    lifecycle: Schema.Attribute.Enumeration<
+      ['DRAFT', 'RECRUITING', 'ACTIVE', 'COMPLETED', 'PAUSED', 'CANCELLED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    listedAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-campaign'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    publishKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    recruitmentState: Schema.Attribute.Enumeration<
+      ['OPEN', 'PAUSED', 'CLOSED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'CLOSED'>;
+    slotLimit: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 200;
+          min: 1;
+        },
+        number
+      >;
+    sourceContent: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::content.content'
+    >;
+    sourceContentTitle: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiCampboardCbCampaignBrief
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_briefs';
+  info: {
+    description: 'Immutable brief revisions; offers and assignments keep the exact one they were made on.';
+    displayName: 'CampBoard \u00B7 Campaign brief revision';
+    pluralName: 'cb-campaign-briefs';
+    singularName: 'cb-campaign-brief';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    author: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    brief: Schema.Attribute.JSON;
+    campaign: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-campaign'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-campaign-brief'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    revisionKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    revisionNumber: Schema.Attribute.Integer & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbCreatorProfile
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_creator_profiles';
+  info: {
+    description: 'One per user. Identity fields are set by staff review or a verification provider; raw ID data is never stored.';
+    displayName: 'CampBoard \u00B7 Creator profile';
+    pluralName: 'cb-creator-profiles';
+    singularName: 'cb-creator-profile';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    ageConfirmed: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    availability: Schema.Attribute.Enumeration<
+      ['AVAILABLE', 'LIMITED', 'UNAVAILABLE']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'AVAILABLE'>;
+    avatarUrl: Schema.Attribute.String;
+    bio: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 600;
+      }>;
+    categories: Schema.Attribute.JSON;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    displayName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    identityExpiresAt: Schema.Attribute.DateTime;
+    identityMethod: Schema.Attribute.Enumeration<['PROVIDER', 'MANUAL_REVIEW']>;
+    identityProviderRef: Schema.Attribute.String & Schema.Attribute.Private;
+    identityReasonCode: Schema.Attribute.String;
+    identityReviewedBy: Schema.Attribute.String & Schema.Attribute.Private;
+    identityStatus: Schema.Attribute.Enumeration<
+      ['NOT_STARTED', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED', 'EXPIRED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+    identityVerifiedAt: Schema.Attribute.DateTime;
+    languages: Schema.Attribute.JSON;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-creator-profile'
+    > &
+      Schema.Attribute.Private;
+    portfolioLinks: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    rateFromSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    region: Schema.Attribute.String;
+    socials: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-social-account'
+    >;
+    status: Schema.Attribute.Enumeration<['DRAFT', 'ACTIVE', 'SUSPENDED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    termsAcceptedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    userKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    visibility: Schema.Attribute.Enumeration<['MARKETPLACE', 'HIDDEN']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'MARKETPLACE'>;
+  };
+}
+
+export interface ApiCampboardCbDeliverable extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_deliverables';
+  info: {
+    description: 'One item to deliver. `revisions` is append-only (each submission and its review).';
+    displayName: 'CampBoard \u00B7 Assignment deliverable';
+    pluralName: 'cb-deliverables';
+    singularName: 'cb-deliverable';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    acceptedAt: Schema.Attribute.DateTime;
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-assignment'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliverableKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    dueDate: Schema.Attribute.Date;
+    evidence: Schema.Attribute.JSON;
+    format: Schema.Attribute.Enumeration<
+      ['SHORT_VIDEO', 'PHOTO', 'CAROUSEL', 'STORY', 'LIVE', 'RAW_FOOTAGE']
+    > &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-deliverable'
+    > &
+      Schema.Attribute.Private;
+    ordinal: Schema.Attribute.Integer & Schema.Attribute.Required;
+    platform: Schema.Attribute.Enumeration<
+      ['tiktok', 'instagram', 'facebook', 'youtube', 'ugc']
+    > &
+      Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    requiresDraft: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    requiresPost: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    revisionLimit: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    revisions: Schema.Attribute.JSON;
+    revisionsRequested: Schema.Attribute.Integer &
+      Schema.Attribute.DefaultTo<0>;
+    specKey: Schema.Attribute.String & Schema.Attribute.Required;
+    state: Schema.Attribute.Enumeration<
+      [
+        'NOT_STARTED',
+        'DRAFT_SUBMITTED',
+        'REVISION_REQUESTED',
+        'APPROVED',
+        'POSTED',
+        'ACCEPTED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbDispute extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_disputes';
+  info: {
+    description: 'A case either side can open. Staff record a mediated outcome here (not a legal ruling).';
+    displayName: 'CampBoard \u00B7 Assignment dispute';
+    pluralName: 'cb-disputes';
+    singularName: 'cb-dispute';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-assignment'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    details: Schema.Attribute.Text & Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-dispute'
+    > &
+      Schema.Attribute.Private;
+    openedBy: Schema.Attribute.Enumeration<['creator', 'hiring']> &
+      Schema.Attribute.Required;
+    opener: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    outcome: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Enumeration<
+      ['NONPAYMENT', 'NON_DELIVERY', 'UNAUTHORIZED_CHANGE', 'SAFETY', 'OTHER']
+    > &
+      Schema.Attribute.Required;
+    resolvedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'CLOSED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbEvent extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_events';
+  info: {
+    description: 'Workroom timeline: actions and comments, visible to both sides.';
+    displayName: 'CampBoard \u00B7 Assignment event';
+    pluralName: 'cb-events';
+    singularName: 'cb-event';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    actor: Schema.Attribute.Enumeration<['creator', 'hiring', 'system']> &
+      Schema.Attribute.Required;
+    actorName: Schema.Attribute.String;
+    actorUser: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-assignment'
+    >;
+    comment: Schema.Attribute.Text;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-event'
+    > &
+      Schema.Attribute.Private;
+    params: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    type: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbExternalJob extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_external_jobs';
+  info: {
+    description: 'Private, self-reported work from outside CampBoard. Never listed or verified.';
+    displayName: 'CampBoard \u00B7 Creator external job';
+    pluralName: 'cb-external-jobs';
+    singularName: 'cb-external-job';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    archivedAt: Schema.Attribute.DateTime;
+    clientName: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliverables: Schema.Attribute.Text;
+    deliveredAt: Schema.Attribute.DateTime;
+    dueDate: Schema.Attribute.Date;
+    expenses: Schema.Attribute.JSON;
+    giftValueSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    grossSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-external-job'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    payments: Schema.Attribute.JSON;
+    platform: Schema.Attribute.String;
+    postUrl: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    source: Schema.Attribute.String;
+    startDate: Schema.Attribute.Date;
+    status: Schema.Attribute.String;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    withholdingSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+  };
+}
+
+export interface ApiCampboardCbOffer extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_offers';
+  info: {
+    description: 'Immutable snapshot of terms + pay. A pending offer holds one slot and its gross budget until answered or expired.';
+    displayName: 'CampBoard \u00B7 Campaign offer';
+    pluralName: 'cb-offers';
+    singularName: 'cb-offer';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    application: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-application'
+    >;
+    author: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    campaign: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-campaign'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    giftValueSatang: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    grossSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-offer'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
+    netSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    pendingKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
+    respondedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'REVOKED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    terms: Schema.Attribute.JSON;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    withholdingSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+  };
+}
+
+export interface ApiCampboardCbPayment extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_payments';
+  info: {
+    description: 'A direct transfer reported by the hiring side and confirmed (or disputed) by the creator. Never bank-verified; no money moves through Plannity.';
+    displayName: 'CampBoard \u00B7 Assignment payment record';
+    pluralName: 'cb-payments';
+    singularName: 'cb-payment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amountSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-assignment'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-payment'
+    > &
+      Schema.Attribute.Private;
+    maskedReference: Schema.Attribute.String;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    respondedAt: Schema.Attribute.DateTime;
+    responseNote: Schema.Attribute.Text;
+    status: Schema.Attribute.Enumeration<
+      ['SUBMITTED', 'CONFIRMED', 'DISPUTED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'SUBMITTED'>;
+    submittedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    submittedByName: Schema.Attribute.String;
+    transferDate: Schema.Attribute.Date;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCbPreference extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_preferences';
+  info: {
+    description: 'CampBoard: account types and hiring/creator view. A display preference, never a permission.';
+    displayName: 'CampBoard \u00B7 Account preference';
+    pluralName: 'cb-preferences';
+    singularName: 'cb-preference';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    accountTypes: Schema.Attribute.JSON;
+    activeView: Schema.Attribute.Enumeration<['hiring', 'creator']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'hiring'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-preference'
+    > &
+      Schema.Attribute.Private;
+    marketplaceTermsVersion: Schema.Attribute.String;
+    onboardingSeenAt: Schema.Attribute.DateTime;
+    primaryIntent: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    userKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+  };
+}
+
+export interface ApiCampboardCbSocialAccount
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_social_accounts';
+  info: {
+    description: 'Ownership is proven with a temporary bio code reviewed by staff (or a trusted OAuth connection). Ownership is not follower verification.';
+    displayName: 'CampBoard \u00B7 Creator social account';
+    pluralName: 'cb-social-accounts';
+    singularName: 'cb-social-account';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    challengeCode: Schema.Attribute.String & Schema.Attribute.Private;
+    challengeCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    challengeExpiresAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    followers: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    handle: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 30;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.cb-social-account'
+    > &
+      Schema.Attribute.Private;
+    method: Schema.Attribute.Enumeration<['OAUTH', 'BIO_CHALLENGE']>;
+    metricAsOf: Schema.Attribute.DateTime;
+    metricOrigin: Schema.Attribute.Enumeration<
+      ['USER_REPORTED', 'MANUAL_REVIEWED', 'API_CONFIRMED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'USER_REPORTED'>;
+    ownership: Schema.Attribute.Enumeration<
+      [
+        'UNVERIFIED',
+        'CHALLENGE_PENDING',
+        'PENDING_REVIEW',
+        'VERIFIED',
+        'REJECTED',
+        'REVOKED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'UNVERIFIED'>;
+    platform: Schema.Attribute.Enumeration<
+      ['tiktok', 'instagram', 'facebook', 'youtube']
+    > &
+      Schema.Attribute.Required;
+    profile: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.cb-creator-profile'
+    >;
+    profileUrl: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    verifiedAt: Schema.Attribute.DateTime;
+    verifiedKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
   };
 }
 
@@ -1029,7 +2093,9 @@ export interface ApiCreditLedgerCreditLedger
       Schema.Attribute.Unique;
     publishedAt: Schema.Attribute.DateTime;
     refId: Schema.Attribute.String;
-    refType: Schema.Attribute.Enumeration<['job', 'item', 'payment']>;
+    refType: Schema.Attribute.Enumeration<
+      ['job', 'item', 'payment', 'campaign']
+    >;
     type: Schema.Attribute.Enumeration<
       ['trial_grant', 'purchase', 'reserve', 'consume', 'release', 'adjustment']
     > &
@@ -1296,6 +2362,631 @@ export interface ApiHolidayHoliday extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiMediaMediaAsset extends Struct.CollectionTypeSchema {
+  collectionName: 'media_assets';
+  info: {
+    description: "A brand's library item: an image stored in private object storage (Backblaze B2; legacy R2/local) as immutable versions, or an external link (Drive, Dropbox, a published post) kept as link revisions \u2014 never downloaded. This row is the source of truth for ownership, status and tags. Written only by src/services/media (plannity-context-backblaze-b2.md \u00A75, plannity-hybrid-media-spec.md \u00A75).";
+    displayName: 'Media asset';
+    pluralName: 'media-assets';
+    singularName: 'media-asset';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currentVersionUuid: Schema.Attribute.String;
+    deletedAt: Schema.Attribute.DateTime;
+    displayName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    externalProvider: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    folderUuid: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-asset'
+    > &
+      Schema.Attribute.Private;
+    mediaKind: Schema.Attribute.Enumeration<['image', 'video', 'link']>;
+    originalFilename: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    ownerId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    platformTags: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    revision: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    sourceType: Schema.Attribute.Enumeration<['native', 'external']>;
+    status: Schema.Attribute.Enumeration<
+      [
+        'processing',
+        'ready',
+        'quarantined',
+        'trashed',
+        'deleting',
+        'deleted',
+        'error',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ready'>;
+    trashedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uploadedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    uuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    versions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-version'
+    >;
+  };
+}
+
+export interface ApiMediaMediaFolder extends Struct.CollectionTypeSchema {
+  collectionName: 'media_folders';
+  info: {
+    description: "A folder in a brand's media library. Database only: storage keys never move when folders are renamed or moved. Written only by src/services/media/folders.js.";
+    displayName: 'Media folder';
+    pluralName: 'media-folders';
+    singularName: 'media-folder';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    addedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-folder'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    parentUuid: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    revision: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    siblingKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+  };
+}
+
+export interface ApiMediaMediaReference extends Struct.CollectionTypeSchema {
+  collectionName: 'media_references';
+  info: {
+    description: 'One library revision attached to one publish destination (plannity-hybrid-media-spec.md \u00A75 ContentMediaReference + MediaReview). Points at an exact revision; its review belongs to this destination only. Removing it never deletes the file. Written only by src/services/media/references.js.';
+    displayName: 'Media reference';
+    pluralName: 'media-references';
+    singularName: 'media-reference';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    addedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    assetUuid: Schema.Attribute.String & Schema.Attribute.Required;
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    destination: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::publish-destination.publish-destination'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-reference'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    refKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    reviewedAt: Schema.Attribute.DateTime;
+    reviewedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    reviewNote: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
+    reviewStatus: Schema.Attribute.Enumeration<
+      ['pending', 'approved', 'changes_requested']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pending'>;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    versionUuid: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiMediaMediaUpload extends Struct.CollectionTypeSchema {
+  collectionName: 'media_upload_sessions';
+  info: {
+    description: 'One direct-to-storage upload: reserved \u2192 uploading \u2192 verifying \u2192 ready | failed | expired | cancelled. Holds the quota reservation until it ends.';
+    displayName: 'Media upload session';
+    pluralName: 'media-uploads';
+    singularName: 'media-upload';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    actor: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    assetUuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    errorCode: Schema.Attribute.String;
+    expectedBytes: Schema.Attribute.BigInteger & Schema.Attribute.Required;
+    expectedMime: Schema.Attribute.String & Schema.Attribute.Required;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    filename: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    finishedAt: Schema.Attribute.DateTime;
+    folderUuid: Schema.Attribute.String;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-upload'
+    > &
+      Schema.Attribute.Private;
+    ownerId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    platformTags: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    reservedBytes: Schema.Attribute.BigInteger & Schema.Attribute.Required;
+    stagingBucket: Schema.Attribute.String & Schema.Attribute.Required;
+    stagingKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    stagingReleasedAt: Schema.Attribute.DateTime;
+    state: Schema.Attribute.Enumeration<
+      [
+        'reserved',
+        'uploading',
+        'verifying',
+        'ready',
+        'failed',
+        'expired',
+        'cancelled',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'reserved'>;
+    storageProvider: Schema.Attribute.Enumeration<
+      ['backblaze', 'r2', 'local']
+    > &
+      Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    urlExpiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    uuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    versionUuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+  };
+}
+
+export interface ApiMediaMediaVersion extends Struct.CollectionTypeSchema {
+  collectionName: 'media_versions';
+  info: {
+    description: 'One immutable revision of a media asset. Native: a verified file (original + thumbnail objects; a new version always gets new keys). External: a link snapshot \u2014 the file behind it can change outside Plannity, so a changed file needs a new revision and a new review.';
+    displayName: 'Media version';
+    pluralName: 'media-versions';
+    singularName: 'media-version';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    asset: Schema.Attribute.Relation<'manyToOne', 'api::media.media-asset'>;
+    bucket: Schema.Attribute.String;
+    bytes: Schema.Attribute.BigInteger & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    durationMs: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    etag: Schema.Attribute.String;
+    externalProvider: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    externalPurpose: Schema.Attribute.Enumeration<
+      ['source_file', 'published_post']
+    >;
+    externalUrl: Schema.Attribute.Text;
+    height: Schema.Attribute.Integer;
+    idempotencyKey: Schema.Attribute.String & Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.media-version'
+    > &
+      Schema.Attribute.Private;
+    metadataOrigin: Schema.Attribute.Enumeration<
+      ['verified', 'user_reported', 'unknown']
+    >;
+    mime: Schema.Attribute.String;
+    objectKey: Schema.Attribute.String & Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
+    revisionKey: Schema.Attribute.String & Schema.Attribute.Unique;
+    revisionNumber: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    sha256: Schema.Attribute.String;
+    sourceType: Schema.Attribute.Enumeration<['native', 'external']>;
+    status: Schema.Attribute.Enumeration<['ready', 'deleting', 'deleted']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ready'>;
+    storageProvider: Schema.Attribute.Enumeration<['backblaze', 'r2', 'local']>;
+    thumbnailBytes: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    thumbnailKey: Schema.Attribute.String & Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uploadedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    uuid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    width: Schema.Attribute.Integer;
+  };
+}
+
+export interface ApiMediaStorageAccount extends Struct.CollectionTypeSchema {
+  collectionName: 'storage_accounts';
+  info: {
+    description: "Pooled media storage of a billing owner (ownerKey user:<id>), plus one 'global' row for the operational budget. Changed only by src/services/media/quota.js with a ledger entry \u2014 do not edit by hand. The global row also keeps the guard's state (last reconciliation, drift, orphans, alert level).";
+    displayName: 'Storage account';
+    pluralName: 'storage-accounts';
+    singularName: 'storage-account';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    alertLevel: Schema.Attribute.Enumeration<
+      ['ok', 'warning', 'critical', 'full']
+    > &
+      Schema.Attribute.DefaultTo<'ok'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    driftBytes: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+    inventoryAt: Schema.Attribute.DateTime;
+    lastReconciledAt: Schema.Attribute.DateTime;
+    limitBytes: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.storage-account'
+    > &
+      Schema.Attribute.Private;
+    missingObjects: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    orphanBytes: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+    ownerKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    policyVersion: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    reconcileStatus: Schema.Attribute.Enumeration<['unknown', 'ok', 'drift']> &
+      Schema.Attribute.DefaultTo<'unknown'>;
+    reservedBytes: Schema.Attribute.BigInteger &
+      Schema.Attribute.DefaultTo<'0'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    usedBytes: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+  };
+}
+
+export interface ApiMediaStorageControlLog extends Struct.CollectionTypeSchema {
+  collectionName: 'storage_control_logs';
+  info: {
+    description: 'Audit trail of the platform storage guard: who changed the mode, cap or upload switch in App settings, when, and why. Written by the server only.';
+    displayName: 'Storage control log';
+    pluralName: 'storage-control-logs';
+    singularName: 'storage-control-log';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    changedBy: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    field: Schema.Attribute.String & Schema.Attribute.Required;
+    fromValue: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.storage-control-log'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text;
+    toValue: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMediaStorageGrant extends Struct.CollectionTypeSchema {
+  collectionName: 'storage_grants';
+  info: {
+    description: 'Extra media storage for a billing owner (a paid storage pack, or one staff added). Storage limit = plan + every active grant. When a grant ends, capacity goes down \u2014 files are never deleted. Paid packs are created exactly once per order (grantKey).';
+    displayName: 'Storage grant';
+    pluralName: 'storage-grants';
+    singularName: 'storage-grant';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    bytes: Schema.Attribute.BigInteger & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    grantKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.storage-grant'
+    > &
+      Schema.Attribute.Private;
+    orderReference: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    ownerId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    packKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    startsAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<['active', 'cancelled']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'active'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMediaStorageJob extends Struct.CollectionTypeSchema {
+  collectionName: 'storage_jobs';
+  info: {
+    description: 'Durable media work (verify an upload, clean up staging, purge an asset) claimed with a lease, retried with backoff.';
+    displayName: 'Storage job';
+    pluralName: 'storage-jobs';
+    singularName: 'storage-job';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    attempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    lastError: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    leaseUntil: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.storage-job'
+    > &
+      Schema.Attribute.Private;
+    nextRunAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    operationKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    payload: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['queued', 'running', 'done', 'failed']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'queued'>;
+    type: Schema.Attribute.Enumeration<
+      ['verify', 'cleanup_staging', 'purge_asset']
+    > &
+      Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMediaStorageLedger extends Struct.CollectionTypeSchema {
+  collectionName: 'storage_ledger_entries';
+  info: {
+    description: "Every change to a storage account's used/reserved bytes. eventId is unique, so each change is applied exactly once.";
+    displayName: 'Storage ledger';
+    pluralName: 'storage-ledgers';
+    singularName: 'storage-ledger';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::media.storage-ledger'
+    > &
+      Schema.Attribute.Private;
+    ownerKey: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.String;
+    ref: Schema.Attribute.String;
+    reservedDelta: Schema.Attribute.BigInteger &
+      Schema.Attribute.DefaultTo<'0'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    usedDelta: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+  };
+}
+
 export interface ApiPaymentAttemptPaymentAttempt
   extends Struct.CollectionTypeSchema {
   collectionName: 'payment_attempts';
@@ -1500,7 +3191,7 @@ export interface ApiPaymentOrderPaymentOrder
     expiresAt: Schema.Attribute.DateTime;
     fulfilledAt: Schema.Attribute.DateTime;
     kind: Schema.Attribute.Enumeration<
-      ['credits', 'plan', 'brand_addon', 'renewal']
+      ['credits', 'plan', 'brand_addon', 'renewal', 'storage_addon']
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'credits'>;
@@ -1555,6 +3246,11 @@ export interface ApiPaymentOrderPaymentOrder
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'pending'>;
+    storageBytes: Schema.Attribute.BigInteger;
+    storagePack: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2621,6 +4317,14 @@ export interface PluginUsersPermissionsUser
     timestamps: true;
   };
   attributes: {
+    avatar: Schema.Attribute.Media<'images'>;
+    avatarSource: Schema.Attribute.Enumeration<
+      ['upload', 'gravatar', 'google']
+    >;
+    avatarUrl: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
     blocked: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     confirmationToken: Schema.Attribute.String & Schema.Attribute.Private;
     confirmed: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
@@ -2631,6 +4335,11 @@ export interface PluginUsersPermissionsUser
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         minLength: 6;
+      }>;
+    googleAvatarUrl: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
       }>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -2684,6 +4393,21 @@ declare module '@strapi/strapi' {
       'api::brand-invitation.brand-invitation': ApiBrandInvitationBrandInvitation;
       'api::brand-membership.brand-membership': ApiBrandMembershipBrandMembership;
       'api::brand.brand': ApiBrandBrand;
+      'api::campboard.cb-amendment': ApiCampboardCbAmendment;
+      'api::campboard.cb-application': ApiCampboardCbApplication;
+      'api::campboard.cb-assignment': ApiCampboardCbAssignment;
+      'api::campboard.cb-brand-verification': ApiCampboardCbBrandVerification;
+      'api::campboard.cb-campaign': ApiCampboardCbCampaign;
+      'api::campboard.cb-campaign-brief': ApiCampboardCbCampaignBrief;
+      'api::campboard.cb-creator-profile': ApiCampboardCbCreatorProfile;
+      'api::campboard.cb-deliverable': ApiCampboardCbDeliverable;
+      'api::campboard.cb-dispute': ApiCampboardCbDispute;
+      'api::campboard.cb-event': ApiCampboardCbEvent;
+      'api::campboard.cb-external-job': ApiCampboardCbExternalJob;
+      'api::campboard.cb-offer': ApiCampboardCbOffer;
+      'api::campboard.cb-payment': ApiCampboardCbPayment;
+      'api::campboard.cb-preference': ApiCampboardCbPreference;
+      'api::campboard.cb-social-account': ApiCampboardCbSocialAccount;
       'api::content-revision.content-revision': ApiContentRevisionContentRevision;
       'api::content.content': ApiContentContent;
       'api::credit-ledger.credit-ledger': ApiCreditLedgerCreditLedger;
@@ -2692,6 +4416,16 @@ declare module '@strapi/strapi' {
       'api::generation-item.generation-item': ApiGenerationItemGenerationItem;
       'api::generation-job.generation-job': ApiGenerationJobGenerationJob;
       'api::holiday.holiday': ApiHolidayHoliday;
+      'api::media.media-asset': ApiMediaMediaAsset;
+      'api::media.media-folder': ApiMediaMediaFolder;
+      'api::media.media-reference': ApiMediaMediaReference;
+      'api::media.media-upload': ApiMediaMediaUpload;
+      'api::media.media-version': ApiMediaMediaVersion;
+      'api::media.storage-account': ApiMediaStorageAccount;
+      'api::media.storage-control-log': ApiMediaStorageControlLog;
+      'api::media.storage-grant': ApiMediaStorageGrant;
+      'api::media.storage-job': ApiMediaStorageJob;
+      'api::media.storage-ledger': ApiMediaStorageLedger;
       'api::payment-attempt.payment-attempt': ApiPaymentAttemptPaymentAttempt;
       'api::payment-claim.payment-claim': ApiPaymentClaimPaymentClaim;
       'api::payment-event.payment-event': ApiPaymentEventPaymentEvent;

@@ -131,7 +131,7 @@ async function resume(o: PaymentOrder) {
             <li v-for="l in ledger.data.value.slice(0, ledgerLimit)" :key="l.id" class="flex items-center gap-3 px-4 py-3">
               <span class="grid size-10 shrink-0 place-items-center rounded-2xl" :class="TYPE_META[l.type].cls"><component :is="TYPE_META[l.type].icon" class="size-4" /></span>
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold">{{ t(`credits.types.${l.type}`) }}</p>
+                <p class="truncate text-sm font-semibold">{{ l.refType === 'campaign' ? t('cb.ledger.publish') : t(`credits.types.${l.type}`) }}</p>
                 <p class="text-xs text-muted">{{ formatDateTime(l.createdAt, locale) }}</p>
               </div>
               <div class="text-right">
@@ -151,7 +151,7 @@ async function resume(o: PaymentOrder) {
             <tbody class="divide-y divide-line">
               <tr v-for="l in ledger.data.value.slice(0, ledgerLimit)" :key="l.id" class="hover:bg-surface-2/60">
                 <td class="whitespace-nowrap px-5 py-3 text-muted">{{ formatDateTime(l.createdAt, locale) }}</td>
-                <td class="px-3 py-3"><span class="chip" :class="TYPE_META[l.type].cls"><component :is="TYPE_META[l.type].icon" class="size-3.5" />{{ t(`credits.types.${l.type}`) }}</span></td>
+                <td class="px-3 py-3"><span class="chip" :class="TYPE_META[l.type].cls"><component :is="TYPE_META[l.type].icon" class="size-3.5" />{{ l.refType === 'campaign' ? t('cb.ledger.publish') : t(`credits.types.${l.type}`) }}</span></td>
                 <td class="px-3 py-3 text-right font-semibold tabular-nums">
                   <span v-if="l.deltaAvailable" :class="l.deltaAvailable > 0 ? 'text-success' : ''">{{ l.deltaAvailable > 0 ? '+' : '' }}{{ l.deltaAvailable }}</span>
                   <span v-else class="text-muted">{{ t('credits.reservedDelta', { n: (l.deltaReserved > 0 ? '+' : '') + l.deltaReserved }) }}</span>

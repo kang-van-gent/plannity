@@ -95,7 +95,7 @@ async function demoExpire() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
+  <div class="w-full">
     <UiPageHeader :title="t('plan.title')" :subtitle="t('plan.subtitle')" />
     <UiErrorState v-if="me.error.value" :error="me.error.value" @retry="me.refresh()" />
     <UiSkeletonList v-else-if="!ent" :rows="3" />

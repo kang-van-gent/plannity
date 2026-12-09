@@ -12,6 +12,7 @@ const { resetWarning: resetSlip2goWarning } = require('./services/slip2go');
 const publisher = require('./services/publisher');
 const media = require('./services/media');
 const mediaControl = require('./services/media/control');
+const campboard = require('./services/campboard/bootstrap');
 
 /**
  * Actions the signed-in ("authenticated") role may call.
@@ -44,6 +45,8 @@ const AUTHENTICATED_ACTIONS = {
     // External links (plannity-hybrid-media-spec.md Phase 1)
     'createExternal', 'reviseExternal', 'revisions'],
   'api::media.media-reference': ['list', 'attach', 'detach', 'review', 'revision'],
+  // CampBoard (plannity-campboard-spec.md). Routes answer 501 unless CAMPBOARD_ENABLED=true; every call re-checks membership.
+  'api::campboard.campboard': Object.keys(require('./api/campboard/controllers/campboard')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -125,6 +128,7 @@ module.exports = {
       payments.healthCheck().catch((e) => strapi.log.error(`[slip2go] health check error: ${e.message}`));
     }
     await grantPermissions(strapi, 'authenticated', AUTHENTICATED_ACTIONS);
+    await campboard.bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

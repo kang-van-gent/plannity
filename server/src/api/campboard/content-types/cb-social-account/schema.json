@@ -1,0 +1,97 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_social_accounts",
+  "info": {
+    "singularName": "cb-social-account",
+    "pluralName": "cb-social-accounts",
+    "displayName": "CampBoard \u00b7 Creator social account",
+    "description": "Ownership is proven with a temporary bio code reviewed by staff (or a trusted OAuth connection). Ownership is not follower verification."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-creator-profile",
+      "inversedBy": "socials"
+    },
+    "platform": {
+      "type": "enumeration",
+      "enum": [
+        "tiktok",
+        "instagram",
+        "facebook",
+        "youtube"
+      ],
+      "required": true
+    },
+    "handle": {
+      "type": "string",
+      "required": true,
+      "maxLength": 30
+    },
+    "profileUrl": {
+      "type": "string"
+    },
+    "ownership": {
+      "type": "enumeration",
+      "enum": [
+        "UNVERIFIED",
+        "CHALLENGE_PENDING",
+        "PENDING_REVIEW",
+        "VERIFIED",
+        "REJECTED",
+        "REVOKED"
+      ],
+      "required": true,
+      "default": "UNVERIFIED"
+    },
+    "verifiedKey": {
+      "type": "string",
+      "unique": true,
+      "private": true
+    },
+    "challengeCode": {
+      "type": "string",
+      "private": true
+    },
+    "challengeExpiresAt": {
+      "type": "datetime"
+    },
+    "challengeCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "verifiedAt": {
+      "type": "datetime"
+    },
+    "method": {
+      "type": "enumeration",
+      "enum": [
+        "OAUTH",
+        "BIO_CHALLENGE"
+      ],
+      "required": false
+    },
+    "followers": {
+      "type": "integer",
+      "min": 0
+    },
+    "metricOrigin": {
+      "type": "enumeration",
+      "enum": [
+        "USER_REPORTED",
+        "MANUAL_REVIEWED",
+        "API_CONFIRMED"
+      ],
+      "required": true,
+      "default": "USER_REPORTED"
+    },
+    "metricAsOf": {
+      "type": "datetime"
+    }
+  }
+}

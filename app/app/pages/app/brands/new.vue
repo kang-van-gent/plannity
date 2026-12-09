@@ -40,7 +40,7 @@ async function save(input: BrandInput, logo: LogoChange) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl">
+  <div class="w-full">
     <UiPageHeader :title="onboarding ? t('brands.onboardingTitle') : t('brands.create')" :subtitle="onboarding ? t('brands.onboardingSubtitle') : t('brands.createSubtitle')" />
     <div v-if="onboarding && wallet" v-anim class="mb-6 flex items-center gap-3 rounded-3xl bg-gradient-to-r from-sun/25 to-pink/20 p-4">
       <span class="grid size-10 place-items-center rounded-2xl bg-white/70 text-amber-600 dark:bg-surface"><Coins class="size-5" /></span>

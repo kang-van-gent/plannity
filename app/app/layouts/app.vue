@@ -93,7 +93,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
           </div>
         </div>
       </header>
-      <main id="main" class="mx-auto w-full max-w-[1400px] px-4 pb-[calc(var(--tabbar-h,5rem)+1rem)] pt-5 sm:px-6 sm:pt-8 lg:px-10 lg:pb-10">
+      <main id="main" class="w-full px-4 pb-[calc(var(--tabbar-h,5rem)+1rem)] pt-5 sm:px-6 sm:pt-8 lg:px-10 lg:pb-10">
         <UiBackButton v-if="route.path !== '/app'" class="mb-3 sm:mb-4" />
         <slot />
       </main>

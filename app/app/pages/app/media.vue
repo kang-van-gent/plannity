@@ -23,7 +23,7 @@ function choose(id: string) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl">
+  <div class="w-full">
     <UiPageHeader :title="t('media.title')" :subtitle="t('media.pageSubtitle')" />
 
     <UiSkeletonList v-if="!brands.loaded.value" :rows="3" />

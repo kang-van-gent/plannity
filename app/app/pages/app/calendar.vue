@@ -8,6 +8,10 @@ import { isApiError } from '~/services/api/contract'
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale } = useLocale()
 const opt = useSelectOptions()
+const calChips = computed(() => [
+  filters.platform && { key: 'platform', label: opt.platforms.value.find((o) => o.value === filters.platform)?.label ?? filters.platform },
+  filters.status && { key: 'status', label: opt.statuses.value.find((o) => o.value === filters.status)?.label ?? filters.status },
+].filter(Boolean) as { key: string; label: string }[])
 useSeoMeta({ title: () => t('nav.calendar') })
 const api = useApi()
 const notify = useNotify()
@@ -375,15 +379,19 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
         <button v-tip="t('calendar.next')" type="button" class="btn-icon btn-ghost" :aria-label="t('calendar.next')" @click="shift(1)"><ChevronRight class="size-5" /></button>
       </div>
       <h2 class="hidden min-w-[10rem] items-center gap-2 font-display text-xl font-bold sm:flex" aria-live="polite">{{ title }}<LoaderCircle v-if="!ready" class="size-4 animate-spin text-brand-500" :aria-label="t('common.loading')" /></h2>
-      <div class="h-scroll w-full items-center sm:ml-auto sm:w-auto sm:flex-wrap sm:overflow-visible">
-        <div class="segmented" role="group" :aria-label="t('calendar.view')">
-          <button v-for="v in (['month', 'week', 'list'] as View[])" :key="v" type="button" class="flex items-center gap-1.5 !py-1.5 text-xs" :aria-pressed="view === v" @click="setView(v)">
-            <CalendarDays v-if="v === 'month'" class="size-3.5" /><CalendarRange v-else-if="v === 'week'" class="size-3.5" /><List v-else class="size-3.5" />{{ t(`calendar.${v}`) }}
-          </button>
-        </div>
-        <UiSelect v-model="filters.platform" size="pill" :active="!!filters.platform" :aria-label="t('content.fields.platform')" :options="opt.withAll(t('content.allPlatforms'), opt.platforms.value)" />
-        <UiSelect v-model="filters.status" size="pill" :active="!!filters.status" :aria-label="t('content.fields.status')" :options="opt.withAll(t('content.allStatuses'), opt.statuses.value)" />
-      </div>
+      <UiFilterBar inline class="w-full sm:ml-auto sm:w-auto" :active-count="calChips.length" :chips="calChips" @clear="filters.platform = ''; filters.status = ''" @remove="(k) => { (filters as Record<string, string>)[k] = '' }">
+        <template #lead>
+          <div class="segmented max-sm:flex-1" role="group" :aria-label="t('calendar.view')">
+            <button v-for="v in (['month', 'week', 'list'] as View[])" :key="v" type="button" class="flex items-center justify-center gap-1.5 !py-1.5 text-xs" :aria-pressed="view === v" @click="setView(v)">
+              <CalendarDays v-if="v === 'month'" class="size-3.5" /><CalendarRange v-else-if="v === 'week'" class="size-3.5" /><List v-else class="size-3.5" />{{ t(`calendar.${v}`) }}
+            </button>
+          </div>
+        </template>
+        <template #filters="{ mobile }">
+          <UiFilterField :label="t('content.fields.platform')" :mobile="mobile"><UiSelect v-model="filters.platform" :size="mobile ? 'md' : 'pill'" :active="!!filters.platform" :aria-label="t('content.fields.platform')" :options="opt.withAll(t('content.allPlatforms'), opt.platforms.value)" /></UiFilterField>
+          <UiFilterField :label="t('content.fields.status')" :mobile="mobile"><UiSelect v-model="filters.status" :size="mobile ? 'md' : 'pill'" :active="!!filters.status" :aria-label="t('content.fields.status')" :options="opt.withAll(t('content.allStatuses'), opt.statuses.value)" /></UiFilterField>
+        </template>
+      </UiFilterBar>
     </div>
 
     <UiErrorState v-if="q.error.value && !ready" :error="q.error.value" @retry="reloadAll()" />

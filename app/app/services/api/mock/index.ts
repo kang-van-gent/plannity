@@ -23,6 +23,7 @@ import { LOCKED_DEST_STATUSES, REVIEW_ACTIONS, readiness as mediaReadiness } fro
 import { ApiError, type DataSource } from '../contract'
 import { buildSeed, membership, seedPlans, type MockBrand, type MockContentImage, type MockMediaAsset, type MockMediaFolder, type MockMediaRef, type MockLinkRevision, type MockDB, type MockInvitation, type MockJob, type MockTask, type Owned } from './seed'
 import { hashString, mockGenerate, validateDraft } from './llm'
+import { createCampboardMock, resetCampboardDemo } from './campboard'
 
 const DB_KEY = 'plannity-mock-db-v3'
 const CFG_KEY = 'plannity-mock-config'
@@ -95,6 +96,7 @@ export const mockAdmin = {
   reset() {
     db = buildSeed()
     persist()
+    resetCampboardDemo()
   },
 }
 
@@ -559,6 +561,24 @@ export function createMockSource(getToken: () => string | null | undefined, limi
       d.addons.push({ id: `add_${nextSeq()}`, ownerId: o.ownerId, brandId: null, quantity: 1, status: 'cancelled', periodStart: now, periodEnd: now, orderKey: `${orderKey}:done` })
     }
   }
+
+  // ---- CampBoard (separate demo store; uses the same users, brands, roles and credit ledger) ----
+  const campboard = createCampboardMock({
+    net: () => net(),
+    me: () => { const u = currentUser(); return { id: u.id, name: u.name, email: u.email, verifiedAt: u.verifiedAt, avatarUrl: u.avatarUrl ?? null } },
+    brand: (id) => {
+      const b = load().brands.find((x) => x.id === id)
+      return b ? { id: b.id, name: b.name, color: b.color, logoUrl: b.logoUrl ?? null, ownerId: b.ownerId, archivedAt: b.archivedAt } : null
+    },
+    roleIn: (brandId) => (load().brands.some((b) => b.id === brandId && !b.archivedAt) ? roleIn(brandId) : null),
+    myBrandIds: () => [...myBrandIds()].filter((id) => load().brands.some((b) => b.id === id && !b.archivedAt)),
+    content: (id) => {
+      try { const c = contentAccess(id, 'content.read'); return { id: c.id, brandId: c.brandId, title: c.title } } catch { return null }
+    },
+    post: (...args) => post(...args),
+    wallet: (userId) => ({ ...wallet(userId) }),
+    persistMain: () => persist(),
+  })
 
   // ------------------------------------------------------------ the API
   const source: DataSource = {
@@ -2225,6 +2245,8 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         persist()
       },
     },
+
+    campboard,
   }
 
   // ------------------------------------------------------- validation
