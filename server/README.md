@@ -80,6 +80,20 @@ Also: **Brand** has `campboardVerification` (staff set VERIFIED on the brand its
 - **Test:** `node scripts/seed-test-accounts.js`, start with `CAMPBOARD_ENABLED=true`, then `CAMPBOARD_IT_API=http://localhost:1337/api node --test test/campboard.integration.test.js` (local only: it wipes the CampBoard tables).
 - **Not built yet:** notifications, calendar entries for campaign deadlines, a dedicated moderation screen, manual performance metrics (P1), paid applications (flag stays off). Credit reversals stay a manual staff ledger adjustment.
 
+## Platform foundation (events, staff permissions, flags)
+
+Shared by the admin console, rewards, notifications and chat (`00-shared-integration-contract.md`). Code lives in `src/platform/`; import it as `require('./platform')`.
+
+| Piece | File | What it does |
+|---|---|---|
+| Event catalog | `catalog.js` | Every allowed event type and the IDs its `data` must carry. Rejects unknown types/versions and sensitive keys (messages, tokens, addresses, slips…). |
+| Outbox | `outbox.js` | `platform.events(strapi).append(event)` inside the source `strapi.db.transaction`, so the event exists only if the change committed. A dispatcher (every 3 s, `FOR UPDATE SKIP LOCKED`) hands events to registered consumers; one receipt per consumer+event, exponential backoff, quarantine after 8 failures, replay by original id. No Redis needed. |
+| Staff permissions | `permissions.js` | `platform.*` permissions and role templates (SUPER_ADMIN, MODERATOR, SUPPORT, FINANCE_REVIEWER, GROWTH_MANAGER). Separate from brand roles. Default deny. |
+| Flags | `capabilities.js` | `getModuleCapabilities()`; every flag off unless `"true"`. |
+| Links | `links.js` | `resolveResourceLink(strapi, actor, {type,id})` → in-app path only if the actor can open it now, else `null`. |
+
+Tables (Content Manager → *Platform · …*): `platform_domain_outbox`, `platform_consumer_receipts`, `platform_staff`. Unique indexes on event id, receipt key and staff user are created at boot. Tests: `node --test test/platform.test.js`.
+
 ## Media library storage (Backblaze B2)
 
 Spec: `plannity-context-backblaze-b2.md` (quota policy: its Appendix A). Code: `src/services/media/`, routes in `src/api/media/`. Brand library images go **directly from the browser to a private bucket**: no image bytes pass through Nuxt or Strapi. They are verified, then shown and downloaded only through URLs that expire after 5 minutes. Existing post images, logos, avatars and payment slips are unchanged; they still use Strapi's upload plugin. Migrating them is a separate branch.

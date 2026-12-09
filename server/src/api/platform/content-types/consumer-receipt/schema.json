@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_consumer_receipts",
+  "info": {
+    "singularName": "consumer-receipt",
+    "pluralName": "consumer-receipts",
+    "displayName": "Platform \u00b7 Consumer receipt",
+    "description": "Internal: one row per (consumer, event) so each consumer handles an event at most once, with its own retries."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "receiptKey": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "consumerKey": {
+      "type": "string",
+      "required": true
+    },
+    "eventId": {
+      "type": "string",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DONE",
+        "FAILED"
+      ],
+      "required": true,
+      "default": "FAILED"
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "processedAt": {
+      "type": "datetime"
+    },
+    "lastError": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_domain_outbox",
+  "info": {
+    "singularName": "domain-outbox",
+    "pluralName": "domain-outboxs",
+    "displayName": "Platform \u00b7 Event outbox",
+    "description": "Internal: domain events written in the same transaction as the change they describe, then dispatched to consumers. Do not edit; staff replay quarantined events from the admin console."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "eventId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "type": {
+      "type": "string",
+      "required": true
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "required": true,
+      "default": 1
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "DONE",
+        "QUARANTINED"
+      ],
+      "required": true,
+      "default": "PENDING"
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "availableAt": {
+      "type": "datetime"
+    },
+    "leaseUntil": {
+      "type": "datetime"
+    },
+    "lastErrorCode": {
+      "type": "string"
+    },
+    "envelope": {
+      "type": "json"
+    }
+  }
+}

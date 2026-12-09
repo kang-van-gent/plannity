@@ -5,7 +5,7 @@
     "singularName": "app-setting",
     "pluralName": "app-settings",
     "displayName": "App settings",
-    "description": "Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) media storage (Backblaze B2) and the CampBoard feature switch. A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env."
+    "description": "Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) media storage (Backblaze B2), the CampBoard and staff console switches. A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env."
   },
   "options": {
     "draftAndPublish": false
@@ -311,6 +311,10 @@
     "campboardEnabled": {
       "type": "boolean",
       "description": "CAMPBOARD_ENABLED. CampBoard (creator marketplace) and Creator Workspace: on = the CampBoard menu and pages appear in the app and its API works; off = hidden, and the API answers 501. Turning it off never deletes campaigns, assignments or payment records. Applies within a minute, no restart. Empty = .env (off)."
+    },
+    "platformAdminEnabled": {
+      "type": "boolean",
+      "description": "PLATFORM_ADMIN_ENABLED. The platform staff console at /admin (review queue, users, feedback handling, billing exceptions, audit). Off = /admin and its API are unavailable; user feedback submission keeps working. Only provisioned staff with MFA can enter even when on. Empty = .env (off)."
     }
   }
 }

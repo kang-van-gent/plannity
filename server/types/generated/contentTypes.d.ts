@@ -532,7 +532,7 @@ export interface ApiActivityLogActivityLog extends Struct.CollectionTypeSchema {
 export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   collectionName: 'app_settings';
   info: {
-    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) media storage (Backblaze B2) and the CampBoard feature switch. A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
+    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) media storage (Backblaze B2), the CampBoard and staff console switches. A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
     displayName: 'App settings';
     pluralName: 'app-settings';
     singularName: 'app-setting';
@@ -647,6 +647,7 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
         },
         number
       >;
+    platformAdminEnabled: Schema.Attribute.Boolean;
     promptpayId: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 20;
@@ -2947,6 +2948,163 @@ export interface ApiPaymentOrderPaymentOrder
   };
 }
 
+export interface ApiPlatformConsumerReceipt
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_consumer_receipts';
+  info: {
+    description: 'Internal: one row per (consumer, event) so each consumer handles an event at most once, with its own retries.';
+    displayName: 'Platform \u00B7 Consumer receipt';
+    pluralName: 'consumer-receipts';
+    singularName: 'consumer-receipt';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    attempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    consumerKey: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eventId: Schema.Attribute.String & Schema.Attribute.Required;
+    lastError: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.consumer-receipt'
+    > &
+      Schema.Attribute.Private;
+    processedAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    receiptKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    status: Schema.Attribute.Enumeration<['DONE', 'FAILED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'FAILED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPlatformDomainOutbox extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_domain_outbox';
+  info: {
+    description: 'Internal: domain events written in the same transaction as the change they describe, then dispatched to consumers. Do not edit; staff replay quarantined events from the admin console.';
+    displayName: 'Platform \u00B7 Event outbox';
+    pluralName: 'domain-outboxs';
+    singularName: 'domain-outbox';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    attempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    availableAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    envelope: Schema.Attribute.JSON;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    lastErrorCode: Schema.Attribute.String;
+    leaseUntil: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.domain-outbox'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    schemaVersion: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    status: Schema.Attribute.Enumeration<['PENDING', 'DONE', 'QUARANTINED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    type: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPlatformPlatformStaff extends Struct.CollectionTypeSchema {
+  collectionName: 'platform_staff';
+  info: {
+    description: 'Platform staff membership for the /admin console. Granted only with the audited CLI (npm run staff -- grant \u2026) or by a super admin in the console; never by sign-up, email domain or brand role. MFA secrets and recovery codes are encrypted / hashed and never shown.';
+    displayName: 'Platform \u00B7 Staff';
+    pluralName: 'platform-staffs';
+    singularName: 'platform-staff';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: true;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::platform.platform-staff'
+    > &
+      Schema.Attribute.Private;
+    mfaEnabledAt: Schema.Attribute.DateTime;
+    mfaLastStep: Schema.Attribute.BigInteger & Schema.Attribute.Private;
+    mfaPendingSecret: Schema.Attribute.Text & Schema.Attribute.Private;
+    mfaSecret: Schema.Attribute.Text & Schema.Attribute.Private;
+    provisionedBy: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    recoveryCodes: Schema.Attribute.JSON & Schema.Attribute.Private;
+    revokedAt: Schema.Attribute.DateTime;
+    roleKey: Schema.Attribute.Enumeration<
+      [
+        'SUPER_ADMIN',
+        'MODERATOR',
+        'SUPPORT',
+        'FINANCE_REVIEWER',
+        'GROWTH_MANAGER',
+      ]
+    > &
+      Schema.Attribute.Required;
+    sessionEpoch: Schema.Attribute.Integer &
+      Schema.Attribute.Private &
+      Schema.Attribute.DefaultTo<1>;
+    status: Schema.Attribute.Enumeration<['ACTIVE', 'REVOKED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    userKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
 export interface ApiPromotionInquiryPromotionInquiry
   extends Struct.CollectionTypeSchema {
   collectionName: 'promotion_inquiries';
@@ -4108,6 +4266,9 @@ declare module '@strapi/strapi' {
       'api::payment-claim.payment-claim': ApiPaymentClaimPaymentClaim;
       'api::payment-event.payment-event': ApiPaymentEventPaymentEvent;
       'api::payment-order.payment-order': ApiPaymentOrderPaymentOrder;
+      'api::platform.consumer-receipt': ApiPlatformConsumerReceipt;
+      'api::platform.domain-outbox': ApiPlatformDomainOutbox;
+      'api::platform.platform-staff': ApiPlatformPlatformStaff;
       'api::promotion-inquiry.promotion-inquiry': ApiPromotionInquiryPromotionInquiry;
       'api::publish-destination.publish-destination': ApiPublishDestinationPublishDestination;
       'api::site-setting.site-setting': ApiSiteSettingSiteSetting;

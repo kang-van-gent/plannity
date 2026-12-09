@@ -13,6 +13,7 @@ const publisher = require('./services/publisher');
 const media = require('./services/media');
 const mediaControl = require('./services/media/control');
 const campboard = require('./services/campboard/bootstrap');
+const platform = require('./platform');
 
 /**
  * Actions the signed-in ("authenticated") role may call.
@@ -131,6 +132,8 @@ module.exports = {
     }
     await grantPermissions(strapi, 'authenticated', AUTHENTICATED_ACTIONS);
     await campboard.bootstrap(strapi);
+    // Shared platform foundation: event outbox dispatcher + indexes (00-shared-integration-contract.md).
+    await platform.bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

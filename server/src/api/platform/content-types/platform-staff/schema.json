@@ -1,0 +1,77 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_staff",
+  "info": {
+    "singularName": "platform-staff",
+    "pluralName": "platform-staffs",
+    "displayName": "Platform · Staff",
+    "description": "Platform staff membership for the /admin console. Granted only with the audited CLI (npm run staff -- grant …) or by a super admin in the console; never by sign-up, email domain or brand role. MFA secrets and recovery codes are encrypted / hashed and never shown."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "userKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "description": "The linked user's id; one staff membership per account."
+    },
+    "roleKey": {
+      "type": "enumeration",
+      "enum": ["SUPER_ADMIN", "MODERATOR", "SUPPORT", "FINANCE_REVIEWER", "GROWTH_MANAGER"],
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["ACTIVE", "REVOKED"],
+      "required": true,
+      "default": "ACTIVE"
+    },
+    "provisionedBy": {
+      "type": "string",
+      "description": "cli:<operator> or staff:<userId>."
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "revokedAt": {
+      "type": "datetime"
+    },
+    "mfaSecret": {
+      "type": "text",
+      "private": true
+    },
+    "mfaPendingSecret": {
+      "type": "text",
+      "private": true
+    },
+    "mfaEnabledAt": {
+      "type": "datetime"
+    },
+    "mfaLastStep": {
+      "type": "biginteger",
+      "private": true
+    },
+    "recoveryCodes": {
+      "type": "json",
+      "private": true
+    },
+    "sessionEpoch": {
+      "type": "integer",
+      "default": 1,
+      "private": true
+    }
+  }
+}
