@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Coins, CreditCard, Gift, Lock, QrCode, Receipt, RotateCcw, Wrench } from '@lucide/vue'
+import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Coins, CreditCard, Gift, Lock, QrCode, Receipt, RotateCcw, TimerOff, Wrench } from '@lucide/vue'
 import type { LedgerType, PaymentOrder, PaymentStatus } from '~/types'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
@@ -13,6 +13,10 @@ const ledger = useQuery(() => api.credits.ledger())
 // Credit top-ups only; plan and brand add-on payments live on the plan page.
 const orders = useQuery(() => api.credits.orders().then((list) => list.filter((o) => (o.kind ?? 'credits') === 'credits')))
 onMounted(refreshWallet)
+// Rewards: purchased vs promotional credits in the same wallet (promotional ones expire).
+const rewards = useRewards()
+const split = useQuery(() => (rewards.enabled.value ? rewards.mine().then((m) => m.wallet) : Promise.resolve(null)))
+const soonest = computed(() => split.data.value?.promoLots.find((l) => l.expiringSoon) ?? null)
 const price = computed(() => wallet.value?.creditPriceSatang ?? 1000)
 const ledgerLimit = ref(15)
 
@@ -23,6 +27,9 @@ const TYPE_META: Record<LedgerType, { icon: typeof Coins; cls: string }> = {
   consume: { icon: ArrowUpRight, cls: 'bg-sun/20 text-amber-700 dark:text-sun' },
   release: { icon: RotateCcw, cls: 'bg-sky/20 text-sky-700 dark:text-sky' },
   adjustment: { icon: Wrench, cls: 'bg-slate-500/10 text-muted' },
+  promo_grant: { icon: Gift, cls: 'bg-brand-500/12 text-brand-500' },
+  promo_expire: { icon: TimerOff, cls: 'bg-slate-500/10 text-muted' },
+  promo_revoke: { icon: Wrench, cls: 'bg-slate-500/10 text-muted' },
 }
 const ORDER_STYLE: Record<PaymentStatus, string> = {
   pending: 'bg-sun/15 text-amber-700 dark:text-sun', verifying: 'bg-brand-500/12 text-brand-600 dark:text-brand-300', awaiting_review: 'bg-brand-500/12 text-brand-600 dark:text-brand-300',
@@ -94,7 +101,11 @@ async function resume(o: PaymentOrder) {
         <Doodle variant="spark" class="absolute right-5 top-5 size-8 text-sun" />
         <p class="text-sm text-white/75">{{ t('credits.available') }}</p>
         <p class="font-display text-5xl font-bold tabular-nums">{{ wallet?.available ?? '–' }}</p>
-        <p class="mt-1 text-sm text-white/75">{{ t('credits.noExpiry') }}</p>
+        <template v-if="split.data.value?.promoAvailable">
+          <p class="mt-1 text-sm text-white/85">{{ t('rw.credits.split', { purchased: split.data.value.purchasedAvailable, promo: split.data.value.promoAvailable }) }}</p>
+          <NuxtLink v-if="soonest" to="/app/rewards?tab=my-rewards" class="mt-0.5 block text-xs font-semibold text-sun underline-offset-2 hover:underline">{{ t('rw.credits.expiring', { n: soonest.available, date: formatDateTime(soonest.expiresAt, locale, { day: 'numeric', month: 'short' }) }) }}</NuxtLink>
+        </template>
+        <p v-else class="mt-1 text-sm text-white/75">{{ t('credits.noExpiry') }}</p>
       </div>
       <UiStatCard v-anim="1" :label="t('credits.reserved')" :value="wallet?.reserved ?? 0" :icon="Lock" tint="#62C5F4" :hint="t('credits.reservedHint')" />
       <UiStatCard v-anim="2" :label="t('credits.pricePer')" :value="price / 100" :icon="CircleDollarSign" tint="#FFB23F" :hint="t('credits.priceHint')" />

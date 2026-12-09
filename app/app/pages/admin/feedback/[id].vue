@@ -45,12 +45,12 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
 
 <template>
   <div class="w-full">
-    <NuxtLink to="/admin/feedback" class="btn-ghost btn-sm mb-3">← {{ t('adm.fb.back') }}</NuxtLink>
+    <NuxtLink v-anim="{ from: 'left' }" to="/admin/feedback" class="btn-ghost btn-sm mb-3">← {{ t('adm.fb.back') }}</NuxtLink>
     <UiErrorState v-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <UiSkeletonList v-else-if="!f" :rows="4" />
     <div v-else class="grid w-full gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div class="grid min-w-0 content-start gap-4">
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t(`feedback.types.${f.type}`) }} · {{ when(f.createdAt) }}</p>
           <h1 class="mt-1 font-display text-2xl font-bold">{{ f.subject || t('feedback.noTitle') }}</h1>
           <p v-if="f.rating" class="mt-1 text-sun">{{ '★'.repeat(f.rating) }}<span class="text-line">{{ '★'.repeat(5 - f.rating) }}</span></p>
@@ -61,11 +61,11 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
           </dl>
         </section>
 
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <h2 class="font-display text-lg font-bold">{{ t('adm.fb.thread') }}</h2>
           <p v-if="!f.replies?.length" class="mt-2 text-sm text-muted">{{ t('adm.fb.noReplies') }}</p>
           <ol v-else class="mt-3 grid gap-3">
-            <li v-for="r in f.replies" :key="r.id" class="rounded-2xl p-3 text-sm" :class="r.visibility === 'INTERNAL' ? 'border border-dashed border-warning/60 bg-sun/10' : r.from === 'STAFF' ? 'bg-brand-500/10' : 'bg-surface-2'">
+            <li v-for="r in f.replies" :key="r.id" v-anim class="rounded-2xl p-3 text-sm" :class="r.visibility === 'INTERNAL' ? 'border border-dashed border-warning/60 bg-sun/10' : r.from === 'STAFF' ? 'bg-brand-500/10' : 'bg-surface-2'">
               <p class="flex items-center gap-2 text-xs font-semibold text-muted">
                 <UiAvatar :name="r.author?.name ?? null" :url="r.author?.avatarUrl ?? null" :size="20" />
                 {{ r.from === 'STAFF' ? (r.author?.id && String(r.author.id) === myId ? t('adm.fb.you') : r.author?.name ?? t('adm.fb.staff')) : (r.author?.name ?? t('adm.fb.user')) }} · {{ when(r.createdAt) }}
@@ -91,7 +91,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
       </div>
 
       <aside class="grid content-start gap-4">
-        <section class="card grid w-full gap-3 p-5">
+        <section v-anim class="card grid w-full gap-3 p-5">
           <div v-if="f.user" class="flex items-center gap-3">
             <UiAvatar :name="f.user.name || f.user.username" :url="f.user.avatarUrl" :size="40" />
             <div class="min-w-0">

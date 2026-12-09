@@ -19,6 +19,8 @@ export interface StaffMe {
   unlocked: boolean
   sessionExpiresAt: string | null
   steppedUp: boolean
+  /** Local-only PLATFORM_ADMIN_DEV_BYPASS: no staff row / MFA needed. Never true in production. */
+  devBypass?: boolean
   modules: AdminModule[]
 }
 

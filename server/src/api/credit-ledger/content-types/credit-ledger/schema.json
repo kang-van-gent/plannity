@@ -30,7 +30,10 @@
         "reserve",
         "consume",
         "release",
-        "adjustment"
+        "adjustment",
+        "promo_grant",
+        "promo_expire",
+        "promo_revoke"
       ],
       "required": true
     },
@@ -52,7 +55,8 @@
         "job",
         "item",
         "payment",
-        "campaign"
+        "campaign",
+        "reward"
       ]
     },
     "refId": {

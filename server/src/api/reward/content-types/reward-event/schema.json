@@ -1,0 +1,72 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_events",
+  "info": {
+    "singularName": "reward-event",
+    "pluralName": "reward-events",
+    "displayName": "Reward Event",
+    "description": "Marketing reward event (02-rewards-events.md §4). Written only through the /admin/rewards API: the draft is editable, every publish freezes an immutable RewardEventVersion."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "key": {
+      "type": "string",
+      "maxLength": 60,
+      "unique": true,
+      "required": true
+    },
+    "kind": {
+      "type": "enumeration",
+      "enum": [
+        "CLAIMABLE",
+        "REFERRAL"
+      ],
+      "required": true,
+      "default": "CLAIMABLE"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "PAUSED",
+        "ARCHIVED"
+      ],
+      "required": true,
+      "default": "DRAFT"
+    },
+    "currentVersion": {
+      "type": "integer",
+      "default": 0
+    },
+    "draft": {
+      "type": "json"
+    },
+    "startAt": {
+      "type": "datetime"
+    },
+    "endAt": {
+      "type": "datetime"
+    },
+    "timezone": {
+      "type": "string",
+      "maxLength": 40,
+      "default": "Asia/Bangkok"
+    },
+    "priority": {
+      "type": "integer",
+      "default": 100
+    },
+    "ownerStaffId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "revision": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}

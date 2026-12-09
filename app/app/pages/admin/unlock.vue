@@ -31,8 +31,8 @@ async function unlock() {
 
 <template>
   <div class="mx-auto w-full max-w-md">
-    <form class="card w-full p-6" @submit.prevent="unlock">
-      <LockKeyhole class="size-10 text-brand-500" />
+    <form v-anim="{ from: 'scale' }" class="card w-full p-6" @submit.prevent="unlock">
+      <LockKeyhole v-anim="{ from: 'pop' }" class="size-10 text-brand-500" />
       <h1 class="mt-3 font-display text-2xl font-bold">{{ t('adm.mfa.unlockTitle') }}</h1>
       <p class="mt-1 text-sm text-muted">{{ t('adm.mfa.unlockBody') }}</p>
       <div class="mt-5 grid gap-2">

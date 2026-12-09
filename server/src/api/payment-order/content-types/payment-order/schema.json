@@ -170,6 +170,21 @@
     "storageBytes": {
       "type": "biginteger",
       "description": "kind = storage_addon: bytes of the pack, frozen at checkout (granted for one month once paid)."
+    },
+    "listAmountSatang": {
+      "type": "biginteger",
+      "description": "Price before a reward coupon (empty = no coupon). amountSatang is what must be transferred."
+    },
+    "discountSatang": {
+      "type": "integer",
+      "min": 0,
+      "default": 0,
+      "description": "Reward coupon discount in satang (02-rewards-events.md §5)."
+    },
+    "couponId": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "Reward coupon applied to this order, if any."
     }
   }
 }

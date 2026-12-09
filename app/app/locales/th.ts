@@ -1,10 +1,12 @@
 // Thai is the default locale and the source of truth for message keys.
 import cb from './campboard.th'
 import adm from './admin.th'
+import rw from './rewards.th'
 
 const th = {
   cb,
   adm,
+  rw,
   filters: { title: 'ตัวกรอง', open: 'ตัวกรอง ({n} ที่ใช้อยู่)', clearAll: 'ล้างทั้งหมด', clearN: 'ล้างตัวกรอง ({n})', removeOne: 'เอาตัวกรอง {label} ออก', done: 'เสร็จ', showResults: 'ดู {n} รายการ', sort: 'เรียงตาม', platform: 'แพลตฟอร์ม', status: 'สถานะ', dates: 'ช่วงวันที่' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -848,7 +850,7 @@ const th = {
     priceHint: 'ไม่มีค่าธรรมเนียมรายเดือน', noExpiry: 'ไม่มีวันหมดอายุ', buy: 'เติมเครดิต', custom: 'ระบุจำนวนเอง',
     sandboxNote: 'โหมดทดสอบ (sandbox) — ยังไม่มีการตัดเงินจริง', history: 'ประวัติเครดิต', noHistory: 'ยังไม่มีรายการ',
     cols: { time: 'เวลา', type: 'รายการ', amount: 'จำนวน', balance: 'คงเหลือ' },
-    types: { trial_grant: 'เครดิตทดลอง', purchase: 'เติมเครดิต', reserve: 'กันเครดิต', consume: 'ใช้เครดิต', release: 'คืนเครดิต', adjustment: 'ปรับยอด' },
+    types: { trial_grant: 'เครดิตทดลอง', purchase: 'เติมเครดิต', reserve: 'กันเครดิต', consume: 'ใช้เครดิต', release: 'คืนเครดิต', adjustment: 'ปรับยอด', promo_grant: 'เครดิตรางวัล', promo_expire: 'เครดิตรางวัลหมดอายุ', promo_revoke: 'ยกเลิกเครดิตรางวัล' },
     reservedDelta: 'กันไว้ {n}', orders: 'คำสั่งซื้อ', noOrders: 'ยังไม่มีคำสั่งซื้อ', orderLine: '{n} เครดิต', resume: 'ชำระต่อ',
     orderStatus: { pending: 'รอชำระเงิน', verifying: 'กำลังตรวจสอบสลิป', awaiting_review: 'กำลังตรวจสลิป', paid: 'ชำระแล้ว', rejected: 'สลิปไม่ผ่าน', failed: 'ไม่สำเร็จ', expired: 'หมดอายุ', refunded: 'คืนเงินแล้ว' },
     checkout: 'ชำระเงิน', testMode: 'TEST MODE · Sandbox', testModeBody: 'ยังไม่มีการเชื่อมผู้ให้บริการชำระเงินจริง ปุ่มด้านล่างจำลอง webhook จากผู้ให้บริการ เครดิตจะเข้าเมื่อเซิร์ฟเวอร์ยืนยันเท่านั้น',

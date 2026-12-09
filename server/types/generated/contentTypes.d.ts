@@ -701,6 +701,8 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 120;
       }>;
+    rewardReferralsEnabled: Schema.Attribute.Boolean;
+    rewardsEnabled: Schema.Attribute.Boolean;
     s3ConditionalWrites: Schema.Attribute.Boolean;
     s3Endpoint: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
@@ -1782,10 +1784,20 @@ export interface ApiCreditLedgerCreditLedger
     publishedAt: Schema.Attribute.DateTime;
     refId: Schema.Attribute.String;
     refType: Schema.Attribute.Enumeration<
-      ['job', 'item', 'payment', 'campaign']
+      ['job', 'item', 'payment', 'campaign', 'reward']
     >;
     type: Schema.Attribute.Enumeration<
-      ['trial_grant', 'purchase', 'reserve', 'consume', 'release', 'adjustment']
+      [
+        'trial_grant',
+        'purchase',
+        'reserve',
+        'consume',
+        'release',
+        'adjustment',
+        'promo_grant',
+        'promo_expire',
+        'promo_revoke',
+      ]
     > &
       Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
@@ -2938,6 +2950,10 @@ export interface ApiPaymentOrderPaymentOrder
   attributes: {
     amountSatang: Schema.Attribute.BigInteger & Schema.Attribute.Required;
     brandIds: Schema.Attribute.JSON;
+    couponId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2954,6 +2970,14 @@ export interface ApiPaymentOrderPaymentOrder
         maxLength: 3;
       }> &
       Schema.Attribute.DefaultTo<'THB'>;
+    discountSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
     expiresAt: Schema.Attribute.DateTime;
     fulfilledAt: Schema.Attribute.DateTime;
     kind: Schema.Attribute.Enumeration<
@@ -2963,6 +2987,7 @@ export interface ApiPaymentOrderPaymentOrder
       Schema.Attribute.DefaultTo<'credits'>;
     leaseToken: Schema.Attribute.String & Schema.Attribute.Private;
     leaseUntil: Schema.Attribute.DateTime & Schema.Attribute.Private;
+    listAmountSatang: Schema.Attribute.BigInteger;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -3553,6 +3578,709 @@ export interface ApiPublishDestinationPublishDestination
         maxLength: 64;
       }> &
       Schema.Attribute.DefaultTo<'Asia/Bangkok'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardCoupon extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_coupons';
+  info: {
+    description: 'Single-use checkout discount owned by one user; rules frozen at grant.';
+    displayName: 'Reward Coupon';
+    pluralName: 'coupons';
+    singularName: 'coupon';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime;
+    grantId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.coupon'
+    > &
+      Schema.Attribute.Private;
+    ownerId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    rules: Schema.Attribute.JSON & Schema.Attribute.Required;
+    state: Schema.Attribute.Enumeration<
+      ['AVAILABLE', 'RESERVED', 'REDEEMED', 'EXPIRED', 'REVOKED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'AVAILABLE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardCouponRedemption extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_coupon_redemptions';
+  info: {
+    description: 'Coupon bound to one payment order: reserved while awaiting payment, consumed on fulfilment, released on expiry/rejection.';
+    displayName: 'Coupon Redemption';
+    pluralName: 'coupon-redemptions';
+    singularName: 'coupon-redemption';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    couponId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    discountSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    listSatang: Schema.Attribute.Integer & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.coupon-redemption'
+    > &
+      Schema.Attribute.Private;
+    orderId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    reservedUntil: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['RESERVED', 'CONSUMED', 'RELEASED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'RESERVED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardCreditLot extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_credit_lots';
+  info: {
+    description: 'Promotional credits inside the one canonical wallet. Purchased credits = wallet.available \u2212 active lots. Spent earliest-expiring first.';
+    displayName: 'Promotional Credit Lot';
+    pluralName: 'credit-lots';
+    singularName: 'credit-lot';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    available: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eligibleSkus: Schema.Attribute.JSON;
+    expiresAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.credit-lot'
+    > &
+      Schema.Attribute.Private;
+    original: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    publishedAt: Schema.Attribute.DateTime;
+    reserved: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    sourceRef: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    sourceType: Schema.Attribute.Enumeration<['REWARD_GRANT', 'STAFF']> &
+      Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      ['ACTIVE', 'EXPIRED', 'REVOKED', 'SPENT']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    walletId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+  };
+}
+
+export interface ApiRewardCreditLotUse extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_credit_lot_uses';
+  info: {
+    description: 'Which promotional lot paid for which ledger operation (CreditReservationAllocation).';
+    displayName: 'Promotional Credit Use';
+    pluralName: 'credit-lot-uses';
+    singularName: 'credit-lot-use';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.credit-lot-use'
+    > &
+      Schema.Attribute.Private;
+    lotId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    operationKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    useKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 220;
+      }>;
+  };
+}
+
+export interface ApiRewardReferral extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_referrals';
+  info: {
+    description: 'Invitee \u2192 inviter, set once at account creation. Inviters only ever see the minimal status.';
+    displayName: 'Referral';
+    pluralName: 'referrals';
+    singularName: 'referral';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    attributedAt: Schema.Attribute.DateTime;
+    code: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    decidedAt: Schema.Attribute.DateTime;
+    decidedBy: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    expiresAt: Schema.Attribute.DateTime;
+    inviteeId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    inviterId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.referral'
+    > &
+      Schema.Attribute.Private;
+    policyVersion: Schema.Attribute.Integer;
+    publishedAt: Schema.Attribute.DateTime;
+    qualifiedPath: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    reasonCode: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    reviewSignals: Schema.Attribute.JSON & Schema.Attribute.Private;
+    source: Schema.Attribute.Enumeration<['CODE', 'LINK']>;
+    status: Schema.Attribute.Enumeration<
+      [
+        'ATTRIBUTED',
+        'PENDING',
+        'QUALIFIED',
+        'INELIGIBLE',
+        'UNDER_REVIEW',
+        'REWARDED',
+        'EXPIRED',
+      ]
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ATTRIBUTED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiRewardReferralCode extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_referral_codes';
+  info: {
+    description: 'Random, human-friendly code per user (never derived from id or email).';
+    displayName: 'Referral Code';
+    pluralName: 'referral-codes';
+    singularName: 'referral-code';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    code: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.referral-code'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['ACTIVE', 'DISABLED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ACTIVE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+  };
+}
+
+export interface ApiRewardReferralMilestone
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_referral_milestones';
+  info: {
+    description: 'One row per (referral, milestone).';
+    displayName: 'Referral Milestone';
+    pluralName: 'referral-milestones';
+    singularName: 'referral-milestone';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    evidenceRefs: Schema.Attribute.JSON & Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.referral-milestone'
+    > &
+      Schema.Attribute.Private;
+    milestoneKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    milestoneUid: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    qualifiedAt: Schema.Attribute.DateTime;
+    referralId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    state: Schema.Attribute.Enumeration<
+      ['QUALIFIED', 'REWARDED', 'CAPPED', 'INELIGIBLE']
+    > &
+      Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardRewardBudget extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_budgets';
+  info: {
+    description: 'Quota and promotional credit budget counters per event. Locked FOR UPDATE on every claim.';
+    displayName: 'Reward Budget';
+    pluralName: 'reward-budgets';
+    singularName: 'reward-budget';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    creditLimit: Schema.Attribute.Integer;
+    creditsGranted: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    granted: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.reward-budget'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    quotaTotal: Schema.Attribute.Integer;
+    reserved: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardRewardClaim extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_claims';
+  info: {
+    description: 'One claim per event + scope + period + ordinal (claimKey unique).';
+    displayName: 'Reward Claim';
+    pluralName: 'reward-claims';
+    singularName: 'reward-claim';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    claimedAt: Schema.Attribute.DateTime;
+    claimKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.reward-claim'
+    > &
+      Schema.Attribute.Private;
+    mode: Schema.Attribute.Enumeration<['MANUAL', 'AUTOMATIC']>;
+    ordinal: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    periodKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    scopeId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    scopeType: Schema.Attribute.Enumeration<['USER', 'BILLING_OWNER']> &
+      Schema.Attribute.Required;
+    state: Schema.Attribute.Enumeration<['CLAIMED', 'EXPIRED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'CLAIMED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiRewardRewardEvent extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_events';
+  info: {
+    description: 'Marketing reward event (02-rewards-events.md \u00A74). Written only through the /admin/rewards API: the draft is editable, every publish freezes an immutable RewardEventVersion.';
+    displayName: 'Reward Event';
+    pluralName: 'reward-events';
+    singularName: 'reward-event';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currentVersion: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    draft: Schema.Attribute.JSON;
+    endAt: Schema.Attribute.DateTime;
+    key: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    kind: Schema.Attribute.Enumeration<['CLAIMABLE', 'REFERRAL']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'CLAIMABLE'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.reward-event'
+    > &
+      Schema.Attribute.Private;
+    ownerStaffId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    priority: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<100>;
+    publishedAt: Schema.Attribute.DateTime;
+    revision: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    startAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['DRAFT', 'PUBLISHED', 'PAUSED', 'ARCHIVED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    timezone: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }> &
+      Schema.Attribute.DefaultTo<'Asia/Bangkok'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiRewardRewardEventVersion
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_event_versions';
+  info: {
+    description: 'Immutable published rule snapshot. Earned participants keep the version they qualified under.';
+    displayName: 'Reward Event Version';
+    pluralName: 'reward-event-versions';
+    singularName: 'reward-event-version';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    config: Schema.Attribute.JSON & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.reward-event-version'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    publishedBy: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    termsVersion: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.Required;
+    versionKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+  };
+}
+
+export interface ApiRewardRewardGrant extends Struct.CollectionTypeSchema {
+  collectionName: 'reward_grants';
+  info: {
+    description: 'What a claim (or a referral milestone) gave a user. Credits are consumed into a CreditLot at grant; trials and coupons wait for Activate/Use.';
+    displayName: 'Reward Grant';
+    pluralName: 'reward-grants';
+    singularName: 'reward-grant';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    beneficiaryId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    canonicalRef: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    claimId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    definitionSnapshot: Schema.Attribute.JSON & Schema.Attribute.Required;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    eventVersion: Schema.Attribute.Integer;
+    grantKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    kind: Schema.Attribute.Enumeration<
+      ['CREDIT', 'SUBSCRIPTION_TRIAL', 'COUPON', 'CAMPAIGN_CAPACITY', 'BADGE']
+    > &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::reward.reward-grant'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    redeemBy: Schema.Attribute.DateTime;
+    redeemedAt: Schema.Attribute.DateTime;
+    referralId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    revokedReason: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    source: Schema.Attribute.Enumeration<['EVENT', 'REFERRAL', 'STAFF']> &
+      Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      ['AVAILABLE', 'RESERVED', 'REDEEMED', 'EXPIRED', 'REVOKED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'AVAILABLE'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -4551,6 +5279,18 @@ declare module '@strapi/strapi' {
       'api::platform.review-decision': ApiPlatformReviewDecision;
       'api::promotion-inquiry.promotion-inquiry': ApiPromotionInquiryPromotionInquiry;
       'api::publish-destination.publish-destination': ApiPublishDestinationPublishDestination;
+      'api::reward.coupon': ApiRewardCoupon;
+      'api::reward.coupon-redemption': ApiRewardCouponRedemption;
+      'api::reward.credit-lot': ApiRewardCreditLot;
+      'api::reward.credit-lot-use': ApiRewardCreditLotUse;
+      'api::reward.referral': ApiRewardReferral;
+      'api::reward.referral-code': ApiRewardReferralCode;
+      'api::reward.referral-milestone': ApiRewardReferralMilestone;
+      'api::reward.reward-budget': ApiRewardRewardBudget;
+      'api::reward.reward-claim': ApiRewardRewardClaim;
+      'api::reward.reward-event': ApiRewardRewardEvent;
+      'api::reward.reward-event-version': ApiRewardRewardEventVersion;
+      'api::reward.reward-grant': ApiRewardRewardGrant;
       'api::site-setting.site-setting': ApiSiteSettingSiteSetting;
       'api::social-connection.social-auth-request': ApiSocialConnectionSocialAuthRequest;
       'api::social-connection.social-connection': ApiSocialConnectionSocialConnection;

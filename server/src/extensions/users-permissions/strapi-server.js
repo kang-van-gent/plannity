@@ -27,6 +27,34 @@ module.exports = (plugin) => {
   // CampBoard account types and hiring/creator view (a display preference, never a permission).
   attrs.campboardPrefs = { type: 'json', private: true };
 
+  // Invite & Earn (02-rewards-events.md §3): an optional referral code on the sign-up form is
+  // attached only after the account was created, and only to that new account. register()
+  // rejects unknown body keys, so the code is taken out first. A bad or unknown code never
+  // blocks sign-up and the response never says whether a code exists.
+  const authFactory = plugin.controllers.auth;
+  plugin.controllers.auth = (deps) => {
+    const ctrl = typeof authFactory === 'function' ? authFactory(deps) : authFactory;
+    const register = ctrl.register;
+    return {
+      ...ctrl,
+      async register(ctx) {
+        const body = ctx.request.body || {};
+        const code = typeof body.referralCode === 'string' ? body.referralCode.slice(0, 24) : null;
+        const source = body.referralSource === 'LINK' ? 'LINK' : 'CODE';
+        delete body.referralCode;
+        delete body.referralSource;
+        await register.call(this, ctx);
+        const userId = ctx.body?.user?.id;
+        if (!code || !userId) return;
+        try {
+          await require('../../rewards/referrals').createReferrals(deps.strapi).attach(userId, code, source);
+        } catch (e) {
+          deps.strapi.log.warn(`[rewards] referral attribution at sign-up failed for user ${userId}: ${e.message}`);
+        }
+      },
+    };
+  };
+
   const api = plugin.routes['content-api'];
   if (typeof api === 'function') {
     plugin.routes['content-api'] = (...args) => {

@@ -61,7 +61,7 @@ defineExpose({ load })
     <UiErrorState v-else-if="failed" :error="(failed as never)" @retry="load()" />
     <UiEmptyState v-else-if="!items.length" :icon="ClipboardList" :title="t('adm.reviews.empty')" :message="t('adm.reviews.emptyBody')" />
     <ul v-else class="grid w-full gap-2">
-      <li v-for="c in items" :key="c.id">
+      <li v-for="c in items" :key="c.id" v-anim>
         <NuxtLink :to="`/admin/reviews/${c.id}`" class="card flex w-full flex-col gap-2 p-4 transition hover:border-brand-300 sm:flex-row sm:items-center sm:gap-4">
           <div class="min-w-0 flex-1">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t(`adm.caseType.${c.caseType}`) }}<template v-if="c.reviewCycle > 1"> · {{ t('adm.reviews.cycle', { n: c.reviewCycle }) }}</template></p>
@@ -79,6 +79,6 @@ defineExpose({ load })
         </NuxtLink>
       </li>
     </ul>
-    <div v-if="cursor" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="loading" @click="load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="cursor" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="loading" @click="load(true)">{{ t('adm.shell.loadMore') }}</button></div>
   </div>
 </template>

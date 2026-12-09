@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_referral_milestones",
+  "info": {
+    "singularName": "referral-milestone",
+    "pluralName": "referral-milestones",
+    "displayName": "Referral Milestone",
+    "description": "One row per (referral, milestone)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "referralId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "milestoneKey": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "milestoneUid": {
+      "type": "string",
+      "maxLength": 120,
+      "unique": true,
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "QUALIFIED",
+        "REWARDED",
+        "CAPPED",
+        "INELIGIBLE"
+      ],
+      "required": true
+    },
+    "qualifiedAt": {
+      "type": "datetime"
+    },
+    "evidenceRefs": {
+      "type": "json",
+      "private": true
+    }
+  }
+}

@@ -36,6 +36,8 @@ function view(o) {
     resultCode: o.resultCode ?? null, fulfilled: !!o.fulfilledAt,
     // Slip2Go-generated PromptPay payload (verified); null → the app builds the QR itself.
     qrPayload: o.qrPayload || null,
+    // Reward coupon (02-rewards-events.md): amountSatang above is already the discounted amount to transfer.
+    listAmountSatang: o.listAmountSatang ? Number(o.listAmountSatang) : null, discountSatang: Number(o.discountSatang ?? 0), couponId: o.couponId ?? null,
   };
 }
 
@@ -141,18 +143,49 @@ module.exports = factories.createCoreController(UID, ({ strapi }) => {
         return fail(ctx, 409, 'CONFLICT', 'Studio already includes unlimited brands.');
       }
       const code = Array.from(crypto.randomBytes(6), (b) => ALPHABET[b % 32]).join('');
-      // QR from Slip2Go (checked); falls back to the app's own QR when unavailable.
-      const qrPayload = await createPayments.orderQr(amount, strapi.log).catch(() => null);
-      const o = await docs().create({
-        data: {
-          user: ctx.state.user.id, kind, credits: kind === 'credits' ? input.credits : 0, planKey: kind === 'plan' || kind === 'renewal' ? input.planKey : null,
-          quantity: kind === 'brand_addon' ? input.quantity : kind === 'renewal' && input.brandIds.length ? input.brandIds.length : null, brandIds: kind === 'renewal' ? input.brandIds : null,
-          ...(kind === 'storage_addon' ? { storagePack: input.storagePack, storageBytes: String(require('../../../services/media/config').mediaConfig().addonPacks.find((p) => p && p.key === input.storagePack).bytes) } : {}),
-          amountSatang: amount, currency: 'THB', status: 'pending', provider: 'promptpay',
-          providerRef: `pp_${code.toLowerCase()}`, reference: `PLN-${code}`, expiresAt: new Date(Date.now() + ttlMs()).toISOString(), receiverSnapshot: createPayments.receiverSnapshot(),
-          qrPayload, qrSource: qrPayload ? 'slip2go' : 'local',
-        },
-      });
+      // Optional reward coupon: priced from the coupon's frozen rules and the server price, never the client.
+      const couponId = typeof body.couponId === 'string' && /^[\w-]{6,40}$/.test(body.couponId) ? body.couponId : null;
+      const coupons = couponId ? require('../../../rewards/coupons').createCoupons(strapi) : null;
+      const { RewardError } = require('../../../rewards/db');
+      let net = amount;
+      if (coupons) {
+        const quoted = (await coupons.quote(ctx.state.user.id, { kind, planKey: input.planKey, listSatang: amount })).find((q) => q.couponId === couponId);
+        if (!quoted || !quoted.applicable) return fail(ctx, 409, 'COUPON_NOT_APPLICABLE', 'This coupon can’t be used for this purchase.');
+        net = quoted.netSatang;
+      }
+      const expiresAt = new Date(Date.now() + ttlMs()).toISOString();
+      // QR from Slip2Go (checked); falls back to the app's own QR when unavailable. Network call: outside the transaction.
+      const qrPayload = net > 0 ? await createPayments.orderQr(net, strapi.log).catch(() => null) : null;
+      const data = {
+        user: ctx.state.user.id, kind, credits: kind === 'credits' ? input.credits : 0, planKey: kind === 'plan' || kind === 'renewal' ? input.planKey : null,
+        quantity: kind === 'brand_addon' ? input.quantity : kind === 'renewal' && input.brandIds.length ? input.brandIds.length : null, brandIds: kind === 'renewal' ? input.brandIds : null,
+        ...(kind === 'storage_addon' ? { storagePack: input.storagePack, storageBytes: String(require('../../../services/media/config').mediaConfig().addonPacks.find((p) => p && p.key === input.storagePack).bytes) } : {}),
+        amountSatang: amount, currency: 'THB', status: 'pending', provider: 'promptpay',
+        providerRef: `pp_${code.toLowerCase()}`, reference: `PLN-${code}`, expiresAt, receiverSnapshot: createPayments.receiverSnapshot(),
+        qrPayload, qrSource: qrPayload ? 'slip2go' : 'local',
+      };
+      let o;
+      try {
+        o = await strapi.db.transaction(async () => {
+          if (!coupons) return docs().create({ data });
+          // Reserve the coupon and bind it to this immutable order in one transaction.
+          const r = await coupons.reserve(ctx.state.user.id, couponId, { kind, planKey: input.planKey, listSatang: amount, reservedUntil: expiresAt });
+          if (r.netSatang !== net) throw new RewardError(409, 'PRICE_CHANGED', 'The price changed. Check the new total.');
+          // Nothing left to pay: canonical free fulfilment, no bank transfer or slip.
+          const free = r.netSatang === 0;
+          const created = await docs().create({ data: { ...data, amountSatang: r.netSatang, listAmountSatang: amount, discountSatang: r.discountSatang, couponId, ...(free ? { status: 'paid', provider: 'reward', providerRef: `rw_${code.toLowerCase()}`, paidAt: new Date().toISOString() } : {}) } });
+          await r.bind(created.documentId);
+          return created;
+        });
+      } catch (e) {
+        if (e instanceof RewardError) return fail(ctx, e.status, e.code, e.message);
+        throw e;
+      }
+      if (o.status === 'paid') {
+        await require('../../../services/billing').fulfillOrder(strapi, o.documentId);
+        await coupons.onOrder(o.documentId, 'paid');
+        o = await docs().findOne({ documentId: o.documentId });
+      }
       ctx.body = { data: view(o) };
     },
 

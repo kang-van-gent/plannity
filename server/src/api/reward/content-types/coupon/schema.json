@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_coupons",
+  "info": {
+    "singularName": "coupon",
+    "pluralName": "coupons",
+    "displayName": "Reward Coupon",
+    "description": "Single-use checkout discount owned by one user; rules frozen at grant."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "grantId": {
+      "type": "string",
+      "maxLength": 40,
+      "unique": true,
+      "required": true
+    },
+    "ownerId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "rules": {
+      "type": "json",
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "AVAILABLE",
+        "RESERVED",
+        "REDEEMED",
+        "EXPIRED",
+        "REVOKED"
+      ],
+      "required": true,
+      "default": "AVAILABLE"
+    },
+    "expiresAt": {
+      "type": "datetime"
+    }
+  }
+}

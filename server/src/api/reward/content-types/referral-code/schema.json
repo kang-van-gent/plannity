@@ -1,0 +1,37 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_referral_codes",
+  "info": {
+    "singularName": "referral-code",
+    "pluralName": "referral-codes",
+    "displayName": "Referral Code",
+    "description": "Random, human-friendly code per user (never derived from id or email)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "userId": {
+      "type": "string",
+      "maxLength": 40,
+      "unique": true,
+      "required": true
+    },
+    "code": {
+      "type": "string",
+      "maxLength": 20,
+      "unique": true,
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "ACTIVE",
+        "DISABLED"
+      ],
+      "required": true,
+      "default": "ACTIVE"
+    }
+  }
+}

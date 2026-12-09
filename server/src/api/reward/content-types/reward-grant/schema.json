@@ -1,0 +1,92 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_grants",
+  "info": {
+    "singularName": "reward-grant",
+    "pluralName": "reward-grants",
+    "displayName": "Reward Grant",
+    "description": "What a claim (or a referral milestone) gave a user. Credits are consumed into a CreditLot at grant; trials and coupons wait for Activate/Use."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "grantKey": {
+      "type": "string",
+      "maxLength": 160,
+      "unique": true,
+      "required": true
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": [
+        "EVENT",
+        "REFERRAL",
+        "STAFF"
+      ],
+      "required": true
+    },
+    "claimId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "eventId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "eventVersion": {
+      "type": "integer"
+    },
+    "referralId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "beneficiaryId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "kind": {
+      "type": "enumeration",
+      "enum": [
+        "CREDIT",
+        "SUBSCRIPTION_TRIAL",
+        "COUPON",
+        "CAMPAIGN_CAPACITY",
+        "BADGE"
+      ],
+      "required": true
+    },
+    "definitionSnapshot": {
+      "type": "json",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "AVAILABLE",
+        "RESERVED",
+        "REDEEMED",
+        "EXPIRED",
+        "REVOKED"
+      ],
+      "required": true,
+      "default": "AVAILABLE"
+    },
+    "redeemBy": {
+      "type": "datetime"
+    },
+    "redeemedAt": {
+      "type": "datetime"
+    },
+    "canonicalRef": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "revokedReason": {
+      "type": "string",
+      "maxLength": 200
+    }
+  }
+}

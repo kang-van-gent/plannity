@@ -315,6 +315,14 @@
     "platformAdminEnabled": {
       "type": "boolean",
       "description": "PLATFORM_ADMIN_ENABLED. The platform staff console at /admin (review queue, users, feedback handling, billing exceptions, audit). Off = /admin and its API are unavailable; user feedback submission keeps working. Only provisioned staff with MFA can enter even when on. Empty = .env (off)."
+    },
+    "rewardsEnabled": {
+      "type": "boolean",
+      "description": "REWARDS_ENABLED. Rewards Center (/app/rewards) and the Rewards section of the staff console: events, claims, coupons, promotional credits. Off = no new claims and the pages are hidden; rewards people already earned stay usable and promotional credits keep their expiry. Empty = .env (off)."
+    },
+    "rewardReferralsEnabled": {
+      "type": "boolean",
+      "description": "REWARD_REFERRALS_ENABLED. Invite & Earn: referral codes at sign-up and referral rewards (needs rewardsEnabled and a published referral program). Off = codes are not attached and no new referral rewards are given. Empty = .env (off)."
     }
   }
 }

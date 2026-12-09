@@ -8,7 +8,7 @@ import { isApiError } from '~/services/api/contract'
  *  - STAFF_LOCKED → the unlock screen (then back here)
  *  - STEP_UP_REQUIRED → the step-up dialog, then the same request again (same idempotency key)
  */
-type Method = 'GET' | 'POST'
+type Method = 'GET' | 'POST' | 'PATCH'
 interface StepUpRequest { resolve: (ok: boolean) => void }
 
 export function useAdmin() {

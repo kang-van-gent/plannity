@@ -34,12 +34,12 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
 
 <template>
   <div class="w-full">
-    <NuxtLink to="/admin/users" class="btn-ghost btn-sm mb-3">← {{ t('adm.users.back') }}</NuxtLink>
+    <NuxtLink v-anim="{ from: 'left' }" to="/admin/users" class="btn-ghost btn-sm mb-3">← {{ t('adm.users.back') }}</NuxtLink>
     <UiErrorState v-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <UiSkeletonList v-else-if="!d" :rows="4" />
     <div v-else class="grid w-full gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div class="grid min-w-0 gap-4">
-        <section class="card flex w-full flex-col gap-4 p-5 sm:flex-row sm:items-center">
+        <section v-anim class="card flex w-full flex-col gap-4 p-5 sm:flex-row sm:items-center">
           <UiAvatar :name="d.user.name || d.user.username" :url="d.user.avatarUrl" :size="64" />
           <div class="min-w-0 flex-1">
             <h1 class="font-display text-2xl font-bold">{{ d.user.name || d.user.username }} <span class="text-sm font-normal text-muted">#{{ d.user.id }}</span></h1>
@@ -52,35 +52,35 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
           </div>
         </section>
         <section class="grid w-full grid-cols-3 gap-3">
-          <div v-for="(n, k) in d.counts" :key="k" class="card p-4 text-center"><p class="font-display text-2xl font-bold tabular-nums">{{ n }}</p><p class="text-xs text-muted">{{ t(`adm.users.counts.${k}`) }}</p></div>
+          <div v-for="(n, k) in d.counts" :key="k" v-anim class="card p-4 text-center"><p class="font-display text-2xl font-bold tabular-nums">{{ n }}</p><p class="text-xs text-muted">{{ t(`adm.users.counts.${k}`) }}</p></div>
         </section>
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <h2 class="font-display text-lg font-bold">{{ t('adm.users.memberships') }}</h2>
           <p v-if="!d.memberships.length" class="mt-2 text-sm text-muted">{{ t('adm.users.noMemberships') }}</p>
           <ul v-else class="mt-3 grid gap-2">
-            <li v-for="m in d.memberships" :key="m.brandId" class="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+            <li v-for="m in d.memberships" :key="m.brandId" v-anim="{ from: 'left' }" class="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
               <span class="font-semibold">{{ m.brandName }}<span v-if="m.archived" class="font-normal text-muted"> · {{ t('adm.brands.archived') }}</span></span>
               <span class="text-muted">{{ t(`roles.${m.role}`) }} · {{ t(`adm.verification.${m.verification}`) }}</span>
             </li>
           </ul>
         </section>
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <h2 class="font-display text-lg font-bold">{{ t('adm.users.creator') }}</h2>
           <p v-if="!d.creatorProfile" class="mt-2 text-sm text-muted">{{ t('adm.users.noCreator') }}</p>
           <p v-else class="mt-2 text-sm"><span class="font-semibold">{{ d.creatorProfile.displayName }}</span> · {{ d.creatorProfile.status }} · {{ t(`adm.verification.${d.creatorProfile.identityStatus}`) }}</p>
         </section>
       </div>
       <aside class="grid content-start gap-4">
-        <section v-if="admin.can('platform.users.suspend')" class="card w-full p-5">
+        <section v-anim v-if="admin.can('platform.users.suspend')" class="card w-full p-5">
           <button v-if="!d.user.blocked" type="button" class="btn-danger w-full" :disabled="!!d.staff || d.user.id === admin.me.value?.userId" @click="openPanel"><Ban class="size-4" />{{ t('adm.users.suspend') }}</button>
           <button v-else type="button" class="btn-primary w-full" @click="openPanel"><RotateCcw class="size-4" />{{ t('adm.users.restore') }}</button>
           <p v-if="d.staff && !d.user.blocked" class="mt-2 text-xs text-muted">{{ t('adm.errors.STAFF_ACCOUNT') }}</p>
         </section>
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <h2 class="font-display text-lg font-bold">{{ t('adm.users.history') }}</h2>
           <p v-if="!d.history.length" class="mt-2 text-sm text-muted">{{ t('adm.users.noHistory') }}</p>
           <ol v-else class="mt-3 grid gap-3">
-            <li v-for="(h, i) in d.history" :key="i" class="border-l-2 border-brand-300 pl-3 text-sm">
+            <li v-for="(h, i) in d.history" :key="i" v-anim="{ from: 'left' }" class="border-l-2 border-brand-300 pl-3 text-sm">
               <p class="font-semibold">{{ h.action }}<template v-if="h.reasonCode"> · {{ h.reasonCode }}</template></p>
               <p v-if="h.reason" class="text-muted">{{ h.reason }}</p>
               <p class="text-xs text-muted">{{ t('adm.shell.userId', { id: h.actorUserId }) }} · {{ when(h.occurredAt) }}</p>

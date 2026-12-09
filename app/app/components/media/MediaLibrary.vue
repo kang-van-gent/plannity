@@ -526,14 +526,14 @@ function onRemoved(assetId: string) {
           <template v-else>
             <!-- Folders inside the open one (drop files onto one to upload straight into it) -->
             <div v-if="showFolders && childFolders.length" class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-test="folders">
-              <div v-for="(f, i) in childFolders" :key="f.id" class="tile-in card group relative flex items-center gap-3 p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-pop"
+              <div v-for="(f, i) in childFolders" :key="f.id" class="folder-in card group relative flex items-center gap-3 p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-pop"
                 :class="dropTarget === f.id && 'scale-[1.02] ring-2 ring-brand-500 shadow-pop'" :style="{ '--i': Math.min(i, 8) }" :data-folder="f.id"
                 @dragover.prevent="onFolderDragOver(f, $event)" @dragleave="onFolderDragLeave(f, $event)">
                 <button type="button" class="absolute inset-0 rounded-[inherit] focus-visible:ring-2 focus-visible:ring-brand-500" :aria-label="t('media.folders.open', { name: f.name })" @click="openFolder(f.id)" />
-                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500 transition group-hover:bg-brand-500/15" :class="dropTarget === f.id && 'bg-brand-500 text-white'">
+                <span class="folder-icon grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500 transition group-hover:bg-brand-500/15" :class="dropTarget === f.id && 'bg-brand-500 text-white'">
                   <FolderOpen class="size-5" :class="dropTarget === f.id ? 'block' : 'hidden group-hover:block'" /><Folder class="size-5" :class="dropTarget === f.id ? 'hidden' : 'group-hover:hidden'" />
                 </span>
-                <div class="pointer-events-none min-w-0 flex-1">
+                <div class="folder-text pointer-events-none min-w-0 flex-1">
                   <p class="truncate font-semibold">{{ f.name }}</p>
                   <p class="truncate text-xs text-muted">{{ dropTarget === f.id ? t('media.dropInto', { name: f.name }) : f.fileCount || f.folderCount ? [f.fileCount ? t('media.folders.files', { n: f.fileCount }) : '', f.folderCount ? t('media.folders.subfolders', { n: f.folderCount }) : ''].filter(Boolean).join(' · ') : t('media.folders.empty') }}</p>
                 </div>
@@ -629,6 +629,23 @@ function onRemoved(assetId: string) {
   from { opacity: 0; transform: translateY(10px) scale(0.98); }
 }
 
+/* Folder cards: the card rises with a soft overshoot, then its icon pops open and the name slides in. */
+.folder-in { --d: calc(var(--i, 0) * 45ms); animation: folder-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--d) backwards; }
+.folder-in .folder-icon { animation: folder-icon 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 0.16s) backwards; }
+.folder-in .folder-text { animation: folder-text 0.4s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d) + 0.1s) backwards; }
+@keyframes folder-in {
+  0% { opacity: 0; transform: translateY(14px) scale(0.94); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { transform: none; }
+}
+@keyframes folder-icon {
+  0% { opacity: 0; transform: scale(0.5) rotate(-14deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes folder-text {
+  from { opacity: 0; transform: translateX(-8px); }
+}
+
 .crumb-enter-active, .crumb-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
 .crumb-enter-from, .crumb-leave-to { opacity: 0; transform: translateX(-6px); }
 .crumb-leave-active { position: absolute; }
@@ -636,6 +653,6 @@ function onRemoved(assetId: string) {
 @media (prefers-reduced-motion: reduce) {
   .media-swap-enter-active, .media-swap-leave-active, .crumb-enter-active, .crumb-leave-active { transition: none; }
   .media-swap-enter-from { transform: none; }
-  .tile-in { animation: none; }
+  .tile-in, .folder-in, .folder-in .folder-icon, .folder-in .folder-text { animation: none; }
 }
 </style>

@@ -1,11 +1,13 @@
 import type { Messages } from './th'
 import cb from './campboard.en'
 import adm from './admin.en'
+import rw from './rewards.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
   cb,
   adm,
+  rw,
   filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -848,7 +850,7 @@ const en: Messages = {
     priceHint: 'No monthly fee', noExpiry: 'Never expire', buy: 'Buy credits', custom: 'Custom amount',
     sandboxNote: 'Sandbox mode — no real money is charged', history: 'Credit history', noHistory: 'No entries yet',
     cols: { time: 'Time', type: 'Entry', amount: 'Amount', balance: 'Balance' },
-    types: { trial_grant: 'Trial credits', purchase: 'Purchase', reserve: 'Reserved', consume: 'Used', release: 'Returned', adjustment: 'Adjustment' },
+    types: { trial_grant: 'Trial credits', purchase: 'Purchase', reserve: 'Reserved', consume: 'Used', release: 'Returned', adjustment: 'Adjustment', promo_grant: 'Reward credits', promo_expire: 'Reward credits expired', promo_revoke: 'Reward credits removed' },
     reservedDelta: 'reserved {n}', orders: 'Orders', noOrders: 'No orders yet', orderLine: '{n} credits', resume: 'Resume',
     orderStatus: { pending: 'Waiting for payment', verifying: 'Checking slip', awaiting_review: 'Checking slip', paid: 'Paid', rejected: 'Slip rejected', failed: 'Failed', expired: 'Expired', refunded: 'Refunded' },
     checkout: 'Checkout', testMode: 'TEST MODE · Sandbox', testModeBody: 'No real payment provider is connected. The buttons below simulate the provider webhook; credits are added only after the server confirms.',

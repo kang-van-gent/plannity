@@ -71,6 +71,8 @@ const MAP = {
   mediaAlertEmail: 'MEDIA_ALERT_EMAIL',
   campboardEnabled: 'CAMPBOARD_ENABLED',
   platformAdminEnabled: 'PLATFORM_ADMIN_ENABLED',
+  rewardsEnabled: 'REWARDS_ENABLED',
+  rewardReferralsEnabled: 'REWARD_REFERRALS_ENABLED',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

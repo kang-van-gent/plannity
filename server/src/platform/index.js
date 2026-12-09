@@ -93,6 +93,8 @@ async function bootstrap(strapi) {
   }, 10 * 60_000);
   sweep.unref?.();
   events(strapi).start();
+  if (capabilities.devBypass()) strapi.log.warn('[platform] PLATFORM_ADMIN_DEV_BYPASS is ON: every signed-in user can open the staff console without MFA. Local testing only.');
+  else if (process.env.PLATFORM_ADMIN_DEV_BYPASS === 'true') strapi.log.warn('[platform] PLATFORM_ADMIN_DEV_BYPASS ignored because NODE_ENV=production');
   strapi.log.info(`[platform] outbox dispatcher on; admin console ${capabilities.flag('platform_admin_enabled') ? 'enabled' : 'off (App settings → platformAdminEnabled)'}`);
 }
 

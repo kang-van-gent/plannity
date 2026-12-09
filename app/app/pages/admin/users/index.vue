@@ -24,7 +24,7 @@ const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale.va
     <UiSkeletonList v-else-if="!list.loaded.value" :rows="6" />
     <UiEmptyState v-else-if="!list.items.value.length" :icon="Users" :title="t('adm.audit.empty')" />
     <ul v-else class="grid w-full gap-2">
-      <li v-for="u in list.items.value" :key="u.id">
+      <li v-for="u in list.items.value" :key="u.id" v-anim>
         <NuxtLink :to="`/admin/users/${u.id}`" class="card flex w-full items-center gap-3 p-3 transition hover:border-brand-300">
           <UiAvatar :name="u.name || u.username" :url="u.avatarUrl" :size="40" />
           <div class="min-w-0 flex-1">
@@ -36,6 +36,6 @@ const date = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(locale.va
         </NuxtLink>
       </li>
     </ul>
-    <div v-if="list.cursor.value" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="list.cursor.value" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
   </div>
 </template>

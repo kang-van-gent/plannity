@@ -19,9 +19,16 @@ const FLAGS = Object.freeze({
   chat_attachments_enabled: 'CHAT_ATTACHMENTS_ENABLED',
 });
 
+/**
+ * LOCAL TESTING ONLY. PLATFORM_ADMIN_DEV_BYPASS=true opens the staff console without a staff
+ * row, authenticator, unlock or step-up (see guard.js). Ignored when NODE_ENV=production.
+ */
+const devBypass = (env = process.env) => env.PLATFORM_ADMIN_DEV_BYPASS === 'true' && env.NODE_ENV !== 'production';
+
 const flag = (name, env = process.env) => {
   const key = FLAGS[name];
   if (!key) throw new Error(`Unknown feature flag ${name}`);
+  if (name === 'platform_admin_enabled' && devBypass(env)) return true;
   return env[key] === 'true';
 };
 
@@ -40,4 +47,4 @@ function getModuleCapabilities(env = process.env) {
   };
 }
 
-module.exports = { FLAGS, flag, getModuleCapabilities, registerModule };
+module.exports = { devBypass, FLAGS, flag, getModuleCapabilities, registerModule };
