@@ -87,12 +87,12 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
 
 <template>
   <div class="w-full">
-    <NuxtLink to="/admin/reviews" class="btn-ghost btn-sm mb-3">← {{ t('adm.case.back') }}</NuxtLink>
+    <NuxtLink v-anim="{ from: 'left' }" to="/admin/reviews" class="btn-ghost btn-sm mb-3">← {{ t('adm.case.back') }}</NuxtLink>
     <UiErrorState v-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <UiSkeletonList v-else-if="!d" :rows="4" />
     <div v-else class="grid w-full gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div class="grid min-w-0 gap-4">
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-semibold uppercase tracking-wide text-muted">{{ t(`adm.caseType.${d.case.caseType}`) }} · {{ t('adm.reviews.cycle', { n: d.case.reviewCycle }) }}</span>
             <span class="chip" :class="CASE_STATUS_META[d.case.status].chip"><span class="size-1.5 rounded-full" :class="CASE_STATUS_META[d.case.status].dot" />{{ t(`adm.caseStatus.${d.case.status}`) }}</span>
@@ -121,7 +121,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
           <div v-if="reports.length" class="mt-5">
             <h2 class="text-sm font-semibold text-muted">{{ t('adm.case.reportList') }}</h2>
             <ul class="mt-2 grid gap-2">
-              <li v-for="r in reports" :key="r.id" class="rounded-xl bg-surface-2 p-3 text-sm">
+              <li v-for="r in reports" :key="r.id" v-anim class="rounded-xl bg-surface-2 p-3 text-sm">
                 <p class="font-semibold">{{ r.subject || '—' }}</p>
                 <p class="whitespace-pre-line">{{ r.description }}</p>
                 <p class="mt-1 text-xs text-muted">{{ when(r.createdAt) }}</p>
@@ -130,7 +130,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
           </div>
         </section>
 
-        <section v-if="admin.can('platform.sensitive.read') && d.available" class="card w-full p-5">
+        <section v-anim v-if="admin.can('platform.sensitive.read') && d.available" class="card w-full p-5">
           <h2 class="flex items-center gap-2 font-display text-lg font-bold"><ShieldAlert class="size-5 text-warning" />{{ t('adm.case.evidence') }}</h2>
           <p class="mt-1 text-sm text-muted">{{ t('adm.case.evidenceBody') }}</p>
           <dl v-if="evidence" class="mt-3 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[180px_minmax(0,1fr)]">
@@ -143,11 +143,11 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
           </form>
         </section>
 
-        <section class="card w-full p-5">
+        <section v-anim class="card w-full p-5">
           <h2 class="font-display text-lg font-bold">{{ t('adm.case.history') }}</h2>
           <p v-if="!d.history.length" class="mt-2 text-sm text-muted">{{ t('adm.case.noHistory') }}</p>
           <ol v-else class="mt-3 grid gap-3">
-            <li v-for="h in d.history" :key="h.id" class="border-l-2 border-brand-300 pl-3 text-sm">
+            <li v-for="h in d.history" :key="h.id" v-anim="{ from: 'left' }" class="border-l-2 border-brand-300 pl-3 text-sm">
               <p class="font-semibold">{{ t(`adm.case.action.${h.action}`) }} · {{ t(`adm.case.reasons.${h.reasonCode}`) === `adm.case.reasons.${h.reasonCode}` ? h.reasonCode : t(`adm.case.reasons.${h.reasonCode}`) }}</p>
               <p class="text-xs text-muted">{{ t('adm.shell.userId', { id: h.actorUserId }) }} · {{ when(h.occurredAt) }}</p>
               <p v-if="h.publicReason" class="mt-1">“{{ h.publicReason }}”</p>
@@ -158,18 +158,18 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
       </div>
 
       <aside class="grid content-start gap-4">
-        <section v-if="['OPEN', 'IN_REVIEW', 'NEEDS_INFORMATION', 'ESCALATED', 'PENDING_ACTION'].includes(d.case.status)" class="card w-full p-5">
+        <section v-anim v-if="['OPEN', 'IN_REVIEW', 'NEEDS_INFORMATION', 'ESCALATED', 'PENDING_ACTION'].includes(d.case.status)" class="card w-full p-5">
           <p v-if="mine" class="text-sm font-semibold text-success">{{ t('adm.case.assignedYou') }}</p>
           <p v-else-if="heldByOther" class="text-sm font-semibold text-warning">{{ t('adm.case.assignedOther', { id: d.case.assignedStaffId ?? '' }) }}</p>
           <button v-if="!mine" type="button" class="btn-secondary mt-2 w-full" :disabled="busy || (heldByOther && admin.me.value?.roleKey !== 'SUPER_ADMIN')" @click="assign()"><Hand class="size-4" />{{ t('adm.case.take') }}</button>
           <button v-else type="button" class="btn-ghost btn-sm mt-2 w-full" :disabled="busy" @click="assign(true)">{{ t('adm.case.release') }}</button>
         </section>
 
-        <form v-if="d.actions.length" class="card w-full p-5" @submit.prevent="decide">
+        <form v-if="d.actions.length" v-anim class="card w-full p-5" @submit.prevent="decide">
           <h2 class="font-display text-lg font-bold">{{ t('adm.case.decision') }}</h2>
           <p v-if="d.case.caseType === 'PAYMENT_EXCEPTION'" class="mt-1 text-xs text-muted">{{ t('adm.case.billingHint') }} <NuxtLink to="/admin/billing" class="font-semibold text-brand-500 hover:underline">{{ t('adm.nav.billing') }} →</NuxtLink></p>
           <div class="mt-3 grid gap-2" role="radiogroup" :aria-label="t('adm.case.decision')">
-            <button v-for="a in d.actions" :key="a" type="button" role="radio" :aria-checked="action === a" class="rounded-xl border px-3 py-2 text-left text-sm font-semibold transition"
+            <button v-for="a in d.actions" :key="a" v-anim="{ from: 'left' }" type="button" role="radio" :aria-checked="action === a" class="rounded-xl border px-3 py-2 text-left text-sm font-semibold transition"
               :class="action === a ? (danger(a) ? 'border-danger bg-danger/10 text-danger' : 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-300') : 'border-line hover:bg-surface-2'" @click="action = a">
               {{ t(`adm.case.action.${a}`) }}
             </button>

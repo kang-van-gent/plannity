@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, MailCheck, UserPlus } from '@lucide/vue'
+import { Eye, EyeOff, Gift, MailCheck, UserPlus } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
@@ -16,6 +16,31 @@ const route = useRoute()
 const next = computed(() => safeNextPath(route.query.next, '/app/brands/new?onboarding=1'))
 const form = reactive({ name: '', email: typeof route.query.email === 'string' ? route.query.email : '', password: '', acceptTerms: false })
 const errors = reactive<Record<string, string>>({})
+
+// Invite & Earn: optional code (pre-filled from ?ref=). Recognised before submitting; never blocks sign-up.
+const features = useFeatures()
+const showReferral = computed(() => features.referrals && !isMock)
+const refFromLink = typeof route.query.ref === 'string' ? route.query.ref.slice(0, 24) : ''
+const referral = reactive({ code: refFromLink, source: (refFromLink ? 'LINK' : 'CODE') as 'LINK' | 'CODE', state: '' as '' | 'checking' | 'ok' | 'bad' })
+// Kept for a Google/Apple sign-up too: the OAuth callback forwards it once.
+const refCookie = useCookie<string | null>('plannity_ref', { maxAge: 1800, sameSite: 'lax', path: '/' })
+let refTimer: ReturnType<typeof setTimeout> | undefined
+async function checkReferral() {
+  const code = referral.code.trim()
+  if (!code) { referral.state = ''; refCookie.value = null; return }
+  referral.state = 'checking'
+  try {
+    const r = await $fetch<{ data: { valid: boolean; code: string | null } }>('/api/bff/rewards/referral/validate', { method: 'POST', body: { data: { code } }, headers: { 'X-Requested-With': 'plannity' } })
+    referral.state = r.data.valid ? 'ok' : 'bad'
+    refCookie.value = r.data.valid && r.data.code ? `${r.data.code}|${referral.source}` : null
+  } catch { referral.state = '' }
+}
+watch(() => referral.code, (v, old) => {
+  if (old !== undefined && v !== refFromLink) referral.source = 'CODE'
+  clearTimeout(refTimer)
+  refTimer = setTimeout(checkReferral, 450)
+})
+onMounted(() => { if (showReferral.value && referral.code) checkReferral() })
 const show = ref(false)
 const loading = ref(false)
 const verifying = ref(false)
@@ -39,7 +64,8 @@ async function submit() {
   if (Object.keys(errors).length) { notify.warning(t('errors.invalidInput'), t('errors.invalidInputHint')); return }
   loading.value = true
   try {
-    await session.register({ ...form })
+    await session.register({ ...form, ...(showReferral.value && referral.code.trim() ? { referralCode: referral.code.trim(), referralSource: referral.source } : {}) })
+    refCookie.value = null
     step.value = 'verify'
     notify.info(t('auth.checkInbox'), t('auth.checkInboxBody', { email: form.email }))
   } catch (e) {
@@ -98,6 +124,15 @@ async function verify() {
           </div>
           <p v-if="errors.password" class="field-error">{{ errors.password }}</p>
           <p v-else class="hint">{{ t('auth.passwordHint') }}</p>
+        </div>
+        <div v-if="showReferral">
+          <label class="label" for="referral">{{ t('rw.register.label') }}</label>
+          <div class="relative">
+            <input id="referral" v-model.trim="referral.code" class="input pr-11 font-mono uppercase" autocomplete="off" spellcheck="false" maxlength="24" :placeholder="t('rw.register.placeholder')"
+              :aria-describedby="referral.state ? 'referral-hint' : undefined" :class="referral.state === 'bad' && 'input-error'">
+            <Gift v-if="referral.state === 'ok'" class="absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-success" aria-hidden="true" />
+          </div>
+          <p v-if="referral.state" id="referral-hint" class="hint" :class="referral.state === 'ok' ? 'text-success' : referral.state === 'bad' ? 'text-danger' : ''" aria-live="polite">{{ t(`rw.register.${referral.state}`) }}</p>
         </div>
         <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-3 text-sm" :class="errors.acceptTerms && 'border-danger'">
           <input v-model="form.acceptTerms" type="checkbox" class="mt-0.5 size-4 accent-brand-500">

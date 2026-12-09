@@ -23,7 +23,8 @@ const showNav = computed(() => Boolean(admin.me.value?.unlocked))
 </script>
 
 <template>
-  <div class="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+  <!-- Two columns only when the sidebar is there; locked screens (MFA, unlock) use the full width. -->
+  <div class="min-h-dvh" :class="showNav && 'lg:grid lg:grid-cols-[248px_minmax(0,1fr)]'">
     <aside v-if="showNav" class="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-3 py-5 lg:flex">
       <NuxtLink to="/admin" class="mb-5 flex items-center gap-2 px-2">
         <AppLogo variant="mark" eager class="h-9" />
@@ -41,19 +42,20 @@ const showNav = computed(() => Boolean(admin.me.value?.unlocked))
           <button v-if="showNav" type="button" class="btn-icon lg:hidden" :aria-label="t('adm.shell.menu')" @click="navOpen = true"><Menu class="size-5" /></button>
           <span class="font-display text-sm font-bold lg:hidden">{{ t('adm.shell.title') }}</span>
           <div class="ml-auto flex items-center gap-2">
-            <span v-if="admin.me.value" class="hidden items-center gap-2 rounded-full bg-surface-2 py-1 pl-1 pr-3 text-xs font-semibold sm:flex">
+            <span v-if="admin.me.value" class="hidden min-w-0 items-center gap-2 whitespace-nowrap rounded-full bg-surface-2 py-1 pl-1 pr-3 text-xs font-semibold sm:flex">
               <UiAvatar :name="admin.me.value.name" :url="admin.me.value.avatarUrl" :size="24" />
               {{ admin.me.value.name }} · {{ t(`adm.role.${admin.me.value.roleKey}`) }}
             </span>
-            <span v-if="locksAt" class="hidden text-xs text-muted md:inline">{{ t('adm.shell.locksAt', { time: locksAt }) }}</span>
+            <span v-if="admin.me.value?.devBypass" class="rounded-full bg-warning/15 px-2.5 py-1 text-xs font-bold text-warning" title="PLATFORM_ADMIN_DEV_BYPASS">DEV · no MFA</span>
+            <span v-else-if="locksAt" class="hidden text-xs text-muted md:inline">{{ t('adm.shell.locksAt', { time: locksAt }) }}</span>
             <LocaleSwitch />
             <ThemeToggle />
-            <button v-if="admin.me.value?.unlocked" type="button" class="btn-secondary btn-sm" @click="admin.lock()"><Lock class="size-4" />{{ t('adm.shell.lock') }}</button>
+            <button v-if="admin.me.value?.unlocked && !admin.me.value.devBypass" type="button" class="btn-secondary btn-sm" @click="admin.lock()"><Lock class="size-4" />{{ t('adm.shell.lock') }}</button>
           </div>
         </div>
       </header>
       <main id="main" class="w-full px-4 pb-16 pt-5 sm:px-6 sm:pt-8 lg:px-10">
-        <p v-if="admin.isMock.value" class="mb-5 flex items-center gap-2 rounded-2xl bg-sun/15 px-4 py-3 text-sm font-semibold text-amber-700 dark:text-sun">
+        <p v-if="admin.isMock.value" v-anim class="mb-5 flex items-center gap-2 rounded-2xl bg-sun/15 px-4 py-3 text-sm font-semibold text-amber-700 dark:text-sun">
           <FlaskConical class="size-4 shrink-0" />{{ t('adm.shell.mockNotice') }}
         </p>
         <slot v-else />

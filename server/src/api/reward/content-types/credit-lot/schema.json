@@ -1,0 +1,72 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_credit_lots",
+  "info": {
+    "singularName": "credit-lot",
+    "pluralName": "credit-lots",
+    "displayName": "Promotional Credit Lot",
+    "description": "Promotional credits inside the one canonical wallet. Purchased credits = wallet.available − active lots. Spent earliest-expiring first."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "walletId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "userId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "sourceType": {
+      "type": "enumeration",
+      "enum": [
+        "REWARD_GRANT",
+        "STAFF"
+      ],
+      "required": true
+    },
+    "sourceRef": {
+      "type": "string",
+      "maxLength": 160,
+      "unique": true,
+      "required": true
+    },
+    "original": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "available": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    },
+    "reserved": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "eligibleSkus": {
+      "type": "json"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "ACTIVE",
+        "EXPIRED",
+        "REVOKED",
+        "SPENT"
+      ],
+      "required": true,
+      "default": "ACTIVE"
+    }
+  }
+}

@@ -4,7 +4,10 @@
  * Turn one on with NUXT_PUBLIC_FEATURE_AI_GENERATE=true / NUXT_PUBLIC_FEATURE_PROMOTE=true.
  * CampBoard is switched in Strapi (App settings → campboardEnabled), see campboard below.
  */
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' }[] = [
+/** Switches loaded from Strapi App settings by plugins/features.ts. */
+export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean }
+
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
@@ -12,20 +15,25 @@ export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 
   { prefix: '/app/campaigns', flag: 'campboard' },
   { prefix: '/app/assignments', flag: 'campboard' },
   { prefix: '/app/creator', flag: 'campboard' },
+  { prefix: '/app/rewards', flag: 'rewards' },
 ]
 
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1'
 
 export function useFeatures() {
   const config = useRuntimeConfig()
+  const remote = useState<RemoteFeatures | null>('remote-features').value
   return {
     aiGenerate: truthy(config.public.featureAiGenerate),
     promote: truthy(config.public.featurePromote),
     // CampBoard: switched on in Strapi → App settings → campboardEnabled (loaded by plugins/features.ts).
     // NUXT_PUBLIC_FEATURE_CAMPBOARD=true/false still overrides it, e.g. for local testing.
     campboard: config.public.featureCampboard === '' || config.public.featureCampboard === undefined
-      ? useState<{ campboard: boolean } | null>('remote-features').value?.campboard === true
+      ? remote?.campboard === true
       : truthy(config.public.featureCampboard),
+    // Rewards Center and Invite & Earn: App settings → rewardsEnabled / rewardReferralsEnabled.
+    rewards: remote?.rewards === true,
+    referrals: remote?.referrals === true,
   }
 }
 

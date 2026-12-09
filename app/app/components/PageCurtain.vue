@@ -3,7 +3,7 @@ import { gsap } from 'gsap'
 import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalized } from 'vue-router'
 
 // Brand-coloured curtain that sweeps up between public pages and when
-// entering/leaving the user panel. Inside /app a lighter content transition
+// entering/leaving a panel. Inside /app or /admin a lighter content transition
 // is used instead (see app.vue).
 //
 // Only transforms are animated (GPU-composited), never clip-path, so it stays
@@ -15,9 +15,11 @@ const COLORS = ['#FFB23F', '#FF6FAE', '#62C5F4', '#6C4CF5']
 
 function kind(to: RouteLocationNormalized, from: RouteLocationNormalized): 'curtain' | 'none' {
   if (!from.matched.length || to.path === from.path) return 'none'
-  const toApp = to.path.startsWith('/app')
-  const fromApp = from.path.startsWith('/app')
-  return toApp && fromApp ? 'none' : 'curtain'
+  // Inside a panel (user /app or super admin /admin) the lighter content
+  // transition from app.vue runs instead; the curtain only plays between areas.
+  const panel = (p: string) => ['/app', '/admin'].find(prefix => p === prefix || p.startsWith(`${prefix}/`))
+  const toPanel = panel(to.path)
+  return toPanel && toPanel === panel(from.path) ? 'none' : 'curtain'
 }
 
 let tl: gsap.core.Timeline | null = null

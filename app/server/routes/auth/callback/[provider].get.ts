@@ -1,3 +1,5 @@
+import { REFERRAL_COOKIE } from '../../../utils/session'
+
 // Strapi's "redirect URL" for social sign-in: /auth/callback/:provider
 // Strapi (5.6x+) no longer puts the provider tokens in this URL: it keeps them in
 // its own signed session cookie (plannity.sess + .sig, see server/config/middlewares.js) and only accepts
@@ -36,6 +38,14 @@ export default defineEventHandler(async (event) => {
     const res = await $fetch<{ jwt: string; refreshToken?: string }>(`${strapiBase(event)}/api/auth/${provider}/callback`, { headers: { cookie, ...traceHeaders(event) } })
     setJwtCookie(event, res.jwt, res.refreshToken)
     setSessionHint(event)
+    // Invite & Earn through Google/Apple: Strapi attaches the code only if this account was just created.
+    const ref = getCookie(event, REFERRAL_COOKIE)
+    if (ref) {
+      deleteCookie(event, REFERRAL_COOKIE, { path: '/' })
+      const [code, source] = ref.split('|')
+      await $fetch(`${strapiBase(event)}/api/rewards/referral/attach`, { method: 'POST', headers: { authorization: `Bearer ${res.jwt}`, ...traceHeaders(event) }, body: { data: { code: code?.slice(0, 24), source } } })
+        .catch(() => { /* never block sign-in over a referral */ })
+    }
     return sendRedirect(event, next, 302)
   } catch (e) {
     console.error(`[oauth] ${provider} callback rejected by Strapi:`, JSON.stringify((e as { data?: unknown }).data ?? (e as Error).message))

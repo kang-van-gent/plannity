@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_coupon_redemptions",
+  "info": {
+    "singularName": "coupon-redemption",
+    "pluralName": "coupon-redemptions",
+    "displayName": "Coupon Redemption",
+    "description": "Coupon bound to one payment order: reserved while awaiting payment, consumed on fulfilment, released on expiry/rejection."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "couponId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "orderId": {
+      "type": "string",
+      "maxLength": 40,
+      "unique": true,
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "RESERVED",
+        "CONSUMED",
+        "RELEASED"
+      ],
+      "required": true,
+      "default": "RESERVED"
+    },
+    "reservedUntil": {
+      "type": "datetime"
+    },
+    "listSatang": {
+      "type": "integer",
+      "required": true
+    },
+    "discountSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 0
+    }
+  }
+}

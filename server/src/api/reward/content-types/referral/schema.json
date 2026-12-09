@@ -1,0 +1,88 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_referrals",
+  "info": {
+    "singularName": "referral",
+    "pluralName": "referrals",
+    "displayName": "Referral",
+    "description": "Invitee → inviter, set once at account creation. Inviters only ever see the minimal status."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "inviterId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "inviteeId": {
+      "type": "string",
+      "maxLength": 40,
+      "unique": true,
+      "required": true
+    },
+    "code": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": [
+        "CODE",
+        "LINK"
+      ]
+    },
+    "policyVersion": {
+      "type": "integer"
+    },
+    "eventId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "ATTRIBUTED",
+        "PENDING",
+        "QUALIFIED",
+        "INELIGIBLE",
+        "UNDER_REVIEW",
+        "REWARDED",
+        "EXPIRED"
+      ],
+      "required": true,
+      "default": "ATTRIBUTED"
+    },
+    "attributedAt": {
+      "type": "datetime"
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "qualifiedPath": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "reviewSignals": {
+      "type": "json",
+      "private": true
+    },
+    "reasonCode": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "decidedBy": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "decidedAt": {
+      "type": "datetime"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}

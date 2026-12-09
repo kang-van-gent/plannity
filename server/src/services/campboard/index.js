@@ -25,7 +25,7 @@ const R = require('../../utils/campboard-rules');
 const { rolesFor } = require('../../utils/brand-access');
 const { roleCan } = require('../../utils/permissions');
 const { brandFeatures } = require('../entitlements');
-const { walletFor, WALLET, LEDGER } = require('../credits');
+const { walletFor, LEDGER, spend: spendCredits, CreditError } = require('../credits');
 const { checkExternalUrl } = require('../../utils/external-media');
 
 const U = (n) => `api::campboard.${n}`;
@@ -730,13 +730,12 @@ module.exports = ({ strapi }) => {
         const since = new Date(Date.now() - 24 * 3600_000).toISOString();
         if ((await strapi.documents(LEDGER).count({ filters: { refType: 'campaign', type: 'consume', wallet: { user: { id: ownerId } }, createdAt: { $gte: since } } })) >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
         // Charge exactly once per campaign (unique ledger operationKey), in the same transaction as the listing.
-        const opKey = `campaign_publish:${id}`;
-        if (!(await strapi.documents(LEDGER).findFirst({ filters: { operationKey: opKey } }))) {
-          const wallet = await walletFor(strapi, ownerId);
-          const available = n(wallet.available) - R.CONFIG.publishCredits;
-          if (available < 0) err(409, 'INSUFFICIENT_CREDITS', 'Not enough credits');
-          await strapi.documents(WALLET).update({ documentId: wallet.documentId, data: { available, version: n(wallet.version || 1) + 1 } });
-          await strapi.documents(LEDGER).create({ data: { wallet: wallet.documentId, operationKey: opKey, type: 'consume', deltaAvailable: -R.CONFIG.publishCredits, deltaReserved: 0, availableAfter: available, refType: 'campaign', refId: id } });
+        // Eligible promotional credits (rewards) are used first, earliest expiry first, then purchased ones.
+        try {
+          await spendCredits(strapi, { userId: ownerId, amount: R.CONFIG.publishCredits, operationKey: `campaign_publish:${id}`, refType: 'campaign', refId: id, sku: 'campaign_publish' });
+        } catch (e) {
+          if (e instanceof CreditError && e.code === 'INSUFFICIENT_CREDITS') err(409, 'INSUFFICIENT_CREDITS', 'Not enough credits');
+          throw e;
         }
         await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'RECRUITING', recruitmentState: 'OPEN', listedAt: nowISO(), feeCredits: R.CONFIG.publishCredits, publishKey: key, version: c.version + 1 } });
         strapi.log.info(`[campboard] campaign ${id} published (${R.CONFIG.publishCredits} credits from user ${ownerId})`);

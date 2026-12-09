@@ -95,6 +95,17 @@ module.exports = ({ strapi }) => ({
       return;
     }
     const granted = await grantTrial(strapi, user.id);
+    // Domain fact for rewards (00-shared-integration-contract.md §3): recorded once per user.
+    try {
+      const platform = require('../../../platform');
+      await strapi.db.transaction(async ({ trx }) => {
+        const seen = trx && strapi.db.config.connection.client === 'postgres'
+          ? (await trx.raw("select 1 from platform_domain_outbox where type = 'user.email.verified' and envelope::jsonb->>'aggregateId' = ? limit 1", [String(user.id)])).rows.length
+          : 0;
+        if (seen) return;
+        await platform.events(strapi).append({ type: 'user.email.verified', aggregateType: 'user', aggregateId: user.id, actorUserId: user.id, data: { userId: String(user.id) } });
+      });
+    } catch (e) { strapi.log.warn(`[account] could not record user.email.verified for ${user.id}: ${e.message}`); }
     ctx.body = { granted, user: appUser(user) };
   },
 

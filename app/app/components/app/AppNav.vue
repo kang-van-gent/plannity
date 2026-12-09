@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Briefcase, CalendarDays, ClipboardList, Coins, Gem, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
+import { Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -28,6 +28,8 @@ const items = computed(() => ([
       { to: '/app/creator/profile', label: t('cb.nav.profile'), icon: UserRound, section: 'campboard' },
     ] : []),
   ] : []),
+  // Rewards Center: hidden entirely while its flag is off (App settings → rewardsEnabled).
+  ...(features.rewards ? [{ to: '/app/rewards', label: t('rw.title'), icon: Gift, section: 'account' }] : []),
   { to: '/app/plan', label: t('nav.plan'), icon: Gem, section: 'account' },
   { to: '/app/credits', label: t('nav.credits'), icon: Coins, section: 'account' },
   { to: '/app/settings', label: t('nav.settings'), icon: Settings, section: 'account' },

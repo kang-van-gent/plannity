@@ -10,7 +10,7 @@
  *   6. step-up within 5 min for high-risk permissions → 401 STEP_UP_REQUIRED
  */
 const perms = require('./permissions');
-const { flag } = require('./capabilities');
+const { flag, devBypass } = require('./capabilities');
 const session = require('./staff-session');
 
 const STAFF = 'api::platform.platform-staff';
@@ -24,21 +24,40 @@ function fail(ctx, status, code, message, extra = {}) {
 
 const staffFor = (strapi, userId) => strapi.documents(STAFF).findFirst({ filters: { userKey: String(userId), status: 'ACTIVE' } });
 
+/**
+ * LOCAL TESTING ONLY (PLATFORM_ADMIN_DEV_BYPASS=true, never in production): any signed-in user
+ * is staff (their real staff row if they have one, else SUPER_ADMIN), with MFA treated as done
+ * and an unlocked, stepped-up session. Everything is still audited under their user id.
+ */
+const devStaff = (userId) => ({ documentId: `dev-bypass-${userId}`, userKey: String(userId), roleKey: 'SUPER_ADMIN', status: 'ACTIVE', mfaEnabledAt: new Date(0).toISOString(), sessionEpoch: 1, devBypass: true });
+function devToken(user, staff) {
+  const now = Math.floor(Date.now() / 1000);
+  return { uid: user.id, sid: staff.documentId, ep: Number(staff.sessionEpoch ?? 1), iat: now, exp: now + session.TTL_SECONDS, su: now, dev: true };
+}
+
 /** Steps 1–3 only: for MFA enrollment / unlock, which happen before a staff session exists. */
 async function requireStaffAccount(ctx) {
   if (!flag('platform_admin_enabled')) return fail(ctx, 404, 'NOT_FOUND', 'Not found');
   const user = ctx.state.user;
   if (!user) return fail(ctx, 401, 'UNAUTHORIZED', 'Sign in first');
   if (user.blocked) return fail(ctx, 403, 'FORBIDDEN', 'Account suspended');
-  const staff = await staffFor(strapi, user.id);
-  if (!staff) return fail(ctx, 404, 'NOT_FOUND', 'Not found');
-  return { user, staff };
+  const real = await staffFor(strapi, user.id);
+  if (devBypass()) {
+    const staff = real ? { ...real, mfaEnabledAt: real.mfaEnabledAt ?? new Date(0).toISOString(), devBypass: true } : devStaff(user.id);
+    return { user, staff, token: devToken(user, staff), dev: true };
+  }
+  if (!real) return fail(ctx, 404, 'NOT_FOUND', 'Not found');
+  return { user, staff: real };
 }
 
 async function requireStaff(ctx, permission, { stepUp } = {}) {
   const base = await requireStaffAccount(ctx);
   if (!base) return null;
   const { user, staff } = base;
+  if (base.dev) {
+    if (permission && !perms.staffCan(staff, permission)) return fail(ctx, 403, 'FORBIDDEN', 'Your staff role does not allow this');
+    return { user, staff, token: base.token };
+  }
   if (!staff.mfaEnabledAt) return fail(ctx, 401, 'MFA_ENROLLMENT_REQUIRED', 'Set up your authenticator app first');
   const token = session.verifyToken(ctx.request.headers['x-staff-session']);
   if (!token || token.uid !== user.id || token.sid !== staff.documentId || token.ep !== Number(staff.sessionEpoch ?? 1)) {

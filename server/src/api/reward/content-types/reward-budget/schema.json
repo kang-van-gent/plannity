@@ -1,0 +1,43 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_budgets",
+  "info": {
+    "singularName": "reward-budget",
+    "pluralName": "reward-budgets",
+    "displayName": "Reward Budget",
+    "description": "Quota and promotional credit budget counters per event. Locked FOR UPDATE on every claim."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "eventId": {
+      "type": "string",
+      "maxLength": 40,
+      "unique": true,
+      "required": true
+    },
+    "quotaTotal": {
+      "type": "integer"
+    },
+    "granted": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "reserved": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "creditLimit": {
+      "type": "integer"
+    },
+    "creditsGranted": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    }
+  }
+}

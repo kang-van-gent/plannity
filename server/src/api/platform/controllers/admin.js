@@ -67,11 +67,11 @@ module.exports = {
     const base = await G.requireStaffAccount(ctx);
     if (!base) return;
     const { user, staff: s } = base;
-    const t = session.verifyToken(ctx.request.headers['x-staff-session']);
+    const t = base.dev ? base.token : session.verifyToken(ctx.request.headers['x-staff-session']);
     const unlocked = Boolean(t && t.uid === user.id && t.sid === s.documentId && t.ep === Number(s.sessionEpoch ?? 1) && s.mfaEnabledAt);
     ctx.body = { data: {
       userId: user.id, name: user.name || user.username, avatarUrl: user.avatarUrl ?? null, roleKey: s.roleKey, permissions: perms.permissionsOf(s.roleKey),
-      mfa: admin().mfa.status(s), unlocked, sessionExpiresAt: unlocked ? new Date(t.exp * 1000).toISOString() : null, steppedUp: unlocked && session.steppedUp(t),
+      mfa: base.dev ? { enrolled: true, recoveryCodesLeft: 0 } : admin().mfa.status(s), unlocked, devBypass: Boolean(base.dev), sessionExpiresAt: unlocked ? new Date(t.exp * 1000).toISOString() : null, steppedUp: unlocked && session.steppedUp(t),
       modules: registry(getModuleCapabilities(), s),
     } };
   },
@@ -79,11 +79,13 @@ module.exports = {
   async mfaEnroll(ctx) {
     const base = await G.requireStaffAccount(ctx);
     if (!base) return;
+    if (base.dev) return G.fail(ctx, 409, 'DEV_BYPASS', 'Local dev bypass is on: no authenticator needed');
     await respond(ctx, () => admin().mfa.enroll(base.user, base.staff));
   },
   async mfaConfirm(ctx) {
     const base = await G.requireStaffAccount(ctx);
     if (!base) return;
+    if (base.dev) return G.fail(ctx, 409, 'DEV_BYPASS', 'Local dev bypass is on: no authenticator needed');
     if (G.mfaLimited(base.user.id)) return G.fail(ctx, 429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes.');
     await respond(ctx, async () => {
       const r = await admin().mfa.confirm(base.user, base.staff, String(body(ctx).code ?? ''));
@@ -96,6 +98,7 @@ module.exports = {
   async unlock(ctx) {
     const base = await G.requireStaffAccount(ctx);
     if (!base) return;
+    if (base.dev) return G.fail(ctx, 409, 'DEV_BYPASS', 'Local dev bypass is on: no authenticator needed');
     if (G.mfaLimited(base.user.id)) return G.fail(ctx, 429, 'RATE_LIMITED', 'Too many attempts. Wait 5 minutes.');
     await respond(ctx, async () => {
       const b = body(ctx);

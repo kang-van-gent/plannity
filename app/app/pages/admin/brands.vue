@@ -23,7 +23,7 @@ const options = computed(() => [{ value: '', label: t('adm.shell.all') }, ...['N
     <UiSkeletonList v-else-if="!list.loaded.value" :rows="6" />
     <UiEmptyState v-else-if="!list.items.value.length" :icon="Store" :title="t('adm.fb.empty')" />
     <ul v-else class="grid w-full gap-2 md:grid-cols-2">
-      <li v-for="b in list.items.value" :key="b.id" class="card flex w-full items-center gap-3 p-3">
+      <li v-for="b in list.items.value" :key="b.id" v-anim class="card flex w-full items-center gap-3 p-3">
         <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" :style="{ background: b.color || '#6C4CF5' }">
           <img v-if="b.logoUrl" :src="b.logoUrl" alt="" class="size-full object-cover">
           <template v-else>{{ b.name.slice(0, 1) }}</template>
@@ -38,6 +38,6 @@ const options = computed(() => [{ value: '', label: t('adm.shell.all') }, ...['N
         <span class="chip" :class="b.verification === 'VERIFIED' ? 'bg-success/12 text-success' : b.verification === 'PENDING' ? 'bg-sun/15 text-amber-700 dark:text-sun' : 'bg-slate-500/10 text-muted'">{{ t(`adm.verification.${b.verification}`) }}</span>
       </li>
     </ul>
-    <div v-if="list.cursor.value" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="list.cursor.value" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
   </div>
 </template>

@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_event_versions",
+  "info": {
+    "singularName": "reward-event-version",
+    "pluralName": "reward-event-versions",
+    "displayName": "Reward Event Version",
+    "description": "Immutable published rule snapshot. Earned participants keep the version they qualified under."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "eventId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "version": {
+      "type": "integer",
+      "required": true
+    },
+    "versionKey": {
+      "type": "string",
+      "maxLength": 80,
+      "unique": true,
+      "required": true
+    },
+    "config": {
+      "type": "json",
+      "required": true
+    },
+    "termsVersion": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "publishedBy": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "publishedAt": {
+      "type": "datetime"
+    }
+  }
+}

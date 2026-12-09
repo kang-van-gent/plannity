@@ -1,0 +1,81 @@
+// Rewards Center, Invite & Earn and the rewards admin — Thai (source of truth for keys).
+const rw = {
+  title: 'รางวัล',
+  subtitle: 'กิจกรรม ส่วนลด และเครดิตจากการใช้งานจริง — ไม่ใช่เงินสด โอนให้คนอื่นไม่ได้',
+  tabs: { events: 'กิจกรรม', missions: 'ภารกิจ', 'my-rewards': 'รางวัลของฉัน', referrals: 'ชวนเพื่อน' },
+  card: {
+    claim: 'รับรางวัล', claiming: 'กำลังรับ…', claimed: 'รับแล้ว', activate: 'เปิดใช้', use: 'ใช้ตอนชำระเงิน', soldOut: 'รางวัลหมดแล้ว',
+    scheduled: 'เริ่ม {date}', paused: 'พักกิจกรรมชั่วคราว', ended: 'จบกิจกรรมแล้ว', notEligible: 'ยังไม่ตรงเงื่อนไข', ends: 'ถึง {date}', claimBy: 'รับได้ถึง {date}',
+    remaining: 'เหลือ {n} สิทธิ์', autoClaim: 'รับอัตโนมัติเมื่อผ่านเงื่อนไข', terms: 'เงื่อนไข', termsVersion: 'ฉบับที่ {v}', requirements: 'ต้องมีครบ', anyOf: 'มีอย่างใดอย่างหนึ่ง',
+    weekly: 'รับได้ทุกสัปดาห์ (จ.–อา.)', monthly: 'รับได้ทุกเดือน', once: 'รับได้ครั้งเดียว', usableFor: 'ใช้กับ: {list}', expiresAfter: 'หมดอายุ {n} วันหลังรับ',
+  },
+  reward: {
+    CREDIT: '{n} เครดิตรางวัล', SUBSCRIPTION_TRIAL: 'ทดลองแผน {plan} {n} วัน', couponPercent: 'ส่วนลด {n}%', couponFixed: 'ส่วนลด {amount}', maxDiscount: 'ลดสูงสุด {amount}',
+    firstOnly: 'เฉพาะการซื้อครั้งแรก', activateWithin: 'กดเปิดใช้ภายใน {n} วันหลังรับ', BADGE: 'ป้าย', CAMPAIGN_CAPACITY: 'เพิ่มจำนวนครีเอเตอร์',
+  },
+  sku: { campaign_publish: 'ลงประกาศ CampBoard', ai_generation: 'สร้างคอนเทนต์ด้วย AI', 'plan:team': 'แผน Team', 'plan:studio': 'แผน Studio', renewal: 'ต่ออายุ', credits: 'ซื้อเครดิต', brand_addon: 'แบรนด์เพิ่ม', storage_addon: 'พื้นที่เพิ่ม' },
+  req: {
+    open: 'ทุกคนรับได้', email_verified: 'ยืนยันอีเมลแล้ว', account_created_after_start: 'สมัครหลังกิจกรรมเริ่ม', account_age_max_days: 'บัญชีอายุไม่เกิน {days} วัน',
+    plan_is_solo: 'ใช้แผน Solo อยู่', has_fulfilled_purchase: 'เคยซื้อสำเร็จอย่างน้อย {amount}', creator_identity_verified: 'ยืนยันตัวตนครีเอเตอร์แล้ว', brand_verified: 'มีแบรนด์ที่ยืนยันแล้ว',
+  },
+  reasons: {
+    NOT_ELIGIBLE: 'ยังไม่ตรงเงื่อนไขของรางวัลนี้', ALREADY_CLAIMED: 'คุณรับรางวัลนี้ไปแล้ว', REWARD_QUOTA_EXHAUSTED: 'รางวัลนี้หมดแล้ว', EXPIRED: 'รางวัลนี้หมดเวลาแล้ว',
+    ENTITLEMENT_CONFLICT: 'คุณใช้แผนแบบชำระเงินอยู่ เก็บการ์ดไว้แล้วเปิดใช้ตอนกลับมาใช้ Solo ได้ (ก่อนหมดอายุ)', COUPON_NOT_APPLICABLE: 'คูปองนี้ใช้กับรายการนี้ไม่ได้', PRICE_CHANGED: 'ราคาเปลี่ยนแล้ว ตรวจยอดใหม่อีกครั้ง',
+  },
+  toast: { claimed: 'รับรางวัลแล้ว', claimedCredit: 'เพิ่ม {n} เครดิตรางวัลเข้ากระเป๋าแล้ว', claimedCard: 'เก็บไว้ใน “รางวัลของฉัน” แล้ว', activated: 'เปิดใช้แผน {plan} แล้ว', activatedBody: 'ถึง {date} — ไม่ต่ออายุอัตโนมัติ ไม่มีการตัดเงิน', autoClaimed: 'ได้รับรางวัลอัตโนมัติ {n} รายการ' },
+  confirmActivate: { title: 'เปิดใช้แผน {plan} ตอนนี้?', body: 'ใช้ได้ {n} วันนับจากตอนนี้ ถึง {date} ไม่ต่ออายุอัตโนมัติ ไม่มีการตัดเงิน ข้อมูลของคุณอยู่ครบเมื่อหมดช่วงทดลอง', ok: 'เปิดใช้' },
+  empty: { events: 'ยังไม่มีกิจกรรมตอนนี้', eventsBody: 'กลับมาดูใหม่เร็ว ๆ นี้ — กิจกรรมใหม่จะขึ้นที่นี่', mine: 'ยังไม่มีรางวัล', mineBody: 'รับรางวัลจากแท็บกิจกรรม หรือชวนเพื่อนมาใช้ Plannity', missions: 'ภารกิจกำลังมาเร็ว ๆ นี้', missionsBody: 'ภารกิจที่นับความคืบหน้า (เช่น เช็กอินรายสัปดาห์) จะเปิดในอัปเดตถัดไป' },
+  mine: {
+    wallet: 'เครดิตในกระเป๋า', purchased: 'เครดิตที่ซื้อ', purchasedHint: 'ไม่มีวันหมดอายุ', promo: 'เครดิตรางวัล', promoHint: 'ใช้ก่อนเครดิตที่ซื้อ เริ่มจากที่ใกล้หมดอายุ',
+    expiring: '{n} เครดิตหมดอายุ {date}', cards: 'การ์ดรางวัล', history: 'ประวัติรางวัล', status: { AVAILABLE: 'พร้อมใช้', RESERVED: 'จองไว้กับคำสั่งซื้อ', REDEEMED: 'ใช้แล้ว', EXPIRED: 'หมดอายุ', REVOKED: 'ถูกยกเลิก' },
+    useBy: 'ใช้ได้ถึง {date}', usedOn: 'ใช้เมื่อ {date}', fromReferral: 'จากการชวนเพื่อน', fromEvent: 'จากกิจกรรม', addedToWallet: 'เพิ่มเข้ากระเป๋าแล้ว · หมดอายุ {date}',
+  },
+  ref: {
+    title: 'ชวนเพื่อน รับเครดิต', off: 'โปรแกรมชวนเพื่อนยังไม่เปิดตอนนี้',
+    how: 'เมื่อเพื่อนสมัครด้วยโค้ดของคุณและเริ่มใช้งานจริงภายใน {days} วัน คุณได้ {you} เครดิต เพื่อนได้ {friend} เครดิต (สูงสุด {cap} เครดิตต่อเดือนสำหรับผู้ชวน)',
+    real: 'นับเฉพาะการใช้งานจริง: เช่น สร้างคอนเทนต์ 3 ชิ้นใน 2 วันขึ้นไป, ลงประกาศแคมเปญที่ยืนยันแล้ว หรือสมัครงานแคมเปญด้วยบัญชีโซเชียลที่ยืนยันแล้ว',
+    code: 'โค้ดของคุณ', link: 'ลิงก์ชวน', copy: 'คัดลอก', copied: 'คัดลอกแล้ว', share: 'แชร์', shareText: 'มาวางแผนคอนเทนต์กับ Plannity กัน — สมัครด้วยโค้ด {code} รับเครดิตฟรี',
+    pending: 'รอเริ่มใช้งาน', qualified: 'ผ่านเงื่อนไข', rewarded: 'ได้รางวัลแล้ว', thisMonth: 'เดือนนี้ได้แล้ว {n}/{cap} เครดิต', history: 'เครดิตที่ได้จากการชวน', none: 'ยังไม่มี — แชร์โค้ดให้เพื่อนเลย',
+    privacy: 'เพื่อความเป็นส่วนตัว เราแสดงแค่จำนวนเท่านั้น ไม่แสดงชื่อหรืออีเมลของเพื่อน', terms: 'เครดิตรางวัลหมดอายุ {n} วันหลังได้รับ ใช้ได้บนแพลตฟอร์มเท่านั้น ไม่ใช่เงินสด กรณีน่าสงสัยจะถูกตรวจสอบก่อนให้รางวัล',
+    invitedBy: 'คุณสมัครผ่านคำชวนของเพื่อน', invitedStatus: { ATTRIBUTED: 'รอเริ่มใช้งาน', PENDING: 'รอเริ่มใช้งาน', QUALIFIED: 'ผ่านเงื่อนไขแล้ว รอโควตารางวัล', UNDER_REVIEW: 'กำลังตรวจสอบ', REWARDED: 'ได้รับเครดิตแล้ว', INELIGIBLE: 'ไม่ผ่านเงื่อนไข', EXPIRED: 'เลยเวลาแล้ว' },
+    role: { inviter: 'คุณชวนเพื่อน', invitee: 'โบนัสเพื่อนใหม่' },
+  },
+  register: { label: 'โค้ดชวนเพื่อน (ถ้ามี)', placeholder: 'เช่น PLAN-8X2K7P', ok: 'ใช้โค้ดนี้ได้ — คุณจะได้เครดิตเมื่อเริ่มใช้งานจริง', bad: 'ไม่พบโค้ดนี้ สมัครต่อได้โดยไม่ต้องใช้โค้ด', checking: 'กำลังตรวจโค้ด…' },
+  coupon: {
+    title: 'คูปองของคุณ', apply: 'ใช้คูปองตอนชำระ', saving: 'ลด {amount}', none: 'ไม่ใช้คูปอง', pay: 'จ่าย {amount}', instead: 'แทน {amount}', applied: 'ใช้คูปองแล้ว: ลด {amount}',
+    notFor: 'ใช้กับรายการนี้ไม่ได้', reasons: { sku: 'ใช้กับรายการนี้ไม่ได้', min_purchase: 'ยอดซื้อยังไม่ถึงขั้นต่ำ', first_purchase: 'ใช้ได้เฉพาะการซื้อครั้งแรก', amount: 'ใช้ไม่ได้' },
+  },
+  credits: { split: 'ซื้อ {purchased} · รางวัล {promo}', expiring: '{n} เครดิตรางวัลหมดอายุ {date}' },
+  admin: {
+    title: 'รางวัลและกิจกรรม', subtitle: 'ตั้งค่ากิจกรรม คูปอง เครดิตรางวัล และโปรแกรมชวนเพื่อน โดยไม่ต้อง deploy', newFrom: 'สร้างจากแม่แบบ', create: 'สร้าง', key: 'รหัสกิจกรรม', keyHint: 'ตัวพิมพ์เล็ก ตัวเลข และ - (เปลี่ยนไม่ได้)',
+    templates: { 'welcome-trial': 'ทดลอง Team สำหรับผู้ใช้ใหม่', 'invite-and-earn': 'ชวนเพื่อน รับเครดิต', 'studio-starter': 'คูปอง Studio ครั้งแรก', 'credit-drop': 'แจกเครดิตรางวัล' },
+    empty: 'ยังไม่มีกิจกรรม', emptyBody: 'เริ่มจากแม่แบบด้านบน ทุกตัวเลขแก้ได้ก่อนเผยแพร่', reviewTab: 'ตรวจคำชวน ({n})', eventsTab: 'กิจกรรม',
+    phase: { DRAFT: 'ฉบับร่าง', SCHEDULED: 'ตั้งเวลาไว้', ACTIVE: 'กำลังใช้งาน', PAUSED: 'พักไว้', ENDED: 'จบแล้ว', ARCHIVED: 'เก็บถาวร' },
+    kind: { CLAIMABLE: 'กิจกรรม', REFERRAL: 'ชวนเพื่อน' }, claims: '{n} ครั้ง', of: '{used}/{max}', unlimited: 'ไม่จำกัด', version: 'v{n}', draftChanged: 'ฉบับร่างมีการแก้ที่ยังไม่เผยแพร่',
+    sections: { basics: 'ข้อความ', schedule: 'ช่วงเวลาและการรับ', audience: 'กลุ่มเป้าหมาย', rule: 'เงื่อนไข', reward: 'รางวัล', budget: 'งบและโควตา', referral: 'รางวัลชวนเพื่อน', preview: 'ตรวจก่อนเผยแพร่', stats: 'ผลลัพธ์', versions: 'ประวัติเวอร์ชัน' },
+    f: {
+      titleTh: 'ชื่อ (ไทย)', titleEn: 'ชื่อ (อังกฤษ)', descTh: 'คำอธิบาย (ไทย)', descEn: 'คำอธิบาย (อังกฤษ)', termsTh: 'เงื่อนไข (ไทย)', termsEn: 'เงื่อนไข (อังกฤษ)', termsVersion: 'ฉบับเงื่อนไข',
+      startAt: 'เริ่ม', endAt: 'สิ้นสุด', tzNote: 'เวลาไทย (Asia/Bangkok) เก็บเป็น UTC', recurrence: 'การรับซ้ำ', maxPerPeriod: 'รับได้ต่อรอบ', maxPerLifetime: 'รับได้ตลอดอายุ', claimMode: 'วิธีรับ', claimGraceDays: 'รับต่อได้หลังจบ (วัน)',
+      manual: 'กดรับเอง', automatic: 'อัตโนมัติ', once: 'ครั้งเดียว', weekly: 'ทุกสัปดาห์', monthly: 'ทุกเดือน', accountMode: 'ประเภทบัญชี', any: 'ทุกคน', hiring: 'ฝั่งจ้างงาน', creator: 'ครีเอเตอร์',
+      scope: 'นับสิทธิ์ต่อ', USER: 'ผู้ใช้', BILLING_OWNER: 'เจ้าของบัญชีที่จ่ายเงิน', op: 'ต้องผ่าน', AND: 'ทุกข้อ', OR: 'ข้อใดข้อหนึ่ง', addRule: 'เพิ่มเงื่อนไข', days: 'วัน', minBaht: 'ขั้นต่ำ (บาท)',
+      kind: 'ประเภทรางวัล', amount: 'จำนวนเครดิต', expiresInDays: 'หมดอายุหลังได้รับ (วัน)', skus: 'ใช้กับ', planKey: 'แผน', trialDays: 'ทดลอง (วัน)', activateWithinDays: 'ต้องเปิดใช้ภายใน (วัน)',
+      couponType: 'แบบส่วนลด', percent: 'เปอร์เซ็นต์', fixed: 'จำนวนเงิน', percentValue: 'ลด (%)', amountBaht: 'ลด (บาท)', maxDiscountBaht: 'ลดสูงสุด (บาท)', minPurchaseBaht: 'ซื้อขั้นต่ำ (บาท)',
+      firstPurchaseOnly: 'เฉพาะซื้อครั้งแรก', redeemWithinDays: 'ใช้ได้ภายใน (วัน)', quotaTotal: 'จำนวนสิทธิ์ทั้งหมด', creditLimit: 'งบเครดิตสูงสุด', blankUnlimited: 'ว่าง = ไม่จำกัด',
+      referrerCredits: 'ผู้ชวนได้ (เครดิต)', inviteeCredits: 'เพื่อนใหม่ได้ (เครดิต)', monthlyInviterCap: 'เพดานผู้ชวนต่อเดือน', windowDays: 'ต้องเริ่มใช้งานภายใน (วัน)', creditExpiresInDays: 'เครดิตหมดอายุ (วัน)', priority: 'ลำดับแสดง',
+    },
+    kinds: { CREDIT: 'เครดิตรางวัล', SUBSCRIPTION_TRIAL: 'ทดลองแผน', COUPON: 'คูปองส่วนลด', CAMPAIGN_CAPACITY: 'เพิ่มครีเอเตอร์ (ยังไม่เปิด)', BADGE: 'ป้าย (ยังไม่เปิด)' },
+    save: 'บันทึกฉบับร่าง', saved: 'บันทึกแล้ว', publish: 'เผยแพร่', republish: 'เผยแพร่เวอร์ชันใหม่', pause: 'พัก', resume: 'เปิดต่อ', archive: 'เก็บถาวร',
+    publishTitle: 'เผยแพร่ {title}?', publishBody: 'จะกลายเป็นเวอร์ชัน {v} คนที่รับไปแล้วยังใช้เงื่อนไขเดิม มูลค่าสูงสุดที่แจกได้ {value} (ราคาตั้ง ไม่ใช่เงินสดที่จ่ายออก)', publishUnbounded: 'ไม่ได้จำกัดจำนวนสิทธิ์ — ต้องยืนยันด้วยรหัสยืนยันตัวตน',
+    published: 'เผยแพร่เวอร์ชัน {v} แล้ว', paused: 'พักกิจกรรมแล้ว — รางวัลที่รับไปแล้วยังใช้ได้', resumed: 'เปิดกิจกรรมต่อแล้ว', archived: 'เก็บถาวรแล้ว',
+    exposure: 'มูลค่าสูงสุด (ราคาตั้ง)', perClaim: 'ต่อสิทธิ์', total: 'รวม', faceNote: 'มูลค่าตามราคาตั้งที่ผู้ใช้อาจได้รับ ไม่ใช่ต้นทุนเงินสด', stepUp: 'ต้องยืนยันด้วยรหัส (งบสูง)', fixErrors: 'แก้ช่องที่มีปัญหาก่อนเผยแพร่',
+    errors: { required: 'ต้องกรอก', invalid: 'ค่าไม่ถูกต้อง', too_long: 'ยาวเกินไป', before_start: 'ต้องหลังวันเริ่ม', in_past: 'อยู่ในอดีตแล้ว', once_means_one: 'ครั้งเดียว = 1 สิทธิ์', trial_once_only: 'ทดลองแผนให้ได้ครั้งเดียว', unsupported: 'ยังไม่รองรับ', unknown_predicate: 'เงื่อนไขไม่รู้จัก', nothing_to_give: 'ต้องให้อย่างน้อยหนึ่งฝั่ง', below_granted: 'ต่ำกว่าที่แจกไปแล้ว', other: 'ค่าไม่ถูกต้อง' },
+    stats: { grants: 'รางวัลที่ให้', outstanding: 'การ์ดที่ยังไม่ใช้', creditsGranted: 'เครดิตที่ให้', unspent: 'ยังไม่ถูกใช้ (ภาระคงค้าง)', spent: 'ถูกใช้แล้ว', recent: 'ล่าสุด', none: 'ยังไม่มีใครรับ', budget: 'โควตา' },
+    review: {
+      title: 'คำชวนที่ต้องตรวจ', empty: 'ไม่มีคำชวนรอตรวจ', inviter: 'ผู้ชวน', invitee: 'เพื่อนใหม่', path: 'ผ่านทาง', signals: 'สัญญาณ', approve: 'อนุมัติและให้รางวัล', reject: 'ไม่ผ่าน', reason: 'เหตุผล (เห็นเฉพาะทีม)',
+      approved: 'ให้รางวัลแล้ว', rejected: 'บันทึกว่าไม่ผ่านแล้ว', paths: { creator: 'ครีเอเตอร์', hiring: 'ฝั่งจ้างงาน', general: 'ใช้งานทั่วไป', reviewed: 'ตรวจโดยทีม' },
+      signalNames: { velocity: 'ชวนเยอะผิดปกติใน 24 ชม.', circular: 'ชวนวนกันไปมา' },
+    },
+  },
+}
+
+export default rw

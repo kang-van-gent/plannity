@@ -52,6 +52,10 @@ const AUTHENTICATED_ACTIONS = {
   // Staff console (01-super-admin-panel.md). Reachable by signed-in users only; the controller then requires
   // platform staff membership + MFA session + permission, and answers 404 to everyone else.
   'api::platform.admin': Object.keys(require('./api/platform/controllers/admin')),
+  // Rewards Center (02-rewards-events.md): own rewards only; every handler re-checks the user and the server decides amounts.
+  'api::reward.reward': Object.keys(require('./api/reward/controllers/reward')),
+  // Rewards admin: same staff guard as the console (staff + MFA session + platform.rewards.manage).
+  'api::reward.admin-rewards': Object.keys(require('./api/reward/controllers/admin-rewards')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -138,6 +142,8 @@ module.exports = {
     await campboard.bootstrap(strapi);
     // Shared platform foundation: event outbox dispatcher + indexes (00-shared-integration-contract.md).
     await platform.bootstrap(strapi);
+    // Rewards, referral & marketing events (02-rewards-events.md): guards, consumers, coupon settlement, sweeps.
+    await require('./rewards').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

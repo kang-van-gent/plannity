@@ -22,11 +22,11 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
     <UiErrorState v-if="list.error.value" :error="list.error.value" @retry="list.load()" />
     <UiSkeletonList v-else-if="!list.loaded.value" :rows="8" />
     <UiEmptyState v-else-if="!list.items.value.length" :icon="ScrollText" :title="t('adm.audit.empty')" />
-    <div v-else class="card w-full overflow-x-auto">
+    <div v-else v-anim class="card w-full overflow-x-auto">
       <table class="w-full min-w-[720px] text-left text-sm">
         <thead class="text-xs text-muted"><tr><th class="px-4 py-3 font-semibold">{{ t('adm.audit.when') }}</th><th class="px-4 py-3 font-semibold">{{ t('adm.audit.actor') }}</th><th class="px-4 py-3 font-semibold">{{ t('adm.audit.action') }}</th><th class="px-4 py-3 font-semibold">{{ t('adm.audit.target') }}</th><th class="px-4 py-3 font-semibold">{{ t('adm.case.reason') }}</th></tr></thead>
         <tbody>
-          <tr v-for="a in list.items.value" :key="a.id" class="border-t border-line align-top">
+          <tr v-for="a in list.items.value" :key="a.id" v-anim="{ from: 'fade' }" class="border-t border-line align-top">
             <td class="whitespace-nowrap px-4 py-2.5 tabular-nums text-muted">{{ when(a.occurredAt) }}</td>
             <td class="px-4 py-2.5">{{ a.actorUserId }}<span v-if="a.staffRole" class="block text-xs text-muted">{{ t(`adm.role.${a.staffRole}`) }}</span></td>
             <td class="px-4 py-2.5 font-mono text-xs">{{ a.action }}</td>
@@ -36,6 +36,6 @@ const when = (iso: string) => new Date(iso).toLocaleString(locale.value === 'th'
         </tbody>
       </table>
     </div>
-    <div v-if="list.cursor.value" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="list.cursor.value" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
   </div>
 </template>

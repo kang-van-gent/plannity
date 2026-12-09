@@ -45,11 +45,11 @@ const isMe = (r: StaffRow) => r.userId === admin.me.value?.userId
     <UiPageHeader :title="t('adm.staff.title')" :subtitle="t('adm.staff.subtitle')">
       <button type="button" class="btn-primary" @click="start('grant')"><UserPlus class="size-4" />{{ t('adm.staff.add') }}</button>
     </UiPageHeader>
-    <p class="mb-4 rounded-2xl bg-surface-2 px-4 py-3 font-mono text-xs text-muted">{{ t('adm.staff.cliHint') }}</p>
+    <p v-anim class="mb-4 rounded-2xl bg-surface-2 px-4 py-3 font-mono text-xs text-muted">{{ t('adm.staff.cliHint') }}</p>
     <UiErrorState v-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <UiSkeletonList v-else-if="!q.data.value" :rows="4" />
     <ul v-else class="grid w-full gap-2">
-      <li v-for="s in q.data.value" :key="s.id" class="card flex w-full flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <li v-for="s in q.data.value" :key="s.id" v-anim class="card flex w-full flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <UiAvatar :name="s.name" :url="s.avatarUrl" :size="40" />
         <div class="min-w-0 flex-1">
           <p class="truncate font-semibold">{{ s.name }} <span class="text-xs font-normal text-muted">#{{ s.userId }}<template v-if="isMe(s)"> · {{ t('adm.staff.you') }}</template></span></p>

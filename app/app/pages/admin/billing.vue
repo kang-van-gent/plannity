@@ -51,7 +51,7 @@ async function reconcile() {
     <UiSkeletonList v-else-if="!list.loaded.value" :rows="5" />
     <UiEmptyState v-else-if="!list.items.value.length" :icon="CreditCard" :title="t('adm.billing.empty')" />
     <ul v-else class="grid w-full gap-2">
-      <li v-for="o in list.items.value" :key="o.id" class="card flex w-full flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <li v-for="o in list.items.value" :key="o.id" v-anim class="card flex w-full flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div class="min-w-0 flex-1">
           <p class="font-mono text-sm font-bold">{{ o.reference }}</p>
           <p class="text-xs text-muted">{{ o.kind }}<template v-if="o.credits"> · {{ o.credits }}</template> · {{ date(o.createdAt) }}<template v-if="o.user"> · {{ o.user.name }}</template></p>
@@ -66,7 +66,7 @@ async function reconcile() {
         <span v-else class="chip bg-slate-500/10 text-muted">{{ t(`adm.billing.st.${o.status}`) }}</span>
       </li>
     </ul>
-    <div v-if="list.cursor.value" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="list.cursor.value" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
 
     <SidePanel :open="!!target" size="sm" :title="t('adm.billing.reconcile')" :subtitle="target ? `${target.reference} · ${formatTHB(target.amountSatang, locale)}` : ''" @close="target = null">
       <p class="rounded-2xl bg-sun/15 p-3 text-sm">{{ t('adm.billing.reconcileBody') }}</p>

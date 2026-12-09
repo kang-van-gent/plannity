@@ -119,6 +119,8 @@ export const isSocialProvider = (p: unknown): p is SocialProvider => (SOCIAL_PRO
 
 /** Short-lived cookie remembering where to land after the provider round-trip. */
 export const OAUTH_NEXT_COOKIE = 'plannity_oauth_next'
+/** Invite & Earn code kept across a Google/Apple sign-up (set by /register, read once by the OAuth callback). */
+export const REFERRAL_COOKIE = 'plannity_ref'
 
 /** Only same-app paths are allowed as post-login destinations (no open redirects). */
 export function safeNext(v: unknown): string {

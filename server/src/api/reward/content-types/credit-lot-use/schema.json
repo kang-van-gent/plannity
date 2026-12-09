@@ -1,0 +1,37 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_credit_lot_uses",
+  "info": {
+    "singularName": "credit-lot-use",
+    "pluralName": "credit-lot-uses",
+    "displayName": "Promotional Credit Use",
+    "description": "Which promotional lot paid for which ledger operation (CreditReservationAllocation)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "operationKey": {
+      "type": "string",
+      "maxLength": 160,
+      "required": true
+    },
+    "lotId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "amount": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    "useKey": {
+      "type": "string",
+      "maxLength": 220,
+      "unique": true,
+      "required": true
+    }
+  }
+}

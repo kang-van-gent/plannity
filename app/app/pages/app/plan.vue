@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { CalendarClock, Gem, Info, Lock, Minus, Plus, QrCode, RefreshCw, Store, TimerOff, Users } from '@lucide/vue'
+import { CalendarClock, Check, Gem, Info, Lock, Minus, Plus, QrCode, RefreshCw, Store, Ticket, TimerOff, Users } from '@lucide/vue'
 import type { BrandCover, OrderInput, PaymentOrder, PaymentStatus, PlanKey } from '~/types'
+import { isApiError } from '~/services/api/contract'
 
 // Plan & billing (pricing.md v0.2): the account's plan covers every brand it
 // owns. Paid by PromptPay one month at a time — the plan (or add-on) starts
@@ -57,14 +58,29 @@ async function buy(input: OrderInput, key: string) {
   creating.value = key
   try {
     order.value = await api.credits.createOrder(input)
+    if (order.value.discountSatang) notify.success(t('rw.coupon.applied', { amount: money(order.value.discountSatang) }))
     orders.refresh({ silent: true })
+    if (input.couponId) coupons.refresh({ silent: true })
   } catch (e) {
-    notify.fromError(e)
+    const key2 = isApiError(e) ? `rw.reasons.${e.code}` : ''
+    if (key2 && t(key2) !== key2) { notify.warning(t(key2)); coupons.refresh({ silent: true }) } else notify.fromError(e)
   } finally {
     creating.value = null
   }
 }
-const choosePlan = (k: Exclude<PlanKey, 'solo'>) => buy({ kind: 'plan', planKey: k }, k)
+
+// ---- reward coupons (02-rewards-events.md) ---------------------------------------
+// The server prices each coupon for each plan; the one picked here (or via ?coupon= from Rewards) is applied at checkout.
+const rewards = useRewards()
+const route = useRoute()
+const coupons = useQuery(async () => {
+  if (!rewards.enabled.value) return []
+  const [team, studio] = await Promise.all([rewards.quote({ kind: 'plan', planKey: 'team' }), rewards.quote({ kind: 'plan', planKey: 'studio' })])
+  return [...team.map((q) => ({ ...q, planKey: 'team' as const })), ...studio.map((q) => ({ ...q, planKey: 'studio' as const }))].filter((q) => q.applicable)
+}, { initial: [] })
+const selectedCoupon = ref<string | null>(typeof route.query.coupon === 'string' ? route.query.coupon : null)
+const couponFor = (k: Exclude<PlanKey, 'solo'>) => (coupons.data.value ?? []).find((q) => q.couponId === selectedCoupon.value && q.planKey === k) ?? null
+const choosePlan = (k: Exclude<PlanKey, 'solo'>) => buy({ kind: 'plan', planKey: k, ...(couponFor(k) ? { couponId: couponFor(k)!.couponId } : {}) }, k)
 
 function onOrderUpdate(o: PaymentOrder) {
   const was = order.value?.status
@@ -125,6 +141,19 @@ async function demoExpire() {
 
       <!-- Plans -->
       <section class="mt-10">
+        <!-- Reward coupons that fit a plan: pick one, then choose that plan below. -->
+        <div v-if="coupons.data.value?.length" v-anim class="mb-6 rounded-[1.75rem] border-2 border-dashed border-sky/50 bg-sky/5 p-4 sm:p-5">
+          <p class="flex items-center gap-2 font-display text-lg font-bold"><Ticket class="size-5 text-sky-700 dark:text-sky" />{{ t('rw.coupon.title') }}</p>
+          <div class="mt-3 flex flex-wrap gap-2" role="radiogroup" :aria-label="t('rw.coupon.title')">
+            <button type="button" role="radio" :aria-checked="!selectedCoupon" class="rounded-2xl border px-4 py-2.5 text-sm font-semibold transition" :class="!selectedCoupon ? 'border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300' : 'border-line bg-surface hover:border-brand-300'" @click="selectedCoupon = null">{{ t('rw.coupon.none') }}</button>
+            <button v-for="q in coupons.data.value" :key="`${q.couponId}:${q.planKey}`" type="button" role="radio" :aria-checked="selectedCoupon === q.couponId"
+              class="flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-left text-sm transition" :class="selectedCoupon === q.couponId ? 'border-brand-500 bg-brand-500/10' : 'border-line bg-surface hover:border-brand-300'" @click="selectedCoupon = q.couponId">
+              <Check v-if="selectedCoupon === q.couponId" class="size-4 text-brand-500" />
+              <span><span class="font-semibold">{{ planName(q.planKey) }} · {{ t('rw.coupon.saving', { amount: money(q.discountSatang) }) }}</span>
+                <span class="block text-xs text-muted">{{ t('rw.coupon.pay', { amount: money(q.netSatang) }) }} {{ t('rw.coupon.instead', { amount: money(q.netSatang + q.discountSatang) }) }}<template v-if="q.expiresAt"> · {{ t('rw.mine.useBy', { date: date(q.expiresAt) }) }}</template></span></span>
+            </button>
+          </div>
+        </div>
         <BillingPlanCards mode="app" :pricing="ent.pricing" :current="ent.planKey" :busy="(['solo', 'team', 'studio'].includes(creating ?? '') ? creating : null) as PlanKey | null" @choose="choosePlan" />
         <p v-anim class="mt-6 text-center text-sm text-muted">{{ t('plan.sharedNote', { price: money(ent.pricing.aiContentCreditSatang), addon: money(ent.pricing.additionalBrandMonthlySatang) }) }}</p>
       </section>

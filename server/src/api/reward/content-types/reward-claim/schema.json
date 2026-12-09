@@ -1,0 +1,76 @@
+{
+  "kind": "collectionType",
+  "collectionName": "reward_claims",
+  "info": {
+    "singularName": "reward-claim",
+    "pluralName": "reward-claims",
+    "displayName": "Reward Claim",
+    "description": "One claim per event + scope + period + ordinal (claimKey unique)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "eventId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "version": {
+      "type": "integer",
+      "required": true
+    },
+    "scopeType": {
+      "type": "enumeration",
+      "enum": [
+        "USER",
+        "BILLING_OWNER"
+      ],
+      "required": true
+    },
+    "scopeId": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "periodKey": {
+      "type": "string",
+      "maxLength": 20,
+      "required": true
+    },
+    "ordinal": {
+      "type": "integer",
+      "default": 1
+    },
+    "claimKey": {
+      "type": "string",
+      "maxLength": 160,
+      "unique": true,
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "CLAIMED",
+        "EXPIRED"
+      ],
+      "required": true,
+      "default": "CLAIMED"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "mode": {
+      "type": "enumeration",
+      "enum": [
+        "MANUAL",
+        "AUTOMATIC"
+      ]
+    },
+    "claimedAt": {
+      "type": "datetime"
+    }
+  }
+}

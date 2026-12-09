@@ -31,7 +31,7 @@ const date = (iso: string) => new Date(iso).toLocaleDateString(locale.value === 
     <UiSkeletonList v-else-if="!list.loaded.value" :rows="6" />
     <UiEmptyState v-else-if="!list.items.value.length" :icon="Inbox" :title="t('adm.fb.empty')" />
     <ul v-else class="grid w-full gap-2">
-      <li v-for="f in list.items.value" :key="f.id">
+      <li v-for="f in list.items.value" :key="f.id" v-anim>
         <NuxtLink :to="`/admin/feedback/${f.id}`" class="card flex w-full flex-col gap-2 p-4 transition hover:border-brand-300 sm:flex-row sm:items-center sm:gap-4">
           <UiAvatar v-if="f.user" :name="f.user.name || f.user.username" :url="f.user.avatarUrl" :size="36" class="max-sm:hidden" />
           <div class="min-w-0 flex-1">
@@ -46,6 +46,6 @@ const date = (iso: string) => new Date(iso).toLocaleDateString(locale.value === 
         </NuxtLink>
       </li>
     </ul>
-    <div v-if="list.cursor.value" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
+    <div v-if="list.cursor.value" v-anim class="mt-4 flex justify-center"><button type="button" class="btn-secondary" :disabled="list.loading.value" @click="list.load(true)">{{ t('adm.shell.loadMore') }}</button></div>
   </div>
 </template>
