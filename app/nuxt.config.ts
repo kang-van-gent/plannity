@@ -39,6 +39,11 @@ export default defineNuxtConfig({
       /** Locked for now; set NUXT_PUBLIC_FEATURE_AI_GENERATE / NUXT_PUBLIC_FEATURE_PROMOTE=true to open. */
       featureAiGenerate: false,
       featurePromote: false,
+      /**
+       * CampBoard & Creator Workspace. '' = on in the demo (mock) backend, off on Strapi
+       * (not built there yet). 'true' / 'false' force it.
+       */
+      featureCampboard: '',
       /** Post images (must match the backend's CONTENT_IMAGE_MAX_MB / CONTENT_IMAGE_MAX_COUNT). */
       imageMaxMb: 10,
       imageMaxCount: 10,

@@ -39,6 +39,7 @@ const brandOf = (id: string) => brands.byId(id)
     </UiPageHeader>
 
     <TeamInvitationsBanner @changed="q.refresh({ silent: true })" />
+    <CbOnboardingPanel />
     <BillingRenewNotice class="mb-5" />
 
     <UiEmptyState v-if="noBrands" :icon="Store" :title="t('dashboard.emptyTitle')" :message="t('dashboard.emptyBody', { n: wallet?.available ?? 0 })">
@@ -57,6 +58,8 @@ const brandOf = (id: string) => brands.byId(id)
           <UiStatCard v-anim="2" :label="t('dashboard.inProgress')" :value="(q.data.value.statusCounts.draft + q.data.value.statusCounts.in_review)" :icon="FilePen" tint="#FF6FAE" :hint="`${t('status.draft')} ${q.data.value.statusCounts.draft} · ${t('status.in_review')} ${q.data.value.statusCounts.in_review}`" />
           <UiStatCard v-anim="3" :label="t('status.published')" :value="q.data.value.statusCounts.published" :icon="Send" tint="#2FA86A" :hint="`${t('status.approved')} ${q.data.value.statusCounts.approved} · ${t('status.scheduled')} ${q.data.value.statusCounts.scheduled}`" />
         </div>
+
+        <CbDashboardCard class="mt-4" />
 
         <section v-anim class="card card-pad mt-4">
           <div class="flex items-center justify-between">

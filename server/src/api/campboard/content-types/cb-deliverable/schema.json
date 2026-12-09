@@ -1,0 +1,99 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_deliverables",
+  "info": {
+    "singularName": "cb-deliverable",
+    "pluralName": "cb-deliverables",
+    "displayName": "CampBoard \u00b7 Assignment deliverable",
+    "description": "One item to deliver. `revisions` is append-only (each submission and its review)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "assignment": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-assignment"
+    },
+    "deliverableKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "specKey": {
+      "type": "string",
+      "required": true
+    },
+    "platform": {
+      "type": "enumeration",
+      "enum": [
+        "tiktok",
+        "instagram",
+        "facebook",
+        "youtube",
+        "ugc"
+      ],
+      "required": true
+    },
+    "format": {
+      "type": "enumeration",
+      "enum": [
+        "SHORT_VIDEO",
+        "PHOTO",
+        "CAROUSEL",
+        "STORY",
+        "LIVE",
+        "RAW_FOOTAGE"
+      ],
+      "required": true
+    },
+    "ordinal": {
+      "type": "integer",
+      "required": true
+    },
+    "requiresPost": {
+      "type": "boolean",
+      "default": true
+    },
+    "requiresDraft": {
+      "type": "boolean",
+      "default": true
+    },
+    "revisionLimit": {
+      "type": "integer",
+      "default": 0
+    },
+    "revisionsRequested": {
+      "type": "integer",
+      "default": 0
+    },
+    "dueDate": {
+      "type": "date"
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "NOT_STARTED",
+        "DRAFT_SUBMITTED",
+        "REVISION_REQUESTED",
+        "APPROVED",
+        "POSTED",
+        "ACCEPTED"
+      ],
+      "required": true,
+      "default": "NOT_STARTED"
+    },
+    "revisions": {
+      "type": "json"
+    },
+    "evidence": {
+      "type": "json"
+    },
+    "acceptedAt": {
+      "type": "datetime"
+    }
+  }
+}

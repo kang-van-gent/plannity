@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_events",
+  "info": {
+    "singularName": "cb-event",
+    "pluralName": "cb-events",
+    "displayName": "CampBoard \u00b7 Assignment event",
+    "description": "Workroom timeline: actions and comments, visible to both sides."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "assignment": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-assignment"
+    },
+    "actor": {
+      "type": "enumeration",
+      "enum": [
+        "creator",
+        "hiring",
+        "system"
+      ],
+      "required": true
+    },
+    "actorUser": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "actorName": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "required": true
+    },
+    "params": {
+      "type": "json"
+    },
+    "comment": {
+      "type": "text"
+    }
+  }
+}

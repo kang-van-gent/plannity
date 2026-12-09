@@ -97,6 +97,10 @@ export function useNotify() {
           return push('error', opts.title ?? t(`errors.codes.${e.code}`), e.message, { action })
         case 'STORAGE':
           return push('error', opts.title ?? t('errors.codes.STORAGE'), e.message, { action })
+        // CampBoard: a short title plus the server's specific reason.
+        case 'VERIFICATION_REQUIRED': case 'CAMPAIGN_CLOSED': case 'ALREADY_APPLIED': case 'CAPACITY_REACHED': case 'BUDGET_EXCEEDED':
+        case 'OFFER_EXPIRED': case 'INVALID_TRANSITION': case 'PAYMENT_AMOUNT_EXCEEDED': case 'NOT_IMPLEMENTED':
+          return push('warning', opts.title ?? t(`cb.errors.${e.code}`), e.message)
         case 'UNAUTHENTICATED':
           return push('error', opts.title ?? t('errors.unauthenticated'), e.message)
         default:

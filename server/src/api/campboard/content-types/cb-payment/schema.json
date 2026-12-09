@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_payments",
+  "info": {
+    "singularName": "cb-payment",
+    "pluralName": "cb-payments",
+    "displayName": "CampBoard \u00b7 Assignment payment record",
+    "description": "A direct transfer reported by the hiring side and confirmed (or disputed) by the creator. Never bank-verified; no money moves through Plannity."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "assignment": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-assignment"
+    },
+    "amountSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    "transferDate": {
+      "type": "date"
+    },
+    "maskedReference": {
+      "type": "string"
+    },
+    "note": {
+      "type": "text"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "SUBMITTED",
+        "CONFIRMED",
+        "DISPUTED"
+      ],
+      "required": true,
+      "default": "SUBMITTED"
+    },
+    "submittedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "submittedByName": {
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "respondedAt": {
+      "type": "datetime"
+    },
+    "responseNote": {
+      "type": "text"
+    }
+  }
+}

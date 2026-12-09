@@ -33,7 +33,7 @@
   --color-danger: #e5484d;
 
   --radius-4xl: 2rem;
-  --shadow-soft: 0 1px 2px rgb(33 28 58 / 0.04), 0 8px 24px -12px rgb(33 28 58 / 0.12);
+  --shadow-soft: 0 1px 2px rgb(33 28 58 / 0.06), 0 8px 24px -12px rgb(33 28 58 / 0.18);
   --shadow-pop: 0 18px 40px -16px rgb(108 76 245 / 0.45);
   --shadow-panel: -24px 0 60px -20px rgb(33 28 58 / 0.35);
 
@@ -42,20 +42,20 @@
 
 /* Semantic surfaces that flip with the theme. */
 :root {
-  --bg: #fbfaff;
+  --bg: #f3f1fa;
   --surface: #ffffff;
-  --surface-2: #f6f4fe;
-  --line: #ebe7f7;
-  --fg: #211c3a;
-  --fg-muted: #6b6588;
+  --surface-2: #efecf9;
+  --line: #d9d3ec;
+  --fg: #17132b;
+  --fg-muted: #524d6e;
 }
 .dark {
-  --bg: #0f0c1e;
-  --surface: #17132b;
-  --surface-2: #1e1938;
-  --line: #2c2650;
-  --fg: #f1eeff;
-  --fg-muted: #a59fc4;
+  --bg: #0a0816;
+  --surface: #171330;
+  --surface-2: #221c42;
+  --line: #3b346a;
+  --fg: #f7f5ff;
+  --fg-muted: #bfb9dd;
 }
 
 @theme inline {

@@ -1,0 +1,39 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_briefs",
+  "info": {
+    "singularName": "cb-campaign-brief",
+    "pluralName": "cb-campaign-briefs",
+    "displayName": "CampBoard \u00b7 Campaign brief revision",
+    "description": "Immutable brief revisions; offers and assignments keep the exact one they were made on."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaign": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-campaign"
+    },
+    "revisionKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "revisionNumber": {
+      "type": "integer",
+      "required": true
+    },
+    "brief": {
+      "type": "json"
+    },
+    "author": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

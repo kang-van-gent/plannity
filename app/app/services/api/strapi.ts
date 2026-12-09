@@ -6,6 +6,7 @@
 
 import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
+import { createStrapiCampboard } from './campboard-strapi'
 import { sniffFile } from '~/utils/images'
 
 type Row = Record<string, unknown> & { id?: number | string; documentId?: string }
@@ -369,6 +370,9 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
     feedback: {
       submit: ({ contentId, ...rest }) => call<void>(`${BFF}/feedbacks`, { method: 'POST', body: { data: { ...rest, content: contentId } } }),
     },
+
+    // CampBoard (server/src/api/campboard). The server answers 501 NOT_IMPLEMENTED unless CAMPBOARD_ENABLED=true.
+    campboard: createStrapiCampboard(data, BFF),
 
     team: {
       get: (brandId) => data<TeamSummary>(`${BFF}/brands/${brandId}/team`),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, ClipboardList, Coins, Gem, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, WandSparkles } from '@lucide/vue'
+import { Briefcase, CalendarDays, ClipboardList, Coins, Gem, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -8,7 +8,8 @@ const route = useRoute()
 const notify = useNotify()
 const features = useFeatures()
 const myTasks = useMyTasks()
-onMounted(() => { myTasks.load() })
+const cb = useCampboard()
+onMounted(() => { myTasks.load(); cb.load() })
 const items = computed(() => ([
   { to: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, exact: true, section: 'workspace' },
   { to: '/app/brands', label: t('nav.brands'), icon: Store, section: 'workspace' },
@@ -18,6 +19,15 @@ const items = computed(() => ([
   { to: '/app/media', label: t('nav.media'), icon: Images, section: 'content' },
   { to: '/app/calendar', label: t('nav.calendar'), icon: CalendarDays, section: 'content' },
   { to: '/app/promote', label: t('nav.promote'), icon: Megaphone, section: 'content' },
+  // CampBoard: hidden entirely while its flag is off (not shown as "soon").
+  ...(features.campboard ? [
+    { to: '/app/campboard', label: t('cb.nav.board'), icon: Tickets, section: 'campboard' },
+    { to: '/app/campaigns', label: t('cb.nav.campaigns'), icon: Briefcase, also: '/app/assignments', section: 'campboard' },
+    ...(cb.isCreator.value ? [
+      { to: '/app/creator/earnings', label: t('cb.nav.earnings'), icon: Wallet, also: '/app/creator/external-jobs', section: 'campboard' },
+      { to: '/app/creator/profile', label: t('cb.nav.profile'), icon: UserRound, section: 'campboard' },
+    ] : []),
+  ] : []),
   { to: '/app/plan', label: t('nav.plan'), icon: Gem, section: 'account' },
   { to: '/app/credits', label: t('nav.credits'), icon: Coins, section: 'account' },
   { to: '/app/settings', label: t('nav.settings'), icon: Settings, section: 'account' },

@@ -12,6 +12,8 @@ test('permission matrix matches the spec', () => {
     'contentImage.upload': [1, 1, 1, 0], 'contentImage.delete': [1, 1, 1, 0], 'contentImage.read': [1, 1, 1, 1], 'calendar.read': [1, 1, 1, 1],
     'media.read': [1, 1, 1, 1], 'media.upload': [1, 1, 1, 0], 'media.update': [1, 1, 1, 0], 'media.delete': [1, 1, 1, 0],
     'media.purge': [1, 1, 0, 0], 'media.usage': [1, 1, 0, 0],
+    'campaign.read': [1, 1, 1, 1], 'campaign.manage': [1, 1, 1, 0], 'campaign.review': [1, 1, 1, 0],
+    'campaign.payment_report': [1, 1, 0, 0], 'campaign.finance.read': [1, 1, 0, 0],
   };
   for (const [perm, flags] of Object.entries(rows)) {
     p.BRAND_ROLES.forEach((role, i) => assert.equal(p.roleCan(role, perm), Boolean(flags[i]), `${role} ${perm}`));

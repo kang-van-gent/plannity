@@ -134,7 +134,7 @@ async function requestDeletion() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl">
+  <div class="w-full">
     <UiPageHeader :title="t('nav.settings')" :subtitle="t('settings.subtitle')" />
 
     <section v-anim class="card card-pad space-y-4">
@@ -177,6 +177,9 @@ async function requestDeletion() {
       </div>
       <div class="flex justify-end"><button type="button" class="btn-primary max-sm:w-full" :disabled="savingProfile" @click="saveProfile">{{ savingProfile ? t('common.saving') : t('common.save') }}</button></div>
     </section>
+
+    <!-- CampBoard account types (hidden while the feature is off) -->
+    <CbAccountTypes class="mt-5" />
 
     <!-- Password -->
     <section v-anim class="card card-pad mt-5 space-y-4">

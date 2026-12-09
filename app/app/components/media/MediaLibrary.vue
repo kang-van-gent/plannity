@@ -121,7 +121,15 @@ const sourceOptions = computed(() => [
   { value: '' as const, label: `${t('media.filters.source')}: ${t('media.filters.all')}` },
   ...(['native', 'drive', 'dropbox', 'published'] as const).map((k) => ({ value: k, label: t(`media.filters.${k}`) })),
 ])
+// In the phone filter panel each field is labelled, so "all" drops its "Type: " prefix.
+const plainAll = <T,>(o: { value: T; label: string }[]) => [{ ...o[0]!, label: t('media.filters.all') }, ...o.slice(1)]
 const search = ref('')
+const mediaChips = computed(() => [
+  platform.value && { key: 'platform', label: platform.value === 'untagged' ? t('media.untagged') : PLATFORM_META[platform.value].label },
+  kind.value && { key: 'kind', label: kindOptions.value.find((o) => o.value === kind.value)?.label ?? kind.value },
+  source.value && { key: 'source', label: sourceOptions.value.find((o) => o.value === source.value)?.label ?? source.value },
+].filter(Boolean) as { key: string; label: string }[])
+function removeMediaChip(k: string) { if (k === 'platform') platform.value = null; if (k === 'kind') kind.value = ''; if (k === 'source') source.value = '' }
 const searchQ = ref('')
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(search, (v) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { searchQ.value = v.trim() }, 300) })
@@ -477,29 +485,29 @@ function onRemoved(assetId: string) {
     </div>
 
     <!-- Toolbar -->
-    <div v-anim class="mb-4 flex flex-wrap items-center gap-2">
-      <div class="segmented" role="group">
-        <button type="button" :aria-pressed="view === 'ready'" data-test="view-library" @click="view = 'ready'"><Images class="mr-1.5 inline size-4" />{{ t('media.library') }}</button>
-        <button type="button" :aria-pressed="view === 'trashed'" data-test="view-trash" @click="view = 'trashed'"><Trash2 class="mr-1.5 inline size-4" />{{ t('media.trash') }}</button>
-      </div>
-      <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('media.platforms')">
-        <button type="button" class="chip border py-1.5 transition" :class="!platform ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="!platform" @click="platform = null">{{ t('activity.filters.all') }}</button>
-        <button v-for="p in MEDIA_PLATFORMS" :key="p" type="button" class="chip gap-1.5 border py-1.5 transition" :class="platform === p ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="platform === p" :data-filter="p" @click="platform = platform === p ? null : p">
-          <UiPlatformBadge :platform="p" size="xs" />{{ PLATFORM_META[p].label }}
-        </button>
-        <button type="button" class="chip border py-1.5 transition" :class="platform === 'untagged' ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="platform === 'untagged'" @click="platform = platform === 'untagged' ? null : 'untagged'">
-          <Ban class="size-3" />{{ t('media.untagged') }}
-        </button>
-      </div>
-      <div class="flex flex-wrap gap-1.5">
-        <UiSelect v-model="kind" :options="kindOptions" size="pill" :active="!!kind" :aria-label="t('media.filters.type')" data-test="filter-kind" />
-        <UiSelect v-model="source" :options="sourceOptions" size="pill" :active="!!source" :aria-label="t('media.filters.source')" data-test="filter-source" />
-      </div>
-      <label class="relative ml-auto w-full sm:w-56">
-        <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-        <input v-model="search" type="search" class="input pl-9" :placeholder="t('media.search')" :aria-label="t('media.search')" data-test="search">
-      </label>
-    </div>
+    <UiFilterBar v-model:search="search" :search-placeholder="t('media.search')" :active-count="mediaChips.length" :chips="mediaChips" @clear="platform = null; kind = ''; source = ''" @remove="removeMediaChip">
+      <template #lead>
+        <div class="segmented shrink-0" role="group">
+          <button type="button" :aria-pressed="view === 'ready'" :aria-label="t('media.library')" data-test="view-library" @click="view = 'ready'"><Images class="inline size-4 sm:mr-1.5" /><span class="max-sm:hidden">{{ t('media.library') }}</span></button>
+          <button type="button" :aria-pressed="view === 'trashed'" :aria-label="t('media.trash')" data-test="view-trash" @click="view = 'trashed'"><Trash2 class="inline size-4 sm:mr-1.5" /><span class="max-sm:hidden">{{ t('media.trash') }}</span></button>
+        </div>
+      </template>
+      <template #filters="{ mobile }">
+        <UiFilterField :label="t('media.platforms')" :mobile="mobile">
+          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('media.platforms')">
+            <button type="button" class="chip border py-1.5 transition" :class="!platform ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="!platform" @click="platform = null">{{ t('activity.filters.all') }}</button>
+            <button v-for="p in MEDIA_PLATFORMS" :key="p" type="button" class="chip gap-1.5 border py-1.5 transition" :class="platform === p ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="platform === p" :data-filter="p" @click="platform = platform === p ? null : p">
+              <UiPlatformBadge :platform="p" size="xs" />{{ PLATFORM_META[p].label }}
+            </button>
+            <button type="button" class="chip border py-1.5 transition" :class="platform === 'untagged' ? 'border-brand-500 bg-brand-500/10 text-fg' : 'border-line text-muted hover:bg-surface-2'" :aria-pressed="platform === 'untagged'" @click="platform = platform === 'untagged' ? null : 'untagged'">
+              <Ban class="size-3" />{{ t('media.untagged') }}
+            </button>
+          </div>
+        </UiFilterField>
+        <UiFilterField :label="t('media.filters.type')" :mobile="mobile"><UiSelect v-model="kind" :options="mobile ? plainAll(kindOptions) : kindOptions" :size="mobile ? 'md' : 'pill'" :active="!!kind" :aria-label="t('media.filters.type')" data-test="filter-kind" /></UiFilterField>
+        <UiFilterField :label="t('media.filters.source')" :mobile="mobile"><UiSelect v-model="source" :options="mobile ? plainAll(sourceOptions) : sourceOptions" :size="mobile ? 'md' : 'pill'" :active="!!source" :aria-label="t('media.filters.source')" data-test="filter-source" /></UiFilterField>
+      </template>
+    </UiFilterBar>
 
     <!-- Folders + files. One piece per folder/filter: it fades out, and the next one slides in once loaded. -->
     <div class="relative min-h-[18rem]" data-test="drop-zone">

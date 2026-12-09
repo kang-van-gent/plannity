@@ -1,0 +1,82 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_external_jobs",
+  "info": {
+    "singularName": "cb-external-job",
+    "pluralName": "cb-external-jobs",
+    "displayName": "CampBoard \u00b7 Creator external job",
+    "description": "Private, self-reported work from outside CampBoard. Never listed or verified."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "clientName": {
+      "type": "string",
+      "required": true
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "platform": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "grossSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "withholdingSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "giftValueSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "startDate": {
+      "type": "date"
+    },
+    "dueDate": {
+      "type": "date"
+    },
+    "deliverables": {
+      "type": "text"
+    },
+    "postUrl": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "text"
+    },
+    "payments": {
+      "type": "json"
+    },
+    "expenses": {
+      "type": "json"
+    },
+    "deliveredAt": {
+      "type": "datetime"
+    },
+    "archivedAt": {
+      "type": "datetime"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

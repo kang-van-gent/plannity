@@ -14,10 +14,12 @@ export type Permission =
   | 'contentImage.read' | 'contentImage.upload' | 'contentImage.replace' | 'contentImage.delete'
   | 'calendar.read'
   | 'media.read' | 'media.upload' | 'media.update' | 'media.delete' | 'media.purge' | 'media.usage'
+  // CampBoard (campboard spec §15). Spending the owner's credits is separate: only the billing owner publishes.
+  | 'campaign.read' | 'campaign.manage' | 'campaign.review' | 'campaign.payment_report' | 'campaign.finance.read'
 
-const READ: Permission[] = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read']
-const EDIT: Permission[] = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete', 'media.upload', 'media.update', 'media.delete']
-const MANAGE: Permission[] = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove', 'media.purge', 'media.usage']
+const READ: Permission[] = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read', 'campaign.read']
+const EDIT: Permission[] = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete', 'media.upload', 'media.update', 'media.delete', 'campaign.manage', 'campaign.review']
+const MANAGE: Permission[] = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove', 'media.purge', 'media.usage', 'campaign.payment_report', 'campaign.finance.read']
 
 const MATRIX: Record<BrandRole, ReadonlySet<Permission>> = {
   owner: new Set([...READ, ...EDIT, ...MANAGE, 'brand.delete']),

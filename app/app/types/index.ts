@@ -787,7 +787,7 @@ export interface LedgerEntry {
   deltaAvailable: number
   deltaReserved: number
   availableAfter: number
-  refType: 'job' | 'item' | 'payment' | null
+  refType: 'job' | 'item' | 'payment' | 'campaign' | null
   refId: string | null
   createdAt: ISODateTime
 }

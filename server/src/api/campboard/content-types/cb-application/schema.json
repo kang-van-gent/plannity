@@ -1,0 +1,72 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_applications",
+  "info": {
+    "singularName": "cb-application",
+    "pluralName": "cb-applications",
+    "displayName": "CampBoard \u00b7 Campaign application",
+    "description": "One per campaign and creator."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaign": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-campaign"
+    },
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.cb-creator-profile"
+    },
+    "appKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "briefRevision": {
+      "type": "integer",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "APPLIED",
+        "SHORTLISTED",
+        "OFFERED",
+        "ACCEPTED",
+        "REJECTED",
+        "WITHDRAWN",
+        "OFFER_EXPIRED"
+      ],
+      "required": true,
+      "default": "APPLIED"
+    },
+    "pitch": {
+      "type": "text",
+      "maxLength": 1500
+    },
+    "selectedSocialIds": {
+      "type": "json"
+    },
+    "submittedAt": {
+      "type": "datetime"
+    },
+    "feeSnapshotCredits": {
+      "type": "integer",
+      "default": 0
+    },
+    "assignmentId": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

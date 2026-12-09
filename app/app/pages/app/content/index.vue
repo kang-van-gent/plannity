@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Download, FileUp, LayoutGrid, Library, List, Plus, Search, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Download, FileUp, LayoutGrid, Library, List, Plus } from '@lucide/vue'
 import type { ContentFormModel, ContentQuery } from '~/types'
 import { CONTENT_STATUSES, PLATFORMS } from '~/types'
 import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const features = useFeatures()
-const { t } = useLocale()
+const { t, locale } = useLocale()
 const opt = useSelectOptions()
 const sortOptions = computed(() => [{ value: 'updated' as const, label: t('content.sortUpdated') }, { value: 'date' as const, label: t('content.sortDate') }])
 useSeoMeta({ title: () => t('nav.library') })
@@ -29,6 +29,19 @@ const query = computed<ContentQuery>(() => ({
 const q = useQuery(() => api.contents.list(query.value), { watch: [query] })
 const pillars = computed(() => Array.from(new Set(brands.active.value.flatMap((b) => b.profile.pillars))).sort())
 const activeFilters = computed(() => [filters.search, filters.platform, filters.pillar, filters.status, filters.from, filters.to].filter(Boolean).length)
+const statusOptions = computed(() => [...opt.withAll(t('content.allStatuses'), opt.statuses.value), { value: 'unscheduled', label: t('content.unscheduled'), color: '#CBD5E1' }])
+// Filters other than the search box (search shows in its own field).
+const filterCount = computed(() => [filters.platform, filters.pillar, filters.status, filters.from || filters.to].filter(Boolean).length)
+const chips = computed(() => [
+  filters.platform && { key: 'platform', label: opt.platforms.value.find((o) => o.value === filters.platform)?.label ?? filters.platform },
+  filters.pillar && { key: 'pillar', label: filters.pillar },
+  filters.status && { key: 'status', label: statusOptions.value.find((o) => o.value === filters.status)?.label ?? filters.status },
+  (filters.from || filters.to) && { key: 'dates', label: `${filters.from ? formatDate(filters.from, locale.value, { day: 'numeric', month: 'short' }) : '…'} – ${filters.to ? formatDate(filters.to, locale.value, { day: 'numeric', month: 'short' }) : '…'}` },
+].filter(Boolean) as { key: string; label: string }[])
+function removeChip(k: string) {
+  if (k === 'dates') { filters.from = ''; filters.to = '' } else (filters as Record<string, unknown>)[k] = ''
+}
+function clearFilterFields() { Object.assign(filters, { platform: '', pillar: '', status: '', from: '', to: '', page: 1 }) }
 function clearFilters() { Object.assign(filters, { search: '', platform: '', pillar: '', status: '', from: '', to: '', page: 1 }); debounced.value = '' }
 
 // Export (UTF-8 BOM CSV with formula-injection protection, spec §10).
@@ -97,31 +110,26 @@ async function create() {
       <button type="button" class="btn-primary" :disabled="!creatableBrands.length" @click="openCreate"><Plus class="size-4" />{{ t('content.newManual') }}</button>
     </UiPageHeader>
 
-    <div v-anim class="mb-5 sm:rounded-3xl sm:border sm:border-line sm:bg-surface sm:p-4 sm:shadow-soft">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="relative min-w-0 flex-1 basis-full sm:basis-[14rem]">
-          <Search class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />
-          <input v-model="filters.search" type="search" class="input pl-10 max-sm:rounded-full max-sm:bg-surface max-sm:shadow-soft" :placeholder="t('content.searchPh')" :aria-label="t('common.search')">
-        </div>
-        <div class="h-scroll w-full sm:contents">
-          <UiSelect v-model="filters.platform" size="pill" :active="!!filters.platform" :aria-label="t('content.fields.platform')" :options="opt.withAll(t('content.allPlatforms'), opt.platforms.value)" />
-          <UiSelect v-model="filters.pillar" size="pill" :active="!!filters.pillar" :aria-label="t('content.fields.pillar')" :options="opt.withAll(t('content.allPillars'), pillars.map((p) => ({ value: p, label: p })))" />
-          <UiSelect v-model="filters.status" size="pill" :active="!!filters.status" :aria-label="t('content.fields.status')"
-            :options="[...opt.withAll(t('content.allStatuses'), opt.statuses.value), { value: 'unscheduled', label: t('content.unscheduled'), color: '#CBD5E1' }]" />
-          <UiSelect v-model="filters.sort" class="sm:hidden" size="pill" :aria-label="t('content.sort')" :options="sortOptions" />
-        </div>
-      </div>
-      <div class="mt-2 flex flex-wrap items-center gap-2">
-        <label class="flex items-center gap-2 text-xs font-semibold text-muted">{{ t('generate.from') }}<UiDatePicker v-model="filters.from" size="pill" :aria-label="t('generate.from')" /></label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-muted">{{ t('generate.to') }}<UiDatePicker v-model="filters.to" size="pill" :min="filters.from || undefined" :aria-label="t('generate.to')" /></label>
-        <UiSelect v-model="filters.sort" class="hidden sm:block" size="sm" :aria-label="t('content.sort')" :options="sortOptions" />
-        <button v-if="activeFilters" type="button" class="btn-ghost btn-sm" @click="clearFilters"><X class="size-3.5" />{{ t('content.clearFilters', { n: activeFilters }) }}</button>
-        <div class="segmented ml-auto">
+    <UiFilterBar v-model:search="filters.search" card :search-placeholder="t('content.searchPh')" :active-count="filterCount" :chips="chips" :result-count="q.data.value?.meta.total ?? null" @clear="clearFilterFields" @remove="removeChip">
+      <template #filters="{ mobile }">
+        <UiFilterField :label="t('content.fields.platform')" :mobile="mobile"><UiSelect v-model="filters.platform" :size="mobile ? 'md' : 'pill'" :active="!!filters.platform" :aria-label="t('content.fields.platform')" :options="opt.withAll(t('content.allPlatforms'), opt.platforms.value)" /></UiFilterField>
+        <UiFilterField :label="t('content.fields.pillar')" :mobile="mobile"><UiSelect v-model="filters.pillar" :size="mobile ? 'md' : 'pill'" :active="!!filters.pillar" :aria-label="t('content.fields.pillar')" :options="opt.withAll(t('content.allPillars'), pillars.map((p) => ({ value: p, label: p })))" /></UiFilterField>
+        <UiFilterField :label="t('content.fields.status')" :mobile="mobile"><UiSelect v-model="filters.status" :size="mobile ? 'md' : 'pill'" :active="!!filters.status" :aria-label="t('content.fields.status')" :options="statusOptions" /></UiFilterField>
+        <UiFilterField :label="t('filters.dates')" :mobile="mobile">
+          <div class="flex items-center gap-2" :class="mobile && 'grid grid-cols-2'">
+            <UiDatePicker v-model="filters.from" :size="mobile ? 'md' : 'pill'" :placeholder="t('generate.from')" :aria-label="t('generate.from')" />
+            <UiDatePicker v-model="filters.to" :size="mobile ? 'md' : 'pill'" :placeholder="t('generate.to')" :min="filters.from || undefined" :aria-label="t('generate.to')" />
+          </div>
+        </UiFilterField>
+        <UiFilterField :label="t('filters.sort')" :mobile="mobile"><UiSelect v-model="filters.sort" :size="mobile ? 'md' : 'pill'" :aria-label="t('content.sort')" :options="sortOptions" /></UiFilterField>
+      </template>
+      <template #extra>
+        <div class="segmented max-sm:shrink-0">
           <button v-tip="t('content.gridView')" type="button" :aria-pressed="view === 'grid'" :aria-label="t('content.gridView')" @click="view = 'grid'"><LayoutGrid class="size-4" /></button>
           <button v-tip="t('content.listView')" type="button" :aria-pressed="view === 'list'" :aria-label="t('content.listView')" @click="view = 'list'"><List class="size-4" /></button>
         </div>
-      </div>
-    </div>
+      </template>
+    </UiFilterBar>
 
     <UiErrorState v-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <!-- Skeleton while filters/page reload: cards mount once with fresh data (no stale cards dimming then swapping). -->

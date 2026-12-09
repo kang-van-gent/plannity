@@ -1,7 +1,10 @@
 import type { Messages } from './th'
+import cb from './campboard.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
+  cb,
+  filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 
   common: {
@@ -488,7 +491,7 @@ const en: Messages = {
     demoTitle: 'Demo mode', demoBody: 'In the real app the slip is checked by staff (and later automatically). Simulate the result:', demoApprove: 'Approve', demoReject: 'Reject',
   },
   nav: {
-    sections: { workspace: 'Workspace', content: 'Content', account: 'Account' },
+    sections: { workspace: 'Workspace', content: 'Content', campboard: 'CampBoard', account: 'Account' },
     comingSoon: 'Soon', lockedTitle: 'Coming soon', lockedBody: 'We’re still building this feature. It will unlock in a future update.',
     collapse: 'Collapse sidebar', expand: 'Expand sidebar',
     more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',

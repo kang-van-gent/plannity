@@ -1,0 +1,135 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_creator_profiles",
+  "info": {
+    "singularName": "cb-creator-profile",
+    "pluralName": "cb-creator-profiles",
+    "displayName": "CampBoard \u00b7 Creator profile",
+    "description": "One per user. Identity fields are set by staff review or a verification provider; raw ID data is never stored."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "userKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "displayName": {
+      "type": "string",
+      "required": true,
+      "maxLength": 60
+    },
+    "bio": {
+      "type": "text",
+      "maxLength": 600
+    },
+    "avatarUrl": {
+      "type": "string"
+    },
+    "categories": {
+      "type": "json"
+    },
+    "languages": {
+      "type": "json"
+    },
+    "region": {
+      "type": "string"
+    },
+    "portfolioLinks": {
+      "type": "json"
+    },
+    "rateFromSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "MARKETPLACE",
+        "HIDDEN"
+      ],
+      "required": true,
+      "default": "MARKETPLACE"
+    },
+    "availability": {
+      "type": "enumeration",
+      "enum": [
+        "AVAILABLE",
+        "LIMITED",
+        "UNAVAILABLE"
+      ],
+      "required": true,
+      "default": "AVAILABLE"
+    },
+    "ageConfirmed": {
+      "type": "boolean",
+      "default": false
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DRAFT",
+        "ACTIVE",
+        "SUSPENDED"
+      ],
+      "required": true,
+      "default": "DRAFT"
+    },
+    "termsAcceptedAt": {
+      "type": "datetime"
+    },
+    "identityStatus": {
+      "type": "enumeration",
+      "enum": [
+        "NOT_STARTED",
+        "PENDING",
+        "VERIFIED",
+        "REJECTED",
+        "REVOKED",
+        "EXPIRED"
+      ],
+      "required": true,
+      "default": "NOT_STARTED"
+    },
+    "identityMethod": {
+      "type": "enumeration",
+      "enum": [
+        "PROVIDER",
+        "MANUAL_REVIEW"
+      ],
+      "required": false
+    },
+    "identityVerifiedAt": {
+      "type": "datetime"
+    },
+    "identityExpiresAt": {
+      "type": "datetime"
+    },
+    "identityReasonCode": {
+      "type": "string"
+    },
+    "identityProviderRef": {
+      "type": "string",
+      "private": true
+    },
+    "identityReviewedBy": {
+      "type": "string",
+      "private": true
+    },
+    "socials": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::campboard.cb-social-account",
+      "mappedBy": "profile"
+    }
+  }
+}

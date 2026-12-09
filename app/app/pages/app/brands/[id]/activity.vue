@@ -15,7 +15,7 @@ const filter = ref<ActivityEntityType | 'all'>('all')
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl">
+  <div class="w-full">
     <UiErrorState v-if="brandQ.error.value" :error="brandQ.error.value" @retry="brandQ.refresh()" />
     <UiSkeletonList v-else-if="!brandQ.data.value || !brandQ.ready.value" :rows="3" />
     <template v-else>

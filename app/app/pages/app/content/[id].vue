@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Activity, Archive, CalendarX2, Check, Copy, CopyPlus, Download, Eye, History, Megaphone, MessageSquareHeart, RefreshCw, Rocket, Save, Sparkles } from '@lucide/vue'
+import { Activity, Archive, CalendarX2, Check, Copy, CopyPlus, Download, Eye, History, Megaphone, MessageSquareHeart, RefreshCw, Rocket, Save, Sparkles, Tickets } from '@lucide/vue'
 import { gsap } from 'gsap'
 import type { Content, ContentFormModel, ContentImage, ContentRevision, ContentStatePatch, ContentStatus, PublishDestination } from '~/types'
 import { CONTENT_STATUSES } from '~/types'
@@ -234,6 +234,7 @@ onBeforeRouteLeave(async () => {
           <button v-if="canCreate" type="button" class="btn-secondary btn-sm max-sm:rounded-full" @click="duplicate"><CopyPlus class="size-4" />{{ t('content.duplicate') }}</button>
           <button v-if="features.aiGenerate && canEdit" type="button" class="btn-secondary btn-sm max-sm:rounded-full" :disabled="regenerating" @click="regenerate"><RefreshCw class="size-4" :class="regenerating && 'animate-spin'" />{{ t('content.regenerate') }} · 1</button>
           <NuxtLink v-if="features.promote" :to="`/app/promote?content=${content.id}`" class="btn-secondary btn-sm max-sm:rounded-full"><Megaphone class="size-4" />{{ t('content.promote') }}</NuxtLink>
+          <NuxtLink v-if="features.campboard && canEdit" :to="`/app/campaigns/new?content=${content.id}`" class="btn-secondary btn-sm max-sm:rounded-full"><Tickets class="size-4" />{{ t('cb.content.createCampaign') }}</NuxtLink>
           <button v-if="canDelete" type="button" class="btn-ghost btn-sm max-sm:rounded-full text-danger" @click="archive"><Archive class="size-4" />{{ t('content.archive') }}</button>
         </div>
       </div>

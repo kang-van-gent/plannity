@@ -172,7 +172,7 @@ const initials = (s: string) => s.split(/[\s@._()\[\]-]+/).filter(Boolean).slice
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl">
+  <div class="w-full">
 
     <UiErrorState v-if="brandQ.error.value || q.error.value" :error="(brandQ.error.value ?? q.error.value)!" @retry="brandQ.refresh(); q.refresh()" />
     <UiSkeletonList v-else-if="!brandQ.data.value || !team || !q.ready.value" :rows="3" />
