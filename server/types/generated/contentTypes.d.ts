@@ -532,7 +532,7 @@ export interface ApiActivityLogActivityLog extends Struct.CollectionTypeSchema {
 export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   collectionName: 'app_settings';
   info: {
-    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) and media storage (Backblaze B2). A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
+    description: 'Integration settings managed here instead of server/.env: Social channels (Meta, TikTok), PromptPay, Slip2Go, the mail server (Brevo) media storage (Backblaze B2) and the CampBoard feature switch. A filled field overrides .env; an empty field uses .env. Saved changes apply within seconds, no restart. Secret fields are encrypted when saved (they then show as v1.\u2026): to change one, clear it and paste the new value. Secret fields need SOCIAL_TOKEN_KEY in .env (it encrypts them). Server-only settings (database, JWT, SOCIAL_TOKEN_KEY, PUBLIC_URL) stay in .env.';
     displayName: 'App settings';
     pluralName: 'app-settings';
     singularName: 'app-setting';
@@ -542,6 +542,7 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   };
   attributes: {
     brevoApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
+    campboardEnabled: Schema.Attribute.Boolean;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

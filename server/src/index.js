@@ -54,6 +54,8 @@ const PUBLIC_ACTIONS = {
   'api::blog-post.blog-post': ['find', 'findOne'],
   // SEO & analytics settings read by the public website.
   'api::site-setting.site-setting': ['find'],
+  // Whether CampBoard is switched on (App settings), so the app can show or hide it.
+  'api::campboard.campboard': ['status'],
 };
 
 async function grantPermissions(strapi, roleType, map) {

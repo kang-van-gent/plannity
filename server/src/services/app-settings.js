@@ -69,6 +69,7 @@ const MAP = {
   mediaGlobalMode: 'MEDIA_GLOBAL_MODE',
   mediaStorageAddonsEnabled: 'MEDIA_STORAGE_ADDONS_ENABLED',
   mediaAlertEmail: 'MEDIA_ALERT_EMAIL',
+  campboardEnabled: 'CAMPBOARD_ENABLED',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

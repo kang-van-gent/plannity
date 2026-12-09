@@ -40,8 +40,8 @@ export default defineNuxtConfig({
       featureAiGenerate: false,
       featurePromote: false,
       /**
-       * CampBoard & Creator Workspace. '' = on in the demo (mock) backend, off on Strapi
-       * (not built there yet). 'true' / 'false' force it.
+       * CampBoard & Creator Workspace. '' = follow Strapi (App settings → campboardEnabled;
+       * always on in the demo backend). 'true' / 'false' force it, e.g. for local testing.
        */
       featureCampboard: '',
       /** Post images (must match the backend's CONTENT_IMAGE_MAX_MB / CONTENT_IMAGE_MAX_COUNT). */

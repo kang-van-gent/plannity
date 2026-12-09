@@ -7,6 +7,8 @@ const r = (method, path, handler) => ({ method, path: `/campboard${path}`, handl
 
 module.exports = {
   routes: [
+    // Public: is CampBoard switched on (App settings → campboardEnabled)? The app shows or hides its menu from this.
+    { method: 'GET', path: '/campboard/status', handler: 'campboard.status', config: { auth: false } },
     r('GET', '/prefs', 'prefs'),
     r('PATCH', '/prefs', 'updatePrefs'),
 
