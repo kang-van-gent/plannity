@@ -16,7 +16,20 @@ export function setJwtCookie(event: H3Event, jwt: string, refreshToken?: string 
   if (refreshToken) setCookie(event, REFRESH_COOKIE, refreshToken, { ...COOKIE, maxAge: 60 * 60 * 24 * 30 })
 }
 
+/**
+ * Staff console session (01-super-admin-panel.md): proof of a recent authenticator code, issued by
+ * Strapi after MFA. HttpOnly, sent to Strapi only on admin/* calls, 30 minutes like the token itself.
+ */
+export const STAFF_COOKIE = 'plannity_staff'
+export function setStaffCookie(event: H3Event, token: string, maxAge: number) {
+  setCookie(event, STAFF_COOKIE, token, { ...COOKIE, sameSite: 'strict', maxAge })
+}
+export function clearStaffCookie(event: H3Event) {
+  deleteCookie(event, STAFF_COOKIE, { path: '/' })
+}
+
 export function clearSessionCookies(event: H3Event) {
+  clearStaffCookie(event)
   deleteCookie(event, JWT_COOKIE, { path: '/' })
   deleteCookie(event, REFRESH_COOKIE, { path: '/' })
   deleteCookie(event, 'plannity-session', { path: '/' })

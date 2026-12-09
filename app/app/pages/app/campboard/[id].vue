@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Clock, Hourglass, Send, Settings2, Undo2, Users } from '@lucide/vue'
+import { ArrowRight, Clock, Flag, Hourglass, Send, Settings2, Undo2, Users } from '@lucide/vue'
 import type { Application } from '~/types/campboard'
 
 // Listing detail: marketplace-safe brief, my eligibility, apply, and my application/offer.
@@ -20,6 +20,7 @@ const c = computed(() => q.data.value)
 const mine = computed<Application | null>(() => (apps.data.value ?? []).find((a) => a.campaignId === id.value) ?? null)
 const offer = computed(() => (mine.value?.status === 'OFFERED' && mine.value.offer?.status === 'PENDING' ? mine.value.offer : null))
 const applyOpen = ref(false)
+const reportOpen = ref(false)
 const busy = ref(false)
 
 function refreshAll() { q.refresh({ silent: true }); el.refresh({ silent: true }); apps.refresh({ silent: true }) }
@@ -136,9 +137,11 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
             </template>
           </section>
           <p class="px-1 text-xs text-muted">{{ t('cb.board.disclaimer') }}</p>
+          <button v-if="!c.isOwnBrand" type="button" class="btn-ghost btn-sm w-full text-muted" @click="reportOpen = true"><Flag class="size-4" />{{ t('feedback.report') }}</button>
         </aside>
       </div>
 
+      <AppFeedbackPanel :open="reportOpen" :campaign-id="c.id" initial-type="CAMPAIGN_ISSUE" @close="reportOpen = false" />
       <CbApplyPanel v-if="el.data.value" :open="applyOpen" :campaign="c" :eligibility="el.data.value" :profile="profile.data.value ?? null" @close="applyOpen = false" @applied="applyOpen = false; refreshAll()" />
     </template>
   </div>

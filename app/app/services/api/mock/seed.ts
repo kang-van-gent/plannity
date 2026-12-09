@@ -2,6 +2,7 @@
 // brand/content only in development). Dates are relative to "today" in
 // Asia/Bangkok so the calendar always looks alive.
 
+import type { FeedbackReply, FeedbackStatus, FeedbackType } from '~/types/support'
 import type { ActivityEntry, Brand, BrandRole, Content, ContentFormat, GenerationItem, GenerationJob, Holiday, InvitationStatus, LedgerEntry, LedgerType, PaymentOrder, PlanKey, Platform, PositionKey, PromotionInquiry, Task, TaskEvent, User, PublishDestination, SocialConnection } from '~/types'
 import { addDays, todayISO } from '~/utils/date'
 import { mockGenerate, rng } from './llm'
@@ -106,7 +107,10 @@ export interface MockDB {
   paymentEvents: string[]
   holidays: (Holiday & { ownerId: string | null })[]
   inquiries: Owned<PromotionInquiry>[]
-  feedback: Owned<{ id: string; contentId: string | null; rating: number; comment: string; createdAt: string }>[]
+  feedback: Owned<{ id: string; contentId: string | null; rating: number | null; comment: string; createdAt: string
+    // Support tickets (01-super-admin-panel.md). Older demo rows have none of these: they read as GENERAL / NEW.
+    type?: FeedbackType; subject?: string | null; description?: string | null; status?: FeedbackStatus; route?: string | null; campaignId?: string | null; lastActivityAt?: string
+    replies?: FeedbackReply[] }>[]
   idempotency: Record<string, string>
   loginAttempts: Record<string, number[]>
   seq: number

@@ -1,8 +1,10 @@
 // Thai is the default locale and the source of truth for message keys.
 import cb from './campboard.th'
+import adm from './admin.th'
 
 const th = {
   cb,
+  adm,
   filters: { title: 'ตัวกรอง', open: 'ตัวกรอง ({n} ที่ใช้อยู่)', clearAll: 'ล้างทั้งหมด', clearN: 'ล้างตัวกรอง ({n})', removeOne: 'เอาตัวกรอง {label} ออก', done: 'เสร็จ', showResults: 'ดู {n} รายการ', sort: 'เรียงตาม', platform: 'แพลตฟอร์ม', status: 'สถานะ', dates: 'ช่วงวันที่' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -875,6 +877,17 @@ const th = {
     title: 'ส่งความคิดเห็น', subtitle: 'ช่วยให้ Plannity ดีขึ้นสำหรับทุกคน', rating: 'ความพึงพอใจ', ratingRequired: 'เลือกคะแนนก่อนส่ง',
     comment: 'ความคิดเห็นเพิ่มเติม', commentPh: 'อะไรที่ชอบ หรืออยากให้ปรับปรุง', send: 'ส่งความคิดเห็น', thanks: 'ขอบคุณสำหรับความคิดเห็น!',
     thanksBody: 'ทีมงานอ่านทุกข้อความ',
+    typeLabel: 'เรื่องอะไร',
+    types: { BUG: 'แจ้งปัญหา', FEATURE: 'เสนอไอเดีย', SUPPORT: 'ขอความช่วยเหลือ', GENERAL: 'ให้คะแนน / ความเห็นทั่วไป', CAMPAIGN_ISSUE: 'รายงานแคมเปญ' },
+    typeHints: { BUG: 'มีบางอย่างทำงานผิดปกติ', FEATURE: 'อยากให้ Plannity ทำอะไรได้เพิ่ม', SUPPORT: 'ติดขัด ไม่แน่ใจวิธีใช้ หรือเรื่องบัญชี', GENERAL: 'บอกเราว่าชอบอะไร หรืออยากให้ปรับอะไร', CAMPAIGN_ISSUE: 'ประกาศนี้ไม่เหมาะสม ทำให้เข้าใจผิด หรือผิดนโยบาย' },
+    subject: 'หัวข้อ', subjectPh: 'สรุปสั้น ๆ', description: 'รายละเอียด', descriptionShort: 'เขียนเพิ่มอีกนิด (อย่างน้อย 5 ตัวอักษร)',
+    descriptionPh: { BUG: 'เกิดอะไรขึ้น และคาดว่าควรเป็นอย่างไร', FEATURE: 'อยากให้ทำอะไรได้ และจะช่วยงานคุณอย่างไร', SUPPORT: 'เล่าสิ่งที่ต้องการทำและติดตรงไหน', GENERAL: 'อะไรที่ชอบ หรืออยากให้ปรับปรุง', CAMPAIGN_ISSUE: 'อะไรในประกาศนี้ที่ไม่ถูกต้อง' },
+    ratingOptional: 'ความพึงพอใจ (ไม่บังคับ)', contextNote: 'เราแนบเฉพาะหน้าที่คุณเปิดอยู่ ไม่มีข้อมูลส่วนตัว รหัสผ่าน หรือคุกกี้',
+    sent: 'ส่งเรียบร้อย', sentBody: 'ติดตามคำตอบได้ที่ "คำขอของฉัน"', view: 'ดู', myRequests: 'คำขอของฉัน', myRequestsSub: 'ฟีดแบ็กและคำขอช่วยเหลือที่คุณส่ง พร้อมคำตอบจากทีมงาน',
+    newRequest: 'ส่งเรื่องใหม่', empty: 'ยังไม่มีคำขอ', emptyBody: 'แจ้งปัญหา เสนอไอเดีย หรือขอความช่วยเหลือได้ตลอด',
+    status: { NEW: 'ได้รับแล้ว', TRIAGED: 'คัดกรองแล้ว', IN_PROGRESS: 'กำลังดำเนินการ', WAITING_USER: 'รอคำตอบจากคุณ', RESOLVED: 'แก้ไขแล้ว', CLOSED: 'ปิดแล้ว' },
+    you: 'คุณ', team: 'ทีม Plannity', reply: 'ตอบกลับ', replyPh: 'เขียนข้อความถึงทีมงาน…', replied: 'ส่งข้อความแล้ว', closedNote: 'คำขอนี้ปิดแล้ว ถ้ายังต้องการความช่วยเหลือ ส่งเรื่องใหม่ได้เลย',
+    updatedAt: 'อัปเดตล่าสุด {date}', back: 'คำขอของฉัน', noTitle: '(ไม่มีหัวข้อ)', report: 'รายงานแคมเปญนี้', reportSubtitle: 'ทีมงานจะตรวจสอบ ประกาศอาจถูกซ่อนระหว่างตรวจ งานที่ทำอยู่ไม่ได้รับผลกระทบ',
   },
 
   settings: {

@@ -13,6 +13,13 @@ export default defineEventHandler(async (event): Promise<unknown> => {
   const headers: Record<string, string> = { accept: 'application/json', ...traceHeaders(event) }
   const jwt = await accessToken(event)
   if (jwt) headers.authorization = `Bearer ${jwt}`
+  // Staff console: the MFA session cookie travels only with admin/* calls, never to other routes.
+  const isAdmin = path.startsWith('admin/')
+  if (isAdmin) {
+    const staff = getCookie(event, STAFF_COOKIE)
+    if (staff) headers['x-staff-session'] = staff
+    if (path === 'admin/session/lock') clearStaffCookie(event)
+  }
   const idem = getHeader(event, 'idempotency-key')
   if (idem) headers['idempotency-key'] = idem
 
@@ -47,6 +54,18 @@ export default defineEventHandler(async (event): Promise<unknown> => {
       if (fresh) { headers.authorization = `Bearer ${fresh}`; res = await send() }
     }
     setResponseStatus(event, res.status)
+    // MFA confirm / unlock return a staff session: keep it in the HttpOnly cookie, never hand it to page JS.
+    if (isAdmin && res.status < 300) {
+      const d = (res._data as { data?: { staffSession?: string; expiresIn?: number } } | undefined)?.data
+      if (d?.staffSession) {
+        setStaffCookie(event, d.staffSession, d.expiresIn ?? 1800)
+        delete d.staffSession
+      }
+    }
+    if (isAdmin && res.status === 401) {
+      const code = (res._data as { error?: { code?: string } } | undefined)?.error?.code
+      if (code === 'STAFF_LOCKED') clearStaffCookie(event)
+    }
     for (const h of ['content-type', 'content-disposition', 'cache-control']) {
       const v = res.headers.get(h)
       if (v) setHeader(event, h, v)

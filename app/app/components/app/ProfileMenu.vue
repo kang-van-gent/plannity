@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { LogOut, Settings } from '@lucide/vue'
+import { LogOut, MessageSquareHeart, Settings, ShieldCheck } from '@lucide/vue'
 import { gsap } from 'gsap'
+
+// Staff console link: only when the server says this account is platform staff (404 otherwise).
+const adminState = useAdmin()
+const staff = computed(() => Boolean(adminState.me.value))
+onMounted(() => { adminState.loadMe().catch(() => {}) })
 
 const { user, logout } = useSession()
 const { t } = useLocale()
@@ -44,6 +49,8 @@ async function signOut() {
       </div>
       <div class="my-1 border-t border-line" />
       <NuxtLink to="/app/settings" class="flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold hover:bg-surface-2" @click="open = false"><Settings class="size-4" />{{ t('nav.settings') }}</NuxtLink>
+      <NuxtLink to="/app/feedback" class="flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold hover:bg-surface-2" @click="open = false"><MessageSquareHeart class="size-4" />{{ t('feedback.myRequests') }}</NuxtLink>
+      <NuxtLink v-if="staff" to="/admin" class="flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold text-brand-600 hover:bg-surface-2 dark:text-brand-300" @click="open = false"><ShieldCheck class="size-4" />{{ t('adm.shell.staffLink') }}</NuxtLink>
       <button type="button" class="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-semibold text-danger hover:bg-danger/10" @click="signOut"><LogOut class="size-4" />{{ t('auth.logout') }}</button>
     </div>
   </div>

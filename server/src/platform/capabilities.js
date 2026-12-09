@@ -1,0 +1,43 @@
+'use strict';
+
+/**
+ * Module capability flags (00-shared-integration-contract.md §4). Every flag is off unless
+ * its env value is exactly 'true'; App settings writes these env values on save. Feature
+ * branches read their own flag here instead of editing shared layout/navigation.
+ */
+
+const FLAGS = Object.freeze({
+  platform_admin_enabled: 'PLATFORM_ADMIN_ENABLED',
+  rewards_enabled: 'REWARDS_ENABLED',
+  reward_referrals_enabled: 'REWARD_REFERRALS_ENABLED',
+  reward_checkin_enabled: 'REWARD_CHECKIN_ENABLED',
+  reward_capacity_enabled: 'REWARD_CAPACITY_ENABLED',
+  notifications_enabled: 'NOTIFICATIONS_ENABLED',
+  notification_email_enabled: 'NOTIFICATION_EMAIL_ENABLED',
+  realtime_enabled: 'REALTIME_ENABLED',
+  chat_enabled: 'CHAT_ENABLED',
+  chat_attachments_enabled: 'CHAT_ATTACHMENTS_ENABLED',
+});
+
+const flag = (name, env = process.env) => {
+  const key = FLAGS[name];
+  if (!key) throw new Error(`Unknown feature flag ${name}`);
+  return env[key] === 'true';
+};
+
+/** A module is available only when its code is installed (registered) AND its flag is on. */
+const installed = new Set(['admin']);
+const registerModule = (key) => installed.add(key);
+
+function getModuleCapabilities(env = process.env) {
+  const on = (mod, name) => installed.has(mod) && flag(name, env);
+  return {
+    admin: on('admin', 'platform_admin_enabled'),
+    rewards: on('rewards', 'rewards_enabled'),
+    notifications: on('notifications', 'notifications_enabled'),
+    realtime: on('realtime', 'realtime_enabled'),
+    chat: on('chat', 'chat_enabled'),
+  };
+}
+
+module.exports = { FLAGS, flag, getModuleCapabilities, registerModule };

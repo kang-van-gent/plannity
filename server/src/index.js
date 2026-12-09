@@ -13,6 +13,7 @@ const publisher = require('./services/publisher');
 const media = require('./services/media');
 const mediaControl = require('./services/media/control');
 const campboard = require('./services/campboard/bootstrap');
+const platform = require('./platform');
 
 /**
  * Actions the signed-in ("authenticated") role may call.
@@ -30,7 +31,8 @@ const AUTHENTICATED_ACTIONS = {
   'api::content-revision.content-revision': ['find', 'findOne'],
   'api::holiday.holiday': ['find', 'findOne', 'create', 'delete'],
   'api::promotion-inquiry.promotion-inquiry': ['find', 'findOne', 'create'],
-  'api::feedback.feedback': ['create'],
+  // Feedback & support: submit (legacy payloads too), own tickets and public replies.
+  'api::feedback.feedback': ['create', 'mine', 'mineOne', 'reply'],
   'api::team.team': ['get', 'invite', 'resend', 'cancel', 'updateRole', 'removeMember', 'leave', 'mine', 'acceptMine', 'declineMine', 'accept', 'decline'],
   'api::content-image.content-image': ['upload', 'reorder', 'replace', 'remove', 'download'],
   'api::publish-destination.publish-destination': ['list', 'replace', 'markPublished', 'autopost', 'tiktokCreator', 'publish', 'schedule', 'unschedule'],
@@ -47,6 +49,9 @@ const AUTHENTICATED_ACTIONS = {
   'api::media.media-reference': ['list', 'attach', 'detach', 'review', 'revision'],
   // CampBoard (plannity-campboard-spec.md). Routes answer 501 unless CAMPBOARD_ENABLED=true; every call re-checks membership.
   'api::campboard.campboard': Object.keys(require('./api/campboard/controllers/campboard')),
+  // Staff console (01-super-admin-panel.md). Reachable by signed-in users only; the controller then requires
+  // platform staff membership + MFA session + permission, and answers 404 to everyone else.
+  'api::platform.admin': Object.keys(require('./api/platform/controllers/admin')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -131,6 +136,8 @@ module.exports = {
     }
     await grantPermissions(strapi, 'authenticated', AUTHENTICATED_ACTIONS);
     await campboard.bootstrap(strapi);
+    // Shared platform foundation: event outbox dispatcher + indexes (00-shared-integration-contract.md).
+    await platform.bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

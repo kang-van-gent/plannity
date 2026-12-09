@@ -1,0 +1,96 @@
+import type admTh from './admin.th'
+
+// Staff console — English. Typed against the Thai source so a missing key fails type-checking.
+const adm: typeof admTh = {
+  nav: {
+    overview: 'Overview', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', feedback: 'Feedback',
+    billing: 'Billing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', audit: 'Audit log', staff: 'Staff',
+  },
+  shell: {
+    title: 'Staff console', lock: 'Lock', backToApp: 'Back to the app', locksAt: 'Locks at {time}', menu: 'Console menu',
+    unavailable: 'Not available yet', unavailableBody: 'This module is not installed or is switched off on this server. It appears here as soon as it is on.',
+    mockNotice: 'The staff console works with the real server only (NUXT_PUBLIC_DATA_SOURCE=strapi).', staffLink: 'Staff console', loadMore: 'Load more',
+    refresh: 'Refresh', search: 'Search', all: 'All', none: 'None', yes: 'Yes', no: 'No', userId: 'User #{id}', hours: '{n} h', saved: 'Saved',
+  },
+  role: { SUPER_ADMIN: 'Super admin', MODERATOR: 'Moderator', SUPPORT: 'Support', FINANCE_REVIEWER: 'Finance reviewer', GROWTH_MANAGER: 'Growth manager' },
+  mfa: {
+    enrollTitle: 'Set up your authenticator app', enrollBody: 'Every staff member needs a code from an authenticator app to enter the console.',
+    step1: 'Install an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password', step2: 'Add an account with the key below (or open the link on your phone)',
+    step3: 'Enter the 6-digit code the app shows', key: 'Setup key', openApp: 'Open in authenticator app', start: 'Start setup', confirm: 'Turn on', code: '6-digit code',
+    recoveryTitle: 'Save your recovery codes', recoveryBody: 'Each one replaces an app code once if you lose your phone. They are shown only now.', copy: 'Copy all', copied: 'Copied', done: 'I saved them, continue',
+    unlockTitle: 'Unlock the staff console', unlockBody: 'Enter the code from your authenticator app. The session locks itself after 30 minutes.', unlock: 'Unlock',
+    useRecovery: 'Use a recovery code instead', useCode: 'Use an app code', recoveryCode: 'Recovery code', invalid: 'That code is not right. Check the time on your phone and try again.',
+    stepUpTitle: 'Confirm it’s you', stepUpBody: 'This is a high-impact action. Enter a fresh code from your authenticator app.', stepUp: 'Confirm',
+  },
+  overview: {
+    title: 'Overview', subtitle: 'Work waiting for the team, counted from live data', pendingReviews: 'Waiting for review', oldest: 'Oldest {n} h', newFeedback: 'New feedback',
+    openTickets: 'In progress', disputes: 'Open disputes', billing: 'Payments to check', events: 'Event queue', pending: 'Pending', stuck: 'Stuck over 10 min',
+    quarantined: 'Quarantined', failed: 'Failed consumers', healthy: 'Healthy', modules: 'Modules', available: 'Available', off: 'Off', nothing: 'Nothing waiting',
+  },
+  caseType: { IDENTITY: 'Creator identity', SOCIAL: 'Social account', BUSINESS: 'Business verification', CAMPAIGN_REPORT: 'Campaign report', DISPUTE: 'Dispute', PAYMENT_EXCEPTION: 'Payment exception', CHAT_REPORT: 'Chat report' },
+  caseStatus: { OPEN: 'Open', IN_REVIEW: 'In review', NEEDS_INFORMATION: 'Needs information', ESCALATED: 'Escalated', PENDING_ACTION: 'Pending action', RESOLVED: 'Resolved', REJECTED: 'Rejected', CLOSED: 'Closed' },
+  priority: { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', URGENT: 'Urgent' },
+  reviews: {
+    title: 'Review queue', subtitle: 'Identity, business, social accounts, campaign reports, disputes and payment exceptions in one place',
+    type: 'Type', status: 'Status', open: 'Open', closed: 'Closed', assigned: 'Owner', anyone: 'Anyone', mine: 'Mine', unassigned: 'Unassigned',
+    reports: '{n} reports', empty: 'No cases here', emptyBody: 'New work arrives by itself when users send requests or reports', reconcile: 'Sync queue', reconciled: 'Queue synced',
+    cycle: 'Cycle {n}', age: 'Age',
+  },
+  case: {
+    back: 'Review queue', subject: 'Details', history: 'Decision history', noHistory: 'No decisions yet', take: 'Take this case', release: 'Release',
+    assignedYou: 'You are working on this case', assignedOther: 'User #{id} is working on this case', decision: 'Decision',
+    action: { APPROVE: 'Approve', REJECT: 'Reject', REQUEST_CHANGES: 'Request changes', ESCALATE: 'Escalate', CLOSE: 'Close without action', REOPEN: 'Reopen', HIDE_LISTING: 'Hide listing', RESTORE_LISTING: 'Restore listing', RECORD_OUTCOME: 'Record outcome' },
+    reason: 'Reason', reasonPick: 'Pick a reason',
+    reasons: { DOCS_OK: 'Documents match', DOCS_MISMATCH: 'Details don’t match', DOCS_UNREADABLE: 'Unreadable documents', NEEDS_MORE_INFO: 'More information needed', POLICY_VIOLATION: 'Policy violation', MISLEADING: 'Misleading', DUPLICATE: 'Duplicate', NO_ISSUE: 'No issue found', OTHER: 'Other' },
+    publicReason: 'Message to the user', publicReasonHint: 'The person sees this. Say what to do next.', privateNote: 'Internal note', privateNoteHint: 'Staff only',
+    confirm: 'Confirm decision', decided: 'Decision saved', notWaiting: 'This item is no longer waiting for review (the user changed or withdrew it)', unavailable: 'This server has no handler for this case type yet',
+    evidence: 'Restricted evidence', evidenceBody: 'Open only when needed. Every view is logged with your reason.', reveal: 'Reveal evidence', revealReason: 'Why do you need to see it?', empty: 'Nothing more',
+    billingHint: 'Payments are approved on the Billing page only, against the bank statement.', reportList: 'Reports from users',
+    field: {
+      kind: 'Type', displayName: 'Display name', status: 'Status', method: 'Method', profileStatus: 'Profile status', region: 'Region', user: 'User', requestedAt: 'Requested',
+      platform: 'Platform', handle: 'Handle', profileUrl: 'Profile link', challengeCode: 'Bio code', ownership: 'Ownership', followers: 'Followers (self-reported)', creator: 'Creator',
+      name: 'Name', profile: 'Business profile', owner: 'Owner', archived: 'Archived', title: 'Campaign', brand: 'Brand', lifecycle: 'Campaign status', recruitment: 'Recruitment', hidden: 'Hidden from discovery', brief: 'Brief',
+      reason: 'Reason', openedBy: 'Opened by', details: 'Details', outcome: 'Outcome', campaign: 'Campaign', assignmentId: 'Assignment', opener: 'Opened by',
+      reference: 'Reference', kindOfOrder: 'Item', credits: 'Credits', amountSatang: 'Amount', resultCode: 'Slip check', verifiedBy: 'Verified by', hasSlip: 'Slip attached', slipUploadedAt: 'Slip uploaded', hasBankFacts: 'Bank facts', createdAt: 'Created',
+      providerRef: 'Provider reference', reviewedBy: 'Reviewed by', note: 'Note', bankFacts: 'Transfer facts',
+    },
+  },
+  users: {
+    title: 'Users', subtitle: 'Search by name, username, user ID or exact email', search: 'Name, username, #id or email', status: 'Status',
+    active: 'Active', suspended: 'Suspended', unconfirmed: 'Email not confirmed', joined: 'Joined {date}', back: 'Users', memberships: 'Brand memberships', noMemberships: 'Not in any brand',
+    creator: 'Creator profile', noCreator: 'No creator profile', staff: 'Staff', counts: { contents: 'Posts', orders: 'Orders', feedback: 'Feedback' },
+    history: 'Action history', noHistory: 'No actions yet', suspend: 'Suspend account', restore: 'Restore account',
+    suspendBody: 'They are signed out on every device and can’t sign in. All their data stays.', restoreBody: 'They can sign in again as usual.',
+    reasons: { ABUSE: 'Abuse', FRAUD: 'Fraud', SPAM: 'Spam', POLICY: 'Policy violation', APPEAL: 'Appeal accepted', ERROR: 'Earlier mistake', OTHER: 'Other' },
+    reasonText: 'Reason details', reasonTextPh: 'Short, so other staff understand (at least 5 characters)', done: 'Saved',
+  },
+  brands: { title: 'Brands', subtitle: 'Safe summary only. Verification is handled in the review queue.', search: 'Brand name', verification: 'Verification', members: '{n} members', campaigns: '{n} campaigns', owner: 'Owner', archived: 'Archived' },
+  verification: { NOT_STARTED: 'Not requested', PENDING: 'Pending', VERIFIED: 'Verified', REJECTED: 'Rejected', REVOKED: 'Revoked', EXPIRED: 'Expired' },
+  campboard: { title: 'CampBoard', subtitle: 'Campaign reports and disputes. Hiding a listing never affects existing work or payment obligations.' },
+  fb: {
+    title: 'Feedback & support', subtitle: 'Bug reports, ideas, questions and campaign issues from users', type: 'Type', status: 'Status', assigned: 'Owner',
+    open: 'Not closed', search: 'Search subject or details', empty: 'No requests', back: 'Feedback', from: 'From', page: 'Sent from', context: 'References', rating: 'Rating',
+    thread: 'Conversation', noReplies: 'No replies yet', internal: 'Internal', toUser: 'Reply to user', note: 'Internal note', replyPh: 'Write a reply…', notePh: 'Staff only. The user never sees this.',
+    waitForUser: 'Wait for the user’s answer', send: 'Send', priority: 'Priority', assignMe: 'Take this', unassign: 'Release', changeStatus: 'Change status', updated: 'Updated', you: 'You', user: 'User', staff: 'Staff',
+  },
+  billing: {
+    title: 'Billing', subtitle: 'Orders the automatic slip check could not settle. Always check the bank statement first.', status: 'Status',
+    st: { awaiting_review: 'Needs review', verifying: 'Checking', paid: 'Paid', rejected: 'Rejected' }, reference: 'Reference', amount: 'Amount', slip: 'Slip', bankFacts: 'Bank facts',
+    reconcile: 'Confirm payment', reconcileBody: 'Only once you see this exact transfer on the bank statement. One transfer pays one order; a transfer already used elsewhere is refused.',
+    senderBank: 'Sender bank code', senderBankHint: 'e.g. 004 (KBank), 014 (SCB)', transRef: 'Transaction reference', transferAt: 'Transfer date & time', transferAmount: 'Transfer amount (THB)', useFacts: 'Use the facts from the attached slip check',
+    confirm: 'Confirm payment received', done: 'Payment recorded. Delivery runs automatically.', reject: 'Reject (in the review queue)', empty: 'Nothing here',
+  },
+  audit: { title: 'Audit log', subtitle: 'Every staff action. Rows can’t be edited or deleted.', action: 'Action', actor: 'By', target: 'Target', when: 'When', empty: 'No entries' },
+  staff: {
+    title: 'Staff', subtitle: 'Staff permissions are separate from every brand role', cliHint: 'The first staff member is added on the server: npm run staff -- grant <email> SUPER_ADMIN --operator <your-name>',
+    add: 'Add staff', userId: 'User ID', role: 'Role', mfa: 'MFA', on: 'On', off: 'Not set up', active: 'Active', revoked: 'Revoked', changeRole: 'Change role',
+    revoke: 'Revoke access', resetMfa: 'Reset MFA', revokeBody: 'They leave the console at once. Their normal account keeps working.', resetBody: 'They must set up an authenticator app again before entering the console.', you: 'You', permissions: 'Permissions',
+  },
+  errors: {
+    STALE_CASE: 'Someone else changed this case. It was reloaded.', STALE_SOURCE: 'The submission changed. It was reloaded.', STALE: 'This changed. It was reloaded.', SELF_REVIEW: 'You can’t decide your own case. Ask another reviewer.',
+    ASSIGNED_TO_OTHER: 'Another staff member is working on this case', LAST_SUPER_ADMIN: 'Keep at least one active super admin', TRANSFER_ALREADY_USED: 'This transfer already paid another order',
+    AMOUNT_MISMATCH: 'The transfer amount doesn’t match the order', STAFF_ACCOUNT: 'Revoke their staff access before suspending this account', FORBIDDEN: 'Your role can’t do this', SOURCE_GONE: 'This item no longer exists',
+    INVALID_TRANSITION: 'Not possible in the current state', MODULE_UNAVAILABLE: 'This module is not available yet',
+  },
+}
+export default adm

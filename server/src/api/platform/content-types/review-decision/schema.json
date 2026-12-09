@@ -1,0 +1,70 @@
+{
+  "kind": "collectionType",
+  "collectionName": "platform_review_decisions",
+  "info": {
+    "singularName": "review-decision",
+    "pluralName": "review-decisions",
+    "displayName": "Platform \u00b7 Review decision",
+    "description": "One row per staff decision on a review case (approve, reject, request changes, escalate, close, reopen). Append-only."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": true
+    }
+  },
+  "attributes": {
+    "case": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::platform.review-case"
+    },
+    "caseKey": {
+      "type": "string"
+    },
+    "action": {
+      "type": "enumeration",
+      "enum": [
+        "APPROVE",
+        "REJECT",
+        "REQUEST_CHANGES",
+        "ESCALATE",
+        "CLOSE",
+        "REOPEN",
+        "HIDE_LISTING",
+        "RESTORE_LISTING",
+        "RECORD_OUTCOME"
+      ],
+      "required": true
+    },
+    "actorUserId": {
+      "type": "string",
+      "required": true
+    },
+    "reasonCode": {
+      "type": "string",
+      "required": true
+    },
+    "publicReason": {
+      "type": "text",
+      "maxLength": 1000
+    },
+    "privateNote": {
+      "type": "text",
+      "maxLength": 2000,
+      "private": true
+    },
+    "sourceVersion": {
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "datetime",
+      "required": true
+    }
+  }
+}

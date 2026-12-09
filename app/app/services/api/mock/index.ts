@@ -4,6 +4,7 @@
 // idempotency, optimistic versions, sandbox-only payments) so the UI is
 // built against realistic behaviour. Enabled when NUXT_PUBLIC_DATA_SOURCE=mock.
 
+import type { FeedbackTicket } from '~/types/support'
 import type { ActivityChange, Brand, BrandInput, BrandInvitation, BrandMember, BrandRole, Content, ContentDraft, ContentImage, ContentQuery, DashboardSummary, GenerationInput, GenerationJob, ContentStatePatch, PublishDestination, Holiday, ItemStatus, LedgerEntry, LedgerType, OrderInput, Paginated, PaymentOrder, PlanKey, PositionKey, PromotionInquiry, Task, TaskAction, User, Wallet, AutopostInfo, SocialConnection, SocialPlatform, TikTokPostOptions, AccountStorage, MediaAsset, MediaFolder, MediaPolicy, MediaPlatform, MediaUsage, StorageLevel, ContentMediaState, MediaReference, MediaRevision, ExternalProvider, MediaKind } from '~/types'
 import { DEFAULT_PRICING, FREE_BRANDS, activePlan, addBillingMonths, brandCoverage, brandCreateErrorFor, featureFlags, nextPeriod, renewalStart, seatCount, slotAssignments } from '~/utils/pricing'
 import { normalizePositions } from '~/utils/positions'
@@ -159,6 +160,12 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     return u
   }
   const uidOf = () => currentUser().id
+  type FeedbackRow = ReturnType<typeof load>['feedback'][number]
+  const ticketOf = (f: FeedbackRow): FeedbackTicket => ({
+    id: f.id, type: f.type ?? 'GENERAL', subject: f.subject ?? null, description: f.description ?? f.comment ?? '', rating: f.rating ?? null,
+    status: f.status ?? 'NEW', route: f.route ?? null, campaignId: f.campaignId ?? null, createdAt: f.createdAt, lastActivityAt: f.lastActivityAt ?? f.createdAt,
+    canReply: (f.status ?? 'NEW') !== 'CLOSED', replies: f.replies ?? [],
+  })
 
   // ---- Team Workspace authorization (brand membership, not ownership) ----
   function activeMember(brandId: string, userId: string) {
@@ -2244,6 +2251,39 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         if (input.comment.length > 2000) fieldError({ comment: 'too_long' })
         load().feedback.push({ id: `f_${nextSeq()}`, ownerId: uidOf(), contentId: input.contentId, rating: input.rating, comment: input.comment, createdAt: nowISO() })
         persist()
+      },
+      // Demo: tickets are stored locally; staff replies only exist with the real backend.
+      async create(input) {
+        await net()
+        const description = String(input.description ?? '').trim()
+        if (description.length < 5) fieldError({ description: 'too_short' })
+        if (input.type === 'CAMPAIGN_ISSUE' && !input.campaignId) fieldError({ campaignId: 'required' })
+        const row = { id: `f_${nextSeq()}`, ownerId: uidOf(), contentId: input.contentId ?? null, rating: input.rating ?? null, comment: '', createdAt: nowISO(),
+          type: input.type, subject: input.subject?.trim() || null, description, status: 'NEW' as const, route: input.route ?? null, campaignId: input.campaignId ?? null, lastActivityAt: nowISO(), replies: [] }
+        load().feedback.push(row as never)
+        persist()
+        return ticketOf(row)
+      },
+      async mine() {
+        await net()
+        return { items: load().feedback.filter((f) => f.ownerId === uidOf()).slice().reverse().map(ticketOf), nextCursor: null }
+      },
+      async get(id) {
+        await net()
+        const f = load().feedback.find((x) => x.id === id && x.ownerId === uidOf())
+        if (!f) throw new ApiError(404, 'NOT_FOUND', 'Not found')
+        return ticketOf(f)
+      },
+      async reply(id, body) {
+        await net()
+        const f = load().feedback.find((x) => x.id === id && x.ownerId === uidOf())
+        if (!f) throw new ApiError(404, 'NOT_FOUND', 'Not found')
+        if (!body.trim()) fieldError({ body: 'required' })
+        f.replies = [...(f.replies ?? []), { id: `r_${nextSeq()}`, from: 'YOU', body: body.trim().slice(0, 4000), createdAt: nowISO() }]
+        if (f.status === 'WAITING_USER' || f.status === 'RESOLVED') f.status = 'IN_PROGRESS'
+        f.lastActivityAt = nowISO()
+        persist()
+        return ticketOf(f)
       },
     },
 

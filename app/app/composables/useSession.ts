@@ -71,6 +71,9 @@ export function useSession() {
 
   async function logout() {
     try { await api.auth.logout() } catch { /* session is cleared locally regardless */ }
+    // Staff console state belongs to this account only.
+    useState('staff-me').value = null
+    useState('staff-me-checked').value = false
     set(null)
     user.value = null
     useState('brands-loaded').value = false

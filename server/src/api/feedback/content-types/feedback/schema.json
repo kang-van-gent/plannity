@@ -5,7 +5,7 @@
     "singularName": "feedback",
     "pluralName": "feedbacks",
     "displayName": "Feedback",
-    "description": "User feedback, optionally about a content item."
+    "description": "User feedback and support tickets: bug reports, feature ideas, support requests and campaign issues (type), handled by staff in the /admin console. Older rating-only feedback has no type/status and shows as GENERAL / NEW."
   },
   "options": {
     "draftAndPublish": false
@@ -20,8 +20,7 @@
     "rating": {
       "type": "integer",
       "min": 1,
-      "max": 5,
-      "required": true
+      "max": 5
     },
     "comment": {
       "type": "text",
@@ -32,6 +31,75 @@
       "relation": "manyToOne",
       "target": "plugin::users-permissions.user",
       "private": false
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "BUG",
+        "FEATURE",
+        "GENERAL",
+        "SUPPORT",
+        "CAMPAIGN_ISSUE"
+      ],
+      "default": "GENERAL"
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "description": {
+      "type": "text",
+      "maxLength": 5000
+    },
+    "route": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "contextRef": {
+      "type": "json"
+    },
+    "campaign": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.campaign"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "NEW",
+        "TRIAGED",
+        "IN_PROGRESS",
+        "WAITING_USER",
+        "RESOLVED",
+        "CLOSED"
+      ],
+      "default": "NEW"
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": [
+        "LOW",
+        "NORMAL",
+        "HIGH",
+        "URGENT"
+      ],
+      "default": "NORMAL"
+    },
+    "assignedStaffId": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "json"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "lastActivityAt": {
+      "type": "datetime"
+    },
+    "closedAt": {
+      "type": "datetime"
     }
   }
 }

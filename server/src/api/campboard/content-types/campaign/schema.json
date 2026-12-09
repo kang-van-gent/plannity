@@ -98,6 +98,14 @@
       "type": "integer",
       "default": 1,
       "required": true
+    },
+    "moderationHidden": {
+      "type": "boolean",
+      "default": false,
+      "description": "Set by staff moderation: hidden from CampBoard discovery. Existing assignments and payment obligations are unaffected."
+    },
+    "moderationReasonCode": {
+      "type": "string"
     }
   }
 }
