@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_payments",
+  "info": {
+    "singularName": "campaign-payment",
+    "pluralName": "campaign-payments",
+    "displayName": "Campaign Payment",
+    "description": "A direct transfer reported by the brand and confirmed (or disputed) by the creator. Records only: no money moves through Plannity and nothing is bank-verified."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "amountSatang": {
+      "type": "integer",
+      "required": true,
+      "min": 1
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "SUBMITTED",
+        "CONFIRMED",
+        "DISPUTED"
+      ],
+      "required": true,
+      "default": "SUBMITTED"
+    },
+    "assignment": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.campaign-assignment"
+    },
+    "transferDate": {
+      "type": "date"
+    },
+    "maskedReference": {
+      "type": "string"
+    },
+    "note": {
+      "type": "text"
+    },
+    "submittedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "submittedByName": {
+      "type": "string"
+    },
+    "respondedAt": {
+      "type": "datetime"
+    },
+    "responseNote": {
+      "type": "text"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    }
+  }
+}

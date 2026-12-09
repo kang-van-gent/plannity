@@ -1,29 +1,32 @@
 {
   "kind": "collectionType",
-  "collectionName": "cb_external_jobs",
+  "collectionName": "cb_creator_external_jobs",
   "info": {
-    "singularName": "cb-external-job",
-    "pluralName": "cb-external-jobs",
-    "displayName": "CampBoard \u00b7 Creator external job",
-    "description": "Private, self-reported work from outside CampBoard. Never listed or verified."
+    "singularName": "creator-external-job",
+    "pluralName": "creator-external-jobs",
+    "displayName": "Creator External Job",
+    "description": "Private, self-reported work from outside CampBoard (with its payments and expenses). Never listed or verified."
   },
   "options": {
     "draftAndPublish": false
   },
   "pluginOptions": {},
   "attributes": {
-    "user": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "plugin::users-permissions.user"
+    "title": {
+      "type": "string",
+      "required": true
     },
     "clientName": {
       "type": "string",
       "required": true
     },
-    "title": {
-      "type": "string",
-      "required": true
+    "status": {
+      "type": "string"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
     },
     "platform": {
       "type": "string"
@@ -53,9 +56,6 @@
       "type": "text"
     },
     "postUrl": {
-      "type": "string"
-    },
-    "status": {
       "type": "string"
     },
     "notes": {

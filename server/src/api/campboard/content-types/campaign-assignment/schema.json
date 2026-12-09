@@ -1,11 +1,11 @@
 {
   "kind": "collectionType",
-  "collectionName": "cb_assignments",
+  "collectionName": "cb_campaign_assignments",
   "info": {
-    "singularName": "cb-assignment",
-    "pluralName": "cb-assignments",
-    "displayName": "CampBoard \u00b7 Campaign assignment",
-    "description": "Shared workroom record (not brand membership). Created only by accepting an offer."
+    "singularName": "campaign-assignment",
+    "pluralName": "campaign-assignments",
+    "displayName": "Campaign Assignment",
+    "description": "The shared workroom after an offer is accepted (not brand membership). Deliverables, change requests and the timeline are kept here; payments and disputes have their own lists."
   },
   "options": {
     "draftAndPublish": false
@@ -15,36 +15,22 @@
     "campaign": {
       "type": "relation",
       "relation": "manyToOne",
-      "target": "api::campboard.cb-campaign"
-    },
-    "application": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::campboard.cb-application"
-    },
-    "offer": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::campboard.cb-offer"
-    },
-    "offerKey": {
-      "type": "string",
-      "unique": true,
-      "required": true,
-      "private": true
-    },
-    "profile": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::campboard.cb-creator-profile"
+      "target": "api::campboard.campaign"
     },
     "brand": {
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::brand.brand"
     },
-    "terms": {
-      "type": "json"
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.creator-profile"
+    },
+    "application": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.campaign-application"
     },
     "grossSatang": {
       "type": "integer",
@@ -64,6 +50,18 @@
     "giftValueSatang": {
       "type": "integer",
       "default": 0
+    },
+    "paymentDueDate": {
+      "type": "date"
+    },
+    "deliveryAcceptedAt": {
+      "type": "datetime"
+    },
+    "completedAt": {
+      "type": "datetime"
+    },
+    "cancelledAt": {
+      "type": "datetime"
     },
     "shippingState": {
       "type": "enumeration",
@@ -93,17 +91,23 @@
     "receivedAt": {
       "type": "datetime"
     },
-    "paymentDueDate": {
-      "type": "date"
+    "terms": {
+      "type": "json"
     },
-    "deliveryAcceptedAt": {
-      "type": "datetime"
+    "deliverables": {
+      "type": "json"
     },
-    "completedAt": {
-      "type": "datetime"
+    "amendments": {
+      "type": "json"
     },
-    "cancelledAt": {
-      "type": "datetime"
+    "events": {
+      "type": "json"
+    },
+    "applicationKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
     },
     "version": {
       "type": "integer",

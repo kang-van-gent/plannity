@@ -95,7 +95,7 @@ const sortOpts = computed(() => (['newest', 'closing', 'cash'] as const).map((v)
       <button v-if="filtered" type="button" class="btn-secondary" @click="clear">{{ t('cb.board.clear') }}</button>
     </UiEmptyState>
     <template v-else>
-      <p class="mb-2 text-xs text-muted">{{ t('cb.board.results', { n: q.data.value?.meta.total ?? items.length }) }}</p>
+      <p v-anim class="mb-2 text-xs text-muted">{{ t('cb.board.results', { n: q.data.value?.meta.total ?? items.length }) }}</p>
       <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <li v-for="(c, i) in items" :key="c.id" v-anim="i % 12"><CbCampaignCard :c="c" /></li>
       </ul>

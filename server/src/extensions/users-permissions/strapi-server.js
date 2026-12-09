@@ -24,6 +24,8 @@ module.exports = (plugin) => {
   attrs.avatarUrl = { type: 'string', maxLength: 500 };
   attrs.avatarSource = { type: 'enumeration', enum: ['upload', 'gravatar', 'google'] };
   attrs.googleAvatarUrl = { type: 'string', maxLength: 500, private: true };
+  // CampBoard account types and hiring/creator view (a display preference, never a permission).
+  attrs.campboardPrefs = { type: 'json', private: true };
 
   const api = plugin.routes['content-api'];
   if (typeof api === 'function') {

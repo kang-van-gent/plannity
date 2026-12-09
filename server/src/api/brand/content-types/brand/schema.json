@@ -5,7 +5,7 @@
     "singularName": "brand",
     "pluralName": "brands",
     "displayName": "Brand",
-    "description": "A brand profile owned by a user (spec §8)."
+    "description": "A brand profile owned by a user (spec \u00a78)."
   },
   "options": {
     "draftAndPublish": false
@@ -17,8 +17,18 @@
       "required": true,
       "maxLength": 80
     },
-    "logo": { "type": "media", "multiple": false, "allowedTypes": ["images"] },
-    "logoUrl": { "type": "string", "maxLength": 500, "description": "Absolute URL of the brand logo (null = coloured initials). Set only through /brands/:id/logo." },
+    "logo": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "logoUrl": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Absolute URL of the brand logo (null = coloured initials). Set only through /brands/:id/logo."
+    },
     "color": {
       "type": "string",
       "maxLength": 9,
@@ -59,6 +69,29 @@
       "relation": "oneToMany",
       "target": "api::brand-invitation.brand-invitation",
       "mappedBy": "brand"
+    },
+    "campboardVerification": {
+      "type": "enumeration",
+      "enum": [
+        "NOT_STARTED",
+        "PENDING",
+        "VERIFIED",
+        "REJECTED",
+        "REVOKED",
+        "EXPIRED"
+      ],
+      "required": false,
+      "default": "NOT_STARTED"
+    },
+    "campboardVerificationRequestedAt": {
+      "type": "datetime"
+    },
+    "campboardVerificationReviewedAt": {
+      "type": "datetime"
+    },
+    "campboardVerificationNote": {
+      "type": "text",
+      "private": true
     }
   }
 }

@@ -57,18 +57,28 @@ Also needed: SQL migrations for the constraints the schema can't express:
 
 Spec: `plannity-campboard-spec.md`. Off unless `CAMPBOARD_ENABLED=true` (routes answer `501 NOT_IMPLEMENTED`); the app also needs `NUXT_PUBLIC_FEATURE_CAMPBOARD=true`.
 
-- **Code:** content types and routes in `src/api/campboard/` (all tables prefixed `cb_`), rules in `src/services/campboard/index.js`, pure rules in `src/utils/campboard-rules.js` (mirrored by `app/app/utils/campboard.ts`), database guarantees and staff-review hooks in `src/services/campboard/bootstrap.js`.
-- **No generic REST:** these tables have no core routes, only `/api/campboard/*`, so private fields (addresses, payment proof, verification data) never leak through `populate`.
-- **Authorization:** brand membership roles (`campaign.read / manage / review / payment_report / finance.read` in `src/utils/permissions.js`) or being the assigned creator. Missing and foreign records both answer 404. Only the brand's billing owner can publish (it spends their credits).
+**8 collections** (admin → Content Manager; tables prefixed `cb_`):
+
+| Collection | Holds | Staff |
+|---|---|---|
+| Campaign | the listing, current brief + `briefHistory` (every earlier revision) | view |
+| Campaign Application | one creator's application **and its offer** (terms snapshot, pay, expiry; older offers in `offerHistory`) | view |
+| Campaign Assignment | the shared workroom: `deliverables`, change requests (`amendments`), timeline (`events`) | view |
+| Campaign Payment | transfers the brand reports, confirmed or disputed by the creator | view |
+| Campaign Dispute | cases either side opens | **set status + outcome** |
+| Creator Profile | creator profile + identity verification | **set identityStatus = VERIFIED** |
+| Creator Social Account | accounts + bio-code ownership check | **set ownership = VERIFIED** (after seeing the code on the public profile) |
+| Creator External Job | private self-reported work, with its payments and expenses | — |
+
+Also: **Brand** has `campboardVerification` (staff set VERIFIED on the brand itself before it can publish), and the user has a private `campboardPrefs` (account types and hiring/creator view). Hooks in `src/services/campboard/bootstrap.js` fill in dates, method and the one-verified-owner key when staff approve.
+
+- **Code:** routes `src/api/campboard/`, service `src/services/campboard/index.js`, pure rules `src/utils/campboard-rules.js` (mirrored by `app/app/utils/campboard.ts`).
+- **No generic REST:** these collections have no core routes, only `/api/campboard/*`, so private fields (addresses, payment proof, verification data) never leak through `populate`.
+- **Authorization:** brand membership roles (`campaign.read / manage / review / payment_report / finance.read` in `src/utils/permissions.js`) or being the assigned creator; missing and foreign records both answer 404. Only the brand's billing owner can publish (it spends their credits).
 - **Money and credits:** integer satang. Publishing charges `CAMPBOARD_PUBLISH_CREDITS` (10) once per campaign through the existing wallet and ledger (`operationKey campaign_publish:<id>`, `refType campaign`). Creator pay is never processed: the brand reports a transfer and the creator confirms it.
-- **Concurrency:** capacity, budget, payment and credit changes run in one transaction under advisory locks taken in a fixed order. Postgres unique indexes back one application per creator and campaign, one pending offer per application, one assignment per offer, one publish per campaign, and one payment per idempotency key. CHECK constraints cover money. Offer expiry is checked when accepting, and a 5-minute sweep tidies up.
-- **Staff review (admin → Content Manager → "CampBoard · …"):**
-  - Identity: set a creator profile's *identityStatus* to VERIFIED. The verified date, method and a one-year expiry are filled in.
-  - Social accounts: set *ownership* to VERIFIED after seeing the bio code on the public profile. A unique index allows one verified owner per account.
-  - Brands: set *CampBoard · Hiring brand verification* status to VERIFIED.
-  - Disputes: set status and outcome on *CampBoard · Assignment dispute*.
-  - Credit reversals stay a manual staff ledger adjustment.
-- **Not built yet:** notifications, calendar entries for campaign deadlines, a dedicated moderation screen, manual performance metrics (P1), and paid applications (flag stays off).
+- **Concurrency:** capacity, budget, payment and credit changes run in one transaction under advisory locks taken in a fixed order; every change to an assignment is read and saved once under its lock. Postgres unique indexes back one application per creator and campaign, one assignment per application, one publish per campaign and one payment per idempotency key; CHECK constraints cover money. Offer expiry is checked on every request.
+- **Test:** `node scripts/seed-test-accounts.js`, start with `CAMPBOARD_ENABLED=true`, then `CAMPBOARD_IT_API=http://localhost:1337/api node --test test/campboard.integration.test.js` (local only: it wipes the CampBoard tables).
+- **Not built yet:** notifications, calendar entries for campaign deadlines, a dedicated moderation screen, manual performance metrics (P1), paid applications (flag stays off). Credit reversals stay a manual staff ledger adjustment.
 
 ## Media library storage (Backblaze B2)
 

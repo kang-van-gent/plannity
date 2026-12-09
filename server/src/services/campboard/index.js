@@ -6,42 +6,40 @@
  * Shapes returned here are exactly the frontend types in app/types/campboard.ts; the
  * in-browser demo (app/services/api/mock/campboard.ts) follows the same rules.
  *
+ * Data (8 collections, see src/api/campboard/content-types):
+ *   Creator Profile · Creator Social Account · Creator External Job
+ *   Campaign (+ brief history) · Campaign Application (+ its offer) ·
+ *   Campaign Assignment (+ deliverables, change requests, timeline) · Campaign Payment · Campaign Dispute
+ * plus `campboardPrefs` on the user and `campboardVerification*` on Brand.
+ *
  *  - Authorization comes from brand membership (utils/permissions.js campaign.*) or from
  *    being the assigned creator. Missing and foreign records answer the same 404.
- *  - Money is integer satang; credits are integers. Nothing here moves creator money:
- *    payments are records the hiring side reports and the creator confirms.
- *  - Capacity, budget, payment and credit changes run in one transaction under
- *    pg advisory locks taken in a fixed order (campaign → assignment → wallet), and are
- *    backed by unique keys (one application per campaign+creator, one pending offer per
- *    application, one assignment per offer, one publish charge per campaign).
- *  - Offer expiry is evaluated synchronously on accept; the sweep only tidies up.
+ *  - Money is integer satang; credits are integers. Creator pay is recorded, never processed.
+ *  - Capacity, budget, payment and credit changes run in one transaction under pg advisory
+ *    locks taken in a fixed order (campaign → application → assignment → wallet). Every change
+ *    to an assignment (and its JSON lists) is read and written once under its lock.
+ *  - Offer expiry is evaluated on every request (and when accepting), not only by a worker.
  */
 const crypto = require('node:crypto');
 const R = require('../../utils/campboard-rules');
-const { roleFor, rolesFor } = require('../../utils/brand-access');
+const { rolesFor } = require('../../utils/brand-access');
 const { roleCan } = require('../../utils/permissions');
 const { brandFeatures } = require('../entitlements');
 const { walletFor, WALLET, LEDGER } = require('../credits');
 const { checkExternalUrl } = require('../../utils/external-media');
 
 const U = (n) => `api::campboard.${n}`;
-const PREF = U('cb-preference');
-const PROFILE = U('cb-creator-profile');
-const SOCIAL = U('cb-social-account');
-const BRANDV = U('cb-brand-verification');
-const CAMPAIGN = U('cb-campaign');
-const BRIEF = U('cb-campaign-brief');
-const APP = U('cb-application');
-const OFFER = U('cb-offer');
-const ASG = U('cb-assignment');
-const DELIV = U('cb-deliverable');
-const PAY = U('cb-payment');
-const AMEND = U('cb-amendment');
-const DISPUTE = U('cb-dispute');
-const EVENT = U('cb-event');
-const JOB = U('cb-external-job');
+const PROFILE = U('creator-profile');
+const SOCIAL = U('creator-social-account');
+const JOB = U('creator-external-job');
+const CAMPAIGN = U('campaign');
+const APP = U('campaign-application');
+const ASG = U('campaign-assignment');
+const PAY = U('campaign-payment');
+const DISPUTE = U('campaign-dispute');
 const BRAND = 'api::brand.brand';
 const CONTENT = 'api::content.content';
+const USER = 'plugin::users-permissions.user';
 
 class CampboardError extends Error {
   constructor(status, code, message, fieldErrors = {}) { super(message); Object.assign(this, { status, code, fieldErrors }); }
@@ -66,10 +64,10 @@ module.exports = ({ strapi }) => {
   // ------------------------------------------------------------ locking & transactions
   const isPg = () => strapi.db.config.connection.client === 'postgres';
   const lockId = (key) => { let h = 0x811c9dc5; for (const ch of `cb:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193); return h | 0; };
-  /** Runs fn in one transaction holding the given advisory locks (sorted by kind order, so two requests never deadlock). */
+  const LOCK_ORDER = ['campaign', 'application', 'assignment', 'profile', 'wallet', 'user', 'brand'];
+  /** fn runs in one transaction holding the advisory locks (fixed kind order → no deadlocks). */
   function tx(keys, fn) {
-    const ORDER = ['campaign', 'application', 'assignment', 'profile', 'wallet', 'user'];
-    const sorted = [...new Set(keys.filter(Boolean))].sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0]) || a.localeCompare(b));
+    const sorted = [...new Set(keys.filter(Boolean))].sort((a, b) => LOCK_ORDER.indexOf(a.split(':')[0]) - LOCK_ORDER.indexOf(b.split(':')[0]) || a.localeCompare(b));
     return strapi.db.transaction(async ({ trx }) => {
       if (isPg() && trx) for (const k of sorted) await trx.raw('select pg_advisory_xact_lock(?)', [lockId(k)]);
       return fn();
@@ -77,30 +75,25 @@ module.exports = ({ strapi }) => {
   }
 
   // ------------------------------------------------------------ users, brands, roles
-  const userBrief = async (id) => strapi.db.query('plugin::users-permissions.user').findOne({ where: { id }, select: ['id', 'email', 'username', 'name', 'confirmed'] });
-  const BRAND_FIELDS = { fields: ['documentId', 'name', 'color', 'logoUrl', 'archivedAt'], populate: { owner: { fields: ['id'] } } };
+  const userBrief = (id) => strapi.db.query(USER).findOne({ where: { id }, select: ['id', 'email', 'username', 'name', 'confirmed'] });
+  const BRAND_POP = { fields: ['documentId', 'name', 'color', 'logoUrl', 'archivedAt', 'campboardVerification', 'campboardVerificationRequestedAt'], populate: { owner: { fields: ['id'] } } };
   const brandInfo = (b) => ({ name: b?.name ?? '—', color: b?.color ?? '#6C4CF5', logoUrl: b?.logoUrl ?? null });
+  const verifOfBrand = (b) => ({ status: b?.campboardVerification ?? 'NOT_STARTED', requestedAt: b?.campboardVerificationRequestedAt ?? null });
   const roleCache = new WeakMap();
-  /** Effective roles of this user across brands (memoized per request user object). */
   async function rolesOf(user) {
     if (!roleCache.has(user)) roleCache.set(user, rolesFor(strapi, user.id));
     return roleCache.get(user);
   }
   async function roleIn(user, brandDocId) {
     if (!brandDocId) return null;
-    const roles = await rolesOf(user);
-    return roles.get(brandDocId)?.role ?? null;
+    return (await rolesOf(user)).get(brandDocId)?.role ?? null;
   }
   const can = async (user, brandDocId, perm) => roleCan(await roleIn(user, brandDocId), perm);
-  async function verifOf(brandDocId) {
-    const v = await docs(BRANDV).findFirst({ filters: { brandKey: brandDocId } });
-    return { status: v?.status ?? 'NOT_STARTED', requestedAt: v?.requestedAt ?? null };
-  }
 
   // ------------------------------------------------------------ creator profile
   const PROFILE_POP = { socials: true, user: { fields: ['id'] } };
   const profileOf = (userId) => docs(PROFILE).findFirst({ filters: { userKey: String(userId) }, populate: PROFILE_POP });
-  const profileById = (docId) => docs(PROFILE).findOne({ documentId: docId, populate: PROFILE_POP });
+  const identityStatus = (p) => (p.identityStatus === 'VERIFIED' && p.identityExpiresAt && new Date(p.identityExpiresAt) <= new Date() ? 'EXPIRED' : p.identityStatus);
   function socialView(s, owner) {
     return {
       id: s.documentId, platform: s.platform, handle: s.handle, profileUrl: s.profileUrl, ownership: s.ownership,
@@ -118,7 +111,6 @@ module.exports = ({ strapi }) => {
       socials: arr(p.socials).sort((a, b) => a.id - b.id).map((s) => socialView(s, true)), updatedAt: p.updatedAt,
     };
   }
-  const identityStatus = (p) => (p.identityStatus === 'VERIFIED' && p.identityExpiresAt && new Date(p.identityExpiresAt) <= new Date() ? 'EXPIRED' : p.identityStatus);
   /** What the hiring side sees: never legal name, contact details, ID or address. */
   function card(p) {
     if (!p) return { profileId: '', displayName: '—', avatarUrl: null, bio: '', categories: [], region: null, identityVerified: false, portfolioLinks: [], socials: [] };
@@ -134,8 +126,8 @@ module.exports = ({ strapi }) => {
     return p;
   }
 
-  // ------------------------------------------------------------ campaigns: loading & capacity
-  const CAMPAIGN_POP = { brand: BRAND_FIELDS, sourceContent: { fields: ['documentId'] } };
+  // ------------------------------------------------------------ campaigns & capacity
+  const CAMPAIGN_POP = { brand: BRAND_POP, sourceContent: { fields: ['documentId'] } };
   const loadCampaign = (docId) => docs(CAMPAIGN).findOne({ documentId: docId, populate: CAMPAIGN_POP });
   async function campaignAccess(user, docId, perm) {
     const c = await loadCampaign(docId);
@@ -144,60 +136,51 @@ module.exports = ({ strapi }) => {
     return c;
   }
   const briefOf = (c) => ({ ...c.brief, revisionNumber: c.briefRevision, createdAt: c.brief?.createdAt ?? c.updatedAt });
-
-  async function paymentsOf(asgDocIds) {
-    if (!asgDocIds.length) return new Map();
-    const rows = await many(PAY, { assignment: { documentId: { $in: asgDocIds } } }, { populate: { assignment: { fields: ['documentId'] } }, sort: 'createdAt:asc' });
-    const map = new Map(asgDocIds.map((id) => [id, []]));
-    for (const p of rows) map.get(p.assignment?.documentId)?.push(p);
-    return map;
-  }
-  async function disputesOf(asgDocIds) {
-    if (!asgDocIds.length) return new Map();
-    const rows = await many(DISPUTE, { assignment: { documentId: { $in: asgDocIds } } }, { populate: { assignment: { fields: ['documentId'] } } });
-    const map = new Map(asgDocIds.map((id) => [id, []]));
-    for (const d of rows) map.get(d.assignment?.documentId)?.push(d);
-    return map;
-  }
   const isOpenDispute = (d) => d.status === 'OPEN' || d.status === 'UNDER_REVIEW';
-  function paymentStateOf(a, payments, disputes) {
+  const settledState = (s) => s === 'CONFIRMED' || s === 'NOT_REQUIRED';
+  function paymentStateOf(a) {
     return R.derivePaymentState({
-      netDueSatang: n(a.netDueSatang), payments, deliveryAccepted: !!a.deliveryAcceptedAt || !!a.cancelledAt,
-      openPaymentDispute: disputes.some((d) => d.reason === 'NONPAYMENT' && isOpenDispute(d)),
+      netDueSatang: n(a.netDueSatang), payments: a.payments, deliveryAccepted: !!a.deliveryAcceptedAt || !!a.cancelledAt,
+      openPaymentDispute: a.disputes.some((d) => d.reason === 'NONPAYMENT' && isOpenDispute(d)),
     });
   }
-  const settledState = (s) => s === 'CONFIRMED' || s === 'NOT_REQUIRED';
+  /** Adds each assignment's payments and disputes (and normalises its JSON lists). */
+  async function withMoney(rows) {
+    if (!rows.length) return [];
+    const ids = rows.map((a) => a.documentId);
+    const pay = await many(PAY, { assignment: { documentId: { $in: ids } } }, { populate: { assignment: { fields: ['documentId'] } }, sort: 'createdAt:asc' });
+    const dsp = await many(DISPUTE, { assignment: { documentId: { $in: ids } } }, { populate: { assignment: { fields: ['documentId'] } }, sort: 'createdAt:asc' });
+    return rows.map((a) => ({
+      ...a, deliverables: arr(a.deliverables), amendments: arr(a.amendments), events: arr(a.events),
+      payments: pay.filter((p) => p.assignment?.documentId === a.documentId), disputes: dsp.filter((d) => d.assignment?.documentId === a.documentId),
+    }));
+  }
 
   /** Slots and budget in use: pending offers (reserved) + live assignments (committed). Derived, never a counter. */
   async function capacity(campaignDocId) {
-    const pending = await many(OFFER, { campaign: { documentId: campaignDocId }, status: 'PENDING' }, { fields: ['grossSatang'] });
-    const asg = await many(ASG, { campaign: { documentId: campaignDocId } }, { fields: ['documentId', 'grossSatang', 'netDueSatang', 'withholdingSatang', 'cancelledAt', 'deliveryAcceptedAt'] });
-    const pays = await paymentsOf(asg.map((a) => a.documentId));
-    const disp = await disputesOf(asg.map((a) => a.documentId));
+    const pending = await many(APP, { campaign: { documentId: campaignDocId }, offerStatus: 'PENDING' }, { fields: ['offerGrossSatang'] });
+    const asg = await withMoney(await many(ASG, { campaign: { documentId: campaignDocId } }, { fields: ['documentId', 'grossSatang', 'netDueSatang', 'withholdingSatang', 'cancelledAt', 'deliveryAcceptedAt'] }));
     // A cancelled assignment releases its slot only once its settlement is paid (spec §5).
-    const live = asg.filter((a) => !(a.cancelledAt && settledState(paymentStateOf(a, pays.get(a.documentId), disp.get(a.documentId)))));
+    const live = asg.filter((a) => !(a.cancelledAt && settledState(paymentStateOf(a))));
     return {
       reserved: pending.length, committed: live.length,
-      reservedSatang: R.sum(pending.map((o) => n(o.grossSatang))),
+      reservedSatang: R.sum(pending.map((o) => n(o.offerGrossSatang))),
       committedSatang: R.sum(live.map((a) => (a.cancelledAt ? n(a.netDueSatang) + n(a.withholdingSatang) : n(a.grossSatang)))),
-      asg, pays,
+      asg,
     };
   }
-
-  const isListedRow = (c, verified) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && verified;
+  const isListedRow = (c) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && c.brand?.campboardVerification === 'VERIFIED' && !c.brand?.archivedAt;
 
   async function campaignView(c, user) {
     const brandDoc = c.brand?.documentId;
-    const [apps, cap, v, role] = await Promise.all([
-      many(APP, { campaign: { documentId: c.documentId } }, { fields: ['status'] }), capacity(c.documentId), verifOf(brandDoc), roleIn(user, brandDoc),
-    ]);
+    const [apps, cap, role] = await Promise.all([many(APP, { campaign: { documentId: c.documentId } }, { fields: ['status'] }), capacity(c.documentId), roleIn(user, brandDoc)]);
     const finance = roleCan(role, 'campaign.finance.read');
-    const paid = R.sum([...cap.pays.values()].map((ps) => R.paymentTotals(ps).confirmed));
+    const paid = R.sum(cap.asg.map((a) => R.paymentTotals(a.payments).confirmed));
     const wh = R.sum(cap.asg.map((a) => n(a.withholdingSatang)));
     const count = (s) => apps.filter((a) => a.status === s).length;
     return {
       id: c.documentId, brandId: brandDoc, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl,
-      brandVerification: v.status, sourceContentId: c.sourceContent?.documentId ?? null, sourceContentTitle: c.sourceContentTitle ?? null,
+      brandVerification: verifOfBrand(c.brand).status, sourceContentId: c.sourceContent?.documentId ?? null, sourceContentTitle: c.sourceContentTitle ?? null,
       lifecycle: c.lifecycle, recruitmentState: c.recruitmentState, slotLimit: c.slotLimit, brief: briefOf(c), publishedAt: c.listedAt ?? null, feeCredits: c.feeCredits ?? null,
       counts: { applied: count('APPLIED'), shortlisted: count('SHORTLISTED'), offered: count('OFFERED'), accepted: count('ACCEPTED'), rejected: count('REJECTED'), withdrawn: count('WITHDRAWN'), total: apps.length },
       slots: { reserved: cap.reserved, committed: cap.committed },
@@ -211,13 +194,12 @@ module.exports = ({ strapi }) => {
       version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt,
     };
   }
-
   async function marketView(c, user, profile) {
     const br = briefOf(c);
-    const [cap, v, role] = await Promise.all([capacity(c.documentId), verifOf(c.brand?.documentId), roleIn(user, c.brand?.documentId)]);
+    const [cap, role] = await Promise.all([capacity(c.documentId), roleIn(user, c.brand?.documentId)]);
     const app = profile ? await docs(APP).findFirst({ filters: { appKey: `${c.documentId}:${profile.documentId}` }, fields: ['documentId', 'status'] }) : null;
     return {
-      id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: v.status === 'VERIFIED',
+      id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: c.brand?.campboardVerification === 'VERIFIED',
       title: br.title, type: br.type, objective: br.objective, category: br.category, description: br.description, platforms: R.platformsOfBrief(br),
       deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, giftValueSatang: br.giftValueSatang,
       giftDescription: br.giftDescription, shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: br.rights, disclosure: br.disclosure,
@@ -227,57 +209,51 @@ module.exports = ({ strapi }) => {
     };
   }
 
-  // ------------------------------------------------------------ applications & offers
+  // ------------------------------------------------------------ applications & their offer
   const APP_POP = { campaign: { populate: CAMPAIGN_POP }, profile: { populate: PROFILE_POP } };
-  async function latestOffer(appDocId) {
-    return docs(OFFER).findFirst({ filters: { application: { documentId: appDocId } }, sort: 'createdAt:desc' });
-  }
-  function offerView(o) {
-    if (!o) return null;
+  const loadApp = (docId) => docs(APP).findOne({ documentId: docId, populate: APP_POP });
+  function offerView(a) {
+    if (!a.offerStatus) return null;
     return {
-      id: o.documentId, status: o.status, grossSatang: o.grossSatang, withholdingSatang: o.withholdingSatang, netSatang: o.netSatang, giftValueSatang: o.giftValueSatang ?? 0,
-      message: o.message ?? '', expiresAt: o.expiresAt, createdAt: o.createdAt, respondedAt: o.respondedAt ?? null, terms: o.terms,
+      id: `${a.documentId}.o${a.offerNumber}`, status: a.offerStatus, grossSatang: a.offerGrossSatang, withholdingSatang: a.offerWithholdingSatang, netSatang: a.offerNetSatang,
+      giftValueSatang: a.offerGiftValueSatang ?? 0, message: a.offerMessage ?? '', expiresAt: a.offerExpiresAt, createdAt: a.offerCreatedAt, respondedAt: a.offerRespondedAt ?? null, terms: a.offerTerms,
     };
   }
-  async function applicationView(a, user) {
+  function applicationView(a, user) {
     const c = a.campaign;
     return {
       id: a.documentId, campaignId: c.documentId, campaignTitle: c.brief?.title ?? '—', brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl,
       creator: card(a.profile), briefRevision: a.briefRevision, status: a.status, pitch: a.pitch ?? '', selectedSocialIds: arr(a.selectedSocialIds),
-      submittedAt: a.submittedAt, offer: offerView(await latestOffer(a.documentId)), assignmentId: a.assignmentId ?? null,
-      mine: a.profile?.user?.id === user.id, version: a.version,
+      submittedAt: a.submittedAt, offer: offerView(a), assignmentId: a.assignmentId ?? null, mine: a.profile?.user?.id === user.id, version: a.version,
     };
   }
   async function applicationAccess(user, docId) {
-    const a = await docs(APP).findOne({ documentId: docId, populate: APP_POP });
+    const a = await loadApp(docId);
     const mine = !!a && a.profile?.user?.id === user.id;
     if (!a?.campaign || (!mine && !(await can(user, a.campaign.brand?.documentId, 'campaign.read')))) notFound('Application not found');
     return { a, c: a.campaign, mine };
   }
+  const closeOffer = (status) => ({ offerStatus: status, offerRespondedAt: nowISO() });
 
   async function eligibilityFor(c, user, profile) {
     const applied = profile ? !!(await docs(APP).findFirst({ filters: { appKey: `${c.documentId}:${profile.documentId}` }, fields: ['id'] })) : false;
-    const v = await verifOf(c.brand?.documentId);
     const u = await userBrief(user.id);
     const p = profile ? { ...profile, identityStatus: identityStatus(profile) } : null;
     const { checks, usableSocialIds } = R.eligibilityChecks({
       emailVerified: !!u?.confirmed, profile: p, socials: arr(profile?.socials).map((s) => ({ id: s.documentId, platform: s.platform, ownership: s.ownership })),
-      brief: briefOf(c), open: isListedRow(c, v.status === 'VERIFIED'), ownBrand: !!(await roleIn(user, c.brand?.documentId)), alreadyApplied: applied, today: today(),
+      brief: briefOf(c), open: isListedRow(c), ownBrand: !!(await roleIn(user, c.brand?.documentId)), alreadyApplied: applied, today: today(),
     });
     return { eligible: checks.every((x) => x.ok), checks, usableSocialIds, feeCredits: R.CONFIG.applyCredits };
   }
 
   // ------------------------------------------------------------ sweep (expiry & natural close)
-  /** Pending offers past their time become EXPIRED and release their slot. */
   async function expireOffers() {
-    const expired = await many(OFFER, { status: 'PENDING', expiresAt: { $lte: nowISO() } }, { populate: { application: { fields: ['documentId', 'status', 'version'] }, campaign: { fields: ['documentId'] } } });
-    for (const o of expired) {
-      await tx([`campaign:${o.campaign?.documentId}`], async () => {
-        const fresh = await docs(OFFER).findOne({ documentId: o.documentId });
-        if (fresh?.status !== 'PENDING') return;
-        await docs(OFFER).update({ documentId: o.documentId, data: { status: 'EXPIRED', respondedAt: fresh.expiresAt, pendingKey: null } });
-        const a = await docs(APP).findOne({ documentId: o.application?.documentId, fields: ['status', 'version'] });
-        if (a?.status === 'OFFERED') await docs(APP).update({ documentId: o.application.documentId, data: { status: 'OFFER_EXPIRED', version: n(a.version) + 1 } });
+    const expired = await many(APP, { offerStatus: 'PENDING', offerExpiresAt: { $lte: nowISO() } }, { fields: ['documentId'], populate: { campaign: { fields: ['documentId'] } } });
+    for (const row of expired) {
+      await tx([`campaign:${row.campaign?.documentId}`, `application:${row.documentId}`], async () => {
+        const a = await docs(APP).findOne({ documentId: row.documentId, fields: ['status', 'version', 'offerStatus', 'offerExpiresAt'] });
+        if (a?.offerStatus !== 'PENDING' || new Date(a.offerExpiresAt) > new Date()) return;
+        await docs(APP).update({ documentId: row.documentId, data: { offerStatus: 'EXPIRED', offerRespondedAt: a.offerExpiresAt, ...(a.status === 'OFFERED' ? { status: 'OFFER_EXPIRED' } : {}), version: n(a.version) + 1 } });
       });
     }
   }
@@ -289,35 +265,23 @@ module.exports = ({ strapi }) => {
     lastSweep = Date.now();
     const closing = await many(CAMPAIGN, { recruitmentState: { $ne: 'CLOSED' }, lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, closesOn: { $lt: today() } }, { fields: ['documentId', 'version'] });
     for (const c of closing) await docs(CAMPAIGN).update({ documentId: c.documentId, data: { recruitmentState: 'CLOSED', version: n(c.version) + 1 } });
-    const active = await many(CAMPAIGN, { lifecycle: 'ACTIVE', recruitmentState: 'CLOSED' }, { fields: ['documentId'] });
-    for (const c of active) await maybeCompleteCampaign(c.documentId);
+    for (const c of await many(CAMPAIGN, { lifecycle: 'ACTIVE', recruitmentState: 'CLOSED' }, { fields: ['documentId'] })) await maybeCompleteCampaign(c.documentId);
   }
-
   async function maybeCompleteCampaign(campaignDocId) {
     const c = await docs(CAMPAIGN).findOne({ documentId: campaignDocId, fields: ['lifecycle', 'recruitmentState', 'version'] });
     if (c?.lifecycle !== 'ACTIVE' || c.recruitmentState !== 'CLOSED') return;
-    const pending = await docs(OFFER).findFirst({ filters: { campaign: { documentId: campaignDocId }, status: 'PENDING' }, fields: ['id'] });
-    if (pending) return;
-    const asg = await many(ASG, { campaign: { documentId: campaignDocId } }, { fields: ['documentId', 'completedAt', 'cancelledAt', 'netDueSatang', 'deliveryAcceptedAt'] });
-    if (!asg.length) return;
-    const pays = await paymentsOf(asg.map((a) => a.documentId));
-    const disp = await disputesOf(asg.map((a) => a.documentId));
-    if (asg.every((a) => a.completedAt || (a.cancelledAt && settledState(paymentStateOf(a, pays.get(a.documentId), disp.get(a.documentId)))))) {
+    if (await docs(APP).findFirst({ filters: { campaign: { documentId: campaignDocId }, offerStatus: 'PENDING' }, fields: ['id'] })) return;
+    const asg = await withMoney(await many(ASG, { campaign: { documentId: campaignDocId } }, { fields: ['documentId', 'completedAt', 'cancelledAt', 'netDueSatang', 'deliveryAcceptedAt'] }));
+    if (asg.length && asg.every((a) => a.completedAt || (a.cancelledAt && settledState(paymentStateOf(a))))) {
       await docs(CAMPAIGN).update({ documentId: campaignDocId, data: { lifecycle: 'COMPLETED', version: n(c.version) + 1 } });
     }
   }
 
   // ------------------------------------------------------------ assignments
-  const ASG_POP = { campaign: { fields: ['documentId'] }, brand: BRAND_FIELDS, profile: { populate: PROFILE_POP } };
+  const ASG_POP = { campaign: { fields: ['documentId'] }, brand: BRAND_POP, profile: { populate: PROFILE_POP } };
   async function loadAssignment(docId) {
     const a = await docs(ASG).findOne({ documentId: docId, populate: ASG_POP });
-    if (!a) return null;
-    const by = { assignment: { documentId: docId } };
-    const [deliverables, payments, amendments, disputes, events] = await Promise.all([
-      many(DELIV, by, { sort: 'ordinal:asc' }), many(PAY, by, { sort: 'createdAt:asc' }), many(AMEND, by, { sort: 'createdAt:asc' }),
-      many(DISPUTE, by, { sort: 'createdAt:asc' }), many(EVENT, by, { sort: 'createdAt:asc' }),
-    ]);
-    return { ...a, deliverables, payments, amendments, disputes, events };
+    return a ? (await withMoney([a]))[0] : null;
   }
   async function roleOn(user, a) {
     if (a.profile?.user?.id === user.id) return 'creator';
@@ -332,19 +296,32 @@ module.exports = ({ strapi }) => {
     if (perm && role === 'hiring' && !(await can(user, a.brand.documentId, perm))) forbidden();
     return { a, role };
   }
+  /** Locks the assignment, loads it fresh, lets `fn` change it in memory, then saves it once. */
+  async function withAssignment(user, docId, { need, perm, lockCampaign } = {}, fn) {
+    const first = await assignmentAccess(user, docId, need, perm);
+    return tx([lockCampaign ? `campaign:${first.a.campaign.documentId}` : null, `assignment:${docId}`], async () => {
+      const { a, role } = await assignmentAccess(user, docId, need, perm);
+      const data = (await fn(a, role)) ?? {};
+      await docs(ASG).update({ documentId: docId, data: { deliverables: a.deliverables, amendments: a.amendments, events: a.events, ...data, version: n(a.version) + 1 } });
+      return role;
+    });
+  }
   const closedAsg = (a) => !!(a.completedAt || a.cancelledAt);
+  /** Adds a timeline entry to `a.events` (saved with the assignment). */
+  function pushEvent(a, actor, type, user, params, comment) {
+    const actorName = actor === 'system' ? 'Plannity' : actor === 'creator' ? a.profile?.displayName ?? '—' : brandInfo(a.brand).name;
+    a.events.push({ id: `${a.documentId}.e${a.events.length + 1}`, at: nowISO(), actor, actorUserId: user?.id ?? null, actorName, type, ...(params ? { params } : {}), ...(comment ? { comment } : {}) });
+  }
   function summaryOf(a, role) {
     const t = today();
     const open = a.deliverables.filter((d) => d.state !== 'ACCEPTED').map((d) => d.dueDate).sort();
-    const ps = paymentStateOf(a, a.payments, a.disputes);
     return {
       id: a.documentId, campaignId: a.campaign?.documentId, campaignTitle: a.terms?.title ?? '—', brandName: brandInfo(a.brand).name, brandColor: brandInfo(a.brand).color, brandLogoUrl: brandInfo(a.brand).logoUrl,
       creatorName: a.profile?.displayName ?? '—', creatorAvatarUrl: a.profile?.avatarUrl ?? null, role,
-      workState: R.deriveWorkState({ ...a, shippingState: a.shippingState }), paymentState: ps,
+      workState: R.deriveWorkState(a), paymentState: paymentStateOf(a),
       grossSatang: a.grossSatang, netDueSatang: a.netDueSatang, paidNetSatang: R.paymentTotals(a.payments).confirmed, giftValueSatang: a.giftValueSatang ?? 0,
       nextDueDate: closedAsg(a) ? null : (open[0] ?? a.paymentDueDate ?? null),
-      overdue: !closedAsg(a) && a.deliverables.some((d) => R.isDeliverableOverdue(d, t)),
-      openDispute: a.disputes.some(isOpenDispute),
+      overdue: !closedAsg(a) && a.deliverables.some((d) => R.isDeliverableOverdue(d, t)), openDispute: a.disputes.some(isOpenDispute),
       deliverablesDone: a.deliverables.filter((d) => d.state === 'ACCEPTED').length, deliverablesTotal: a.deliverables.length,
     };
   }
@@ -355,43 +332,69 @@ module.exports = ({ strapi }) => {
     return {
       ...summaryOf(a, role), brandId: a.brand?.documentId, terms: a.terms, withholdingSatang: a.withholdingSatang,
       shipping: { state: a.shippingState, carrier: a.shippingCarrier ?? '', tracking: a.shippingTracking ?? '', address: showAddress ? a.shippingAddress ?? null : null, shippedAt: a.shippedAt ?? null, receivedAt: a.receivedAt ?? null },
-      deliverables: a.deliverables.map((d) => ({
-        id: d.documentId, specKey: d.specKey, platform: d.platform, format: d.format, ordinal: d.ordinal, requiresPost: d.requiresPost, requiresDraft: d.requiresDraft,
-        revisionLimit: d.revisionLimit, revisionsRequested: d.revisionsRequested, dueDate: d.dueDate, state: d.state, revisions: arr(d.revisions), evidence: d.evidence ?? null,
-        acceptedAt: d.acceptedAt ?? null, overdue: !closedAsg(a) && R.isDeliverableOverdue(d, t),
-      })),
+      deliverables: a.deliverables.map((d) => ({ ...d, revisions: arr(d.revisions), evidence: d.evidence ?? null, acceptedAt: d.acceptedAt ?? null, overdue: !closedAsg(a) && R.isDeliverableOverdue(d, t) })),
       payments: a.payments.map((p) => ({ id: p.documentId, amountSatang: p.amountSatang, transferDate: p.transferDate, maskedReference: p.maskedReference ?? '', note: p.note ?? '', status: p.status, submittedByName: p.submittedByName ?? '', createdAt: p.createdAt, respondedAt: p.respondedAt ?? null, responseNote: p.responseNote ?? '' })),
       paymentDueDate: a.paymentDueDate ?? null, deliveryAcceptedAt: a.deliveryAcceptedAt ?? null, completedAt: a.completedAt ?? null, cancelledAt: a.cancelledAt ?? null,
-      amendments: a.amendments.map((m) => ({ id: m.documentId, kind: m.kind, proposedBy: m.proposedBy, reason: m.reason ?? '', from: m.fromTerms ?? {}, to: m.toTerms ?? {}, status: m.status, createdAt: m.createdAt, respondedAt: m.respondedAt ?? null })),
+      amendments: a.amendments.map(({ proposerId: _p, ...m }) => m),
       // Dispute details are private to the two parties (and staff).
       disputes: a.disputes.map((d) => ({ id: d.documentId, openedBy: d.openedBy, reason: d.reason, details: d.details ?? '', status: d.status, outcome: d.outcome ?? null, createdAt: d.createdAt })),
-      events: [...a.events].reverse().map((e) => ({ id: e.documentId, at: e.createdAt, actor: e.actor, actorName: e.actorName ?? '', type: e.type, ...(e.params ? { params: e.params } : {}), ...(e.comment ? { comment: e.comment } : {}) })),
+      events: [...a.events].reverse().map(({ actorUserId: _u, ...e }) => e),
       creator: card(a.profile),
       caps: { review: role === 'hiring' && (await can(user, a.brand?.documentId, 'campaign.review')), payment: role === 'hiring' && (await can(user, a.brand?.documentId, 'campaign.payment_report')) },
       version: a.version,
     };
   }
-  async function addEvent(a, actor, type, user, params, comment) {
-    const actorName = actor === 'system' ? 'Plannity' : actor === 'creator' ? a.profile?.displayName ?? '—' : brandInfo(a.brand).name;
-    await docs(EVENT).create({ data: { assignment: a.documentId, actor, actorUser: user?.id ?? null, actorName, type, params: params ?? null, comment: comment ?? null } });
-  }
-  const bump = (a, data = {}) => docs(ASG).update({ documentId: a.documentId, data: { ...data, version: n(a.version) + 1 } });
+  async function reload(docId, role, user) { return assignmentView(await loadAssignment(docId), role, user); }
   /** Completed only when delivery is accepted, cash is settled (or none) and no case is open. */
   async function maybeComplete(docId) {
-    const a = await loadAssignment(docId);
-    if (!a || closedAsg(a) || a.disputes.some(isOpenDispute)) return;
-    if (a.deliveryAcceptedAt && settledState(paymentStateOf(a, a.payments, a.disputes))) {
-      await bump(a, { completedAt: nowISO() });
-      await addEvent(a, 'system', 'completed');
-      await maybeCompleteCampaign(a.campaign.documentId);
-    }
+    const done = await tx([`assignment:${docId}`], async () => {
+      const a = await loadAssignment(docId);
+      if (!a || closedAsg(a) || a.disputes.some(isOpenDispute) || !a.deliveryAcceptedAt || !settledState(paymentStateOf(a))) return null;
+      pushEvent(a, 'system', 'completed');
+      await docs(ASG).update({ documentId: docId, data: { completedAt: nowISO(), events: a.events, version: n(a.version) + 1 } });
+      return a.campaign.documentId;
+    });
+    if (done) await maybeCompleteCampaign(done);
   }
-  async function reload(docId, role, user) { return assignmentView(await loadAssignment(docId), role, user); }
-
+  /** Child ids are `<assignmentId><sep><n>` (deliverables `.1`, change requests `.a1`). */
+  function parentOf(id, sep) {
+    const i = String(id).lastIndexOf(sep);
+    if (i < 1) notFound();
+    return String(id).slice(0, i);
+  }
+  function deliverableIn(a, deliverableId) {
+    const d = a.deliverables.find((x) => x.id === deliverableId);
+    if (!d) notFound('Deliverable not found');
+    if (closedAsg(a)) transition('This assignment is closed');
+    return d;
+  }
   function checkLink(url, field = 'url') {
     const r = checkExternalUrl(url);
     if (!r.ok) err(400, r.code, 'Use an https link from Google Drive, Dropbox, TikTok, Instagram, Facebook or YouTube', { [field]: r.reason });
     return r.url;
+  }
+
+  async function createAssignment(app, c, user) {
+    const terms = app.offerTerms;
+    const asg = await docs(ASG).create({ data: {
+      campaign: c.documentId, application: app.documentId, applicationKey: app.documentId, profile: app.profile.documentId, brand: c.brand.documentId,
+      terms, grossSatang: app.offerGrossSatang, withholdingSatang: app.offerWithholdingSatang, netDueSatang: app.offerNetSatang, giftValueSatang: app.offerGiftValueSatang ?? 0,
+      shippingState: terms.shippingRequired ? 'AWAITING_ADDRESS' : 'NOT_REQUIRED', deliverables: [], amendments: [], events: [], version: 1,
+    } });
+    const id = asg.documentId;
+    let ordinal = 0;
+    const deliverables = [];
+    for (const s of terms.deliverables) for (let i = 0; i < s.quantity; i++) {
+      ordinal++;
+      deliverables.push({
+        id: `${id}.${ordinal}`, specKey: s.key, platform: s.platform, format: s.format, ordinal, requiresPost: s.platform !== 'ugc', requiresDraft: s.requiresDraft,
+        revisionLimit: s.revisionLimit, revisionsRequested: 0, state: 'NOT_STARTED', revisions: [], evidence: null, acceptedAt: null,
+        dueDate: s.requiresDraft && terms.dates.draftDueDate && s.platform === 'ugc' ? terms.dates.draftDueDate : terms.dates.publishDueDate,
+      });
+    }
+    const events = [{ id: `${id}.e1`, at: nowISO(), actor: 'creator', actorUserId: user.id, actorName: app.profile.displayName, type: 'offer_accepted' }];
+    await docs(ASG).update({ documentId: id, data: { deliverables, events } });
+    return asg;
   }
 
   // ------------------------------------------------------------ external jobs
@@ -430,19 +433,50 @@ module.exports = ({ strapi }) => {
     return out;
   }
 
+  /** Applies an accepted change request to `a` (in memory) and returns the field changes. */
+  async function applyAmendment(a, m) {
+    const to = m.to ?? {};
+    if (m.kind === 'DEADLINE' && to.publishDueDate) {
+      const old = a.terms.dates.publishDueDate;
+      for (const d of a.deliverables) if (d.state !== 'ACCEPTED' && d.dueDate === old) d.dueDate = to.publishDueDate;
+      return { terms: { ...a.terms, dates: { ...a.terms.dates, publishDueDate: to.publishDueDate } } };
+    }
+    if (m.kind === 'COMPENSATION' && to.grossSatang !== undefined) {
+      if (to.grossSatang > a.grossSatang) {
+        const c = await docs(CAMPAIGN).findOne({ documentId: a.campaign.documentId, fields: ['budgetSatang'] });
+        const cap = await capacity(a.campaign.documentId);
+        if (cap.reservedSatang + cap.committedSatang + to.grossSatang - a.grossSatang > c.budgetSatang) err(409, 'BUDGET_EXCEEDED', 'The new pay goes over the campaign budget');
+      }
+      return { grossSatang: to.grossSatang, netDueSatang: to.grossSatang - n(a.withholdingSatang) };
+    }
+    if (m.kind === 'CANCELLATION') {
+      // The agreed settlement replaces the net obligation; payments recorded so far stay.
+      return { cancelledAt: nowISO(), netDueSatang: n(to.settlementSatang), withholdingSatang: 0, paymentDueDate: R.addDays(today(), n(a.terms?.paymentTermDays)) };
+    }
+    return {};
+  }
+
+  const EMPTY_OVERVIEW = () => ({
+    campaigns: { DRAFT: 0, RECRUITING: 0, ACTIVE: 0, COMPLETED: 0, PAUSED: 0, CANCELLED: 0 },
+    money: { plannedSatang: 0, budgetSatang: 0, reservedSatang: 0, committedSatang: 0, paidNetSatang: 0, withholdingSatang: 0, remainingSatang: 0 },
+    recruiting: { applicants: 0, offered: 0, accepted: 0, slotLimit: 0, fillRate: null },
+    delivery: { assignments: 0, deliverablesApproved: 0, deliverablesTotal: 0, overdue: 0, delivered: 0, completed: 0, disputes: 0, outstandingSatang: 0 },
+    creditsConsumed: 0, costPerAssetSatang: null,
+  });
+
   // ============================================================ the API
   const api = {
     CampboardError,
 
     // ---------------------------------------------------------- account
     async prefs(user) {
-      const p = await docs(PREF).findFirst({ filters: { userKey: String(user.id) } });
-      return { accountTypes: arr(p?.accountTypes), primaryIntent: p?.primaryIntent ?? null, activeView: p?.activeView ?? 'hiring', onboardingSeenAt: p?.onboardingSeenAt ?? null, marketplaceTermsVersion: p?.marketplaceTermsVersion ?? null };
+      const row = await strapi.db.query(USER).findOne({ where: { id: user.id }, select: ['campboardPrefs'] });
+      const p = row?.campboardPrefs ?? {};
+      return { accountTypes: arr(p.accountTypes), primaryIntent: p.primaryIntent ?? null, activeView: p.activeView ?? 'hiring', onboardingSeenAt: p.onboardingSeenAt ?? null, marketplaceTermsVersion: p.marketplaceTermsVersion ?? null };
     },
     async updatePrefs(user, patch = {}) {
       return tx([`user:${user.id}`], async () => {
-        const cur = await api.prefs(user);
-        const next = { ...cur };
+        const next = await api.prefs(user);
         if (Array.isArray(patch.accountTypes)) next.accountTypes = [...new Set(patch.accountTypes)].filter((x) => R.ACCOUNT_TYPES.includes(x));
         if (patch.primaryIntent !== undefined) next.primaryIntent = R.ACCOUNT_TYPES.includes(patch.primaryIntent) ? patch.primaryIntent : null;
         if (patch.activeView !== undefined) next.activeView = patch.activeView === 'creator' ? 'creator' : 'hiring';
@@ -450,10 +484,7 @@ module.exports = ({ strapi }) => {
         if (next.primaryIntent && !next.accountTypes.includes(next.primaryIntent)) next.primaryIntent = next.accountTypes[0] ?? null;
         // Creator view needs creator mode; turning it off is only a view change (records are kept).
         if (next.activeView === 'creator' && !next.accountTypes.includes('creator')) next.activeView = 'hiring';
-        const row = await docs(PREF).findFirst({ filters: { userKey: String(user.id) } });
-        const data = { accountTypes: next.accountTypes, primaryIntent: next.primaryIntent, activeView: next.activeView, onboardingSeenAt: next.onboardingSeenAt };
-        if (row) await docs(PREF).update({ documentId: row.documentId, data });
-        else await docs(PREF).create({ data: { ...data, user: user.id, userKey: String(user.id) } });
+        await strapi.db.query(USER).update({ where: { id: user.id }, data: { campboardPrefs: next } });
         return next;
       });
     },
@@ -494,10 +525,9 @@ module.exports = ({ strapi }) => {
     },
     async creatorAcceptTerms(user) {
       const p = await requireProfile(user);
-      const data = { termsAcceptedAt: nowISO(), ...(p.status === 'DRAFT' && p.ageConfirmed ? { status: 'ACTIVE' } : {}) };
-      const out = await docs(PROFILE).update({ documentId: p.documentId, data, populate: PROFILE_POP });
-      const pref = await docs(PREF).findFirst({ filters: { userKey: String(user.id) } });
-      if (pref) await docs(PREF).update({ documentId: pref.documentId, data: { marketplaceTermsVersion: R.CONFIG.termsVersion } });
+      const out = await docs(PROFILE).update({ documentId: p.documentId, data: { termsAcceptedAt: nowISO(), ...(p.status === 'DRAFT' && p.ageConfirmed ? { status: 'ACTIVE' } : {}) }, populate: PROFILE_POP });
+      const prefs = await api.prefs(user);
+      await strapi.db.query(USER).update({ where: { id: user.id }, data: { campboardPrefs: { ...prefs, marketplaceTermsVersion: R.CONFIG.termsVersion } } });
       return profileView(out);
     },
     async creatorAddSocial(user, input = {}) {
@@ -526,9 +556,9 @@ module.exports = ({ strapi }) => {
       const s = arr(p.socials).find((x) => x.documentId === socialId) ?? notFound('Account not found');
       if (s.ownership === 'VERIFIED') transition('Already verified');
       // Rate limit: a handful of codes per hour (spec §15).
-      if (s.challengeExpiresAt && n(s.challengeCount) >= R.CONFIG.challengesPerHour && new Date(s.challengeExpiresAt).getTime() - 23 * 3600_000 > Date.now()) err(429, 'RATE_LIMITED', 'Too many codes. Try again in an hour.');
-      const fresh = !s.challengeExpiresAt || new Date(s.challengeExpiresAt).getTime() - 23 * 3600_000 <= Date.now();
-      await docs(SOCIAL).update({ documentId: s.documentId, data: { challengeCode: `PLN-${crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase()}`, challengeExpiresAt: hoursFromNow(24), challengeCount: fresh ? 1 : n(s.challengeCount) + 1, ownership: 'CHALLENGE_PENDING' } });
+      const withinHour = s.challengeExpiresAt && new Date(s.challengeExpiresAt).getTime() - 23 * 3600_000 > Date.now();
+      if (withinHour && n(s.challengeCount) >= R.CONFIG.challengesPerHour) err(429, 'RATE_LIMITED', 'Too many codes. Try again in an hour.');
+      await docs(SOCIAL).update({ documentId: s.documentId, data: { challengeCode: `PLN-${crypto.randomBytes(4).toString('hex').slice(0, 6).toUpperCase()}`, challengeExpiresAt: hoursFromNow(24), challengeCount: withinHour ? n(s.challengeCount) + 1 : 1, ownership: 'CHALLENGE_PENDING' } });
       return profileView(await profileOf(user.id));
     },
     async creatorSubmitChallenge(user, socialId) {
@@ -547,35 +577,32 @@ module.exports = ({ strapi }) => {
       const p = await requireProfile(user);
       const st = identityStatus(p);
       if (st === 'VERIFIED' || st === 'PENDING') transition('Already in progress');
-      const out = await docs(PROFILE).update({ documentId: p.documentId, data: { identityStatus: 'PENDING', identityMethod: 'MANUAL_REVIEW', identityReasonCode: null }, populate: PROFILE_POP });
-      return profileView(out);
+      return profileView(await docs(PROFILE).update({ documentId: p.documentId, data: { identityStatus: 'PENDING', identityMethod: 'MANUAL_REVIEW', identityReasonCode: null }, populate: PROFILE_POP }));
     },
 
     async brandVerification(user, brandId) {
       if (!(await roleIn(user, brandId))) notFound('Brand not found');
-      return verifOf(brandId);
+      return verifOfBrand(await docs(BRAND).findOne({ documentId: brandId, ...BRAND_POP }));
     },
     async requestBrandVerification(user, brandId) {
       if (!(await roleIn(user, brandId))) notFound('Brand not found');
       if (!(await can(user, brandId, 'campaign.payment_report'))) forbidden('Owners and admins request verification');
-      return tx([`campaign:brand-${brandId}`], async () => {
-        const v = await docs(BRANDV).findFirst({ filters: { brandKey: brandId } });
-        if (v && (v.status === 'VERIFIED' || v.status === 'PENDING')) return { status: v.status, requestedAt: v.requestedAt ?? null };
-        const data = { status: 'PENDING', requestedAt: nowISO() };
-        if (v) await docs(BRANDV).update({ documentId: v.documentId, data });
-        else await docs(BRANDV).create({ data: { ...data, brand: brandId, brandKey: brandId } });
+      return tx([`brand:${brandId}`], async () => {
+        const v = verifOfBrand(await docs(BRAND).findOne({ documentId: brandId, ...BRAND_POP }));
+        if (v.status === 'VERIFIED' || v.status === 'PENDING') return v;
+        const requestedAt = nowISO();
+        await docs(BRAND).update({ documentId: brandId, data: { campboardVerification: 'PENDING', campboardVerificationRequestedAt: requestedAt } });
         strapi.log.info(`[campboard] brand ${brandId} asked for verification`);
-        return data;
+        return { status: 'PENDING', requestedAt };
       });
     },
 
     // ---------------------------------------------------------- marketplace
     async board(user, q = {}) {
       await sweep();
-      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() } }, { populate: CAMPAIGN_POP });
-      const verified = new Set((await many(BRANDV, { status: 'VERIFIED', brandKey: { $in: all.map((c) => c.brand?.documentId).filter(Boolean) } }, { fields: ['brandKey'] })).map((v) => v.brandKey));
+      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { campboardVerification: 'VERIFIED', archivedAt: { $null: true } } }, { populate: CAMPAIGN_POP });
       const profile = await profileOf(user.id);
-      let rows = await Promise.all(all.filter((c) => c.brand && !c.brand.archivedAt && verified.has(c.brand.documentId)).map((c) => marketView(c, user, profile)));
+      let rows = await Promise.all(all.map((c) => marketView(c, user, profile)));
       const search = String(q.search ?? '').trim().toLowerCase().slice(0, 100);
       const minCash = Number(q.minCashSatang) || 0;
       rows = rows.filter((c) => (!search || `${c.title} ${c.brandName} ${c.description}`.toLowerCase().includes(search))
@@ -597,8 +624,7 @@ module.exports = ({ strapi }) => {
       if (!c?.brand || c.lifecycle === 'DRAFT') notFound('This campaign is not open');
       const profile = await profileOf(user.id);
       const involved = profile && (await docs(APP).findFirst({ filters: { appKey: `${c.documentId}:${profile.documentId}` }, fields: ['id'] }));
-      const v = await verifOf(c.brand.documentId);
-      if (!isListedRow(c, v.status === 'VERIFIED') && !involved && !(await roleIn(user, c.brand.documentId))) notFound('This campaign is not open');
+      if (!isListedRow(c) && !involved && !(await roleIn(user, c.brand.documentId))) notFound('This campaign is not open');
       return marketView(c, user, profile);
     },
     async eligibility(user, id) {
@@ -637,14 +663,10 @@ module.exports = ({ strapi }) => {
         srcTitle = src.title;
       }
       const brief = { ...draft.brief, createdAt: nowISO() };
-      const c = await strapi.db.transaction(async () => {
-        const row = await docs(CAMPAIGN).create({ data: {
-          brand: brandId, author: user.id, sourceContent: input.sourceContentId || null, sourceContentTitle: srcTitle, lifecycle: 'DRAFT', recruitmentState: 'CLOSED',
-          slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, briefRevision: 1, closesOn: brief.dates.applicationClosesAt, version: 1,
-        } });
-        await docs(BRIEF).create({ data: { campaign: row.documentId, revisionKey: `${row.documentId}:1`, revisionNumber: 1, brief, author: user.id } });
-        return row;
-      });
+      const c = await docs(CAMPAIGN).create({ data: {
+        title: brief.title, brand: brandId, author: user.id, sourceContent: input.sourceContentId || null, sourceContentTitle: srcTitle, lifecycle: 'DRAFT', recruitmentState: 'CLOSED',
+        slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, briefRevision: 1, briefHistory: [], closesOn: brief.dates.applicationClosesAt, version: 1,
+      } });
       return campaignView(await loadCampaign(c.documentId), user);
     },
     async updateDraft(user, id, input = {}) {
@@ -661,22 +683,18 @@ module.exports = ({ strapi }) => {
         if (draft.slotLimit < cap.reserved + cap.committed) err(409, 'CAPACITY_REACHED', 'Slots can’t go below offers and accepted creators', { slotLimit: 'below_used' });
         if (draft.budgetSatang < cap.reservedSatang + cap.committedSatang) err(409, 'BUDGET_EXCEEDED', 'Budget can’t go below offers and accepted pay', { budget: 'below_used' });
         const brief = { ...draft.brief, createdAt: nowISO() };
-        // Live campaigns get a new revision: open applications keep theirs, accepted terms never change.
-        const revision = live ? c.briefRevision + 1 : 1;
-        if (live) await docs(BRIEF).create({ data: { campaign: id, revisionKey: `${id}:${revision}`, revisionNumber: revision, brief, author: user.id } });
-        else {
-          const first = await docs(BRIEF).findFirst({ filters: { revisionKey: `${id}:1` } });
-          if (first) await docs(BRIEF).update({ documentId: first.documentId, data: { brief } });
-        }
-        await docs(CAMPAIGN).update({ documentId: id, data: { slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, briefRevision: revision, closesOn: brief.dates.applicationClosesAt, version: c.version + 1 } });
+        // Live campaigns get a new revision (the old one moves to briefHistory, never edited).
+        // Open applications keep the revision they applied to; accepted terms never change.
+        const data = { title: brief.title, slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, closesOn: brief.dates.applicationClosesAt, version: c.version + 1 };
+        if (live) Object.assign(data, { briefRevision: c.briefRevision + 1, briefHistory: [...arr(c.briefHistory), { revisionNumber: c.briefRevision, brief: c.brief }] });
+        await docs(CAMPAIGN).update({ documentId: id, data });
         return campaignView(await loadCampaign(id), user);
       });
     },
     async publishQuote(user, id) {
       const c = await campaignAccess(user, id, 'campaign.read');
       const payerIsMe = c.brand.owner?.id === user.id;
-      const wallet = payerIsMe ? await walletFor(strapi, user.id) : null;
-      return { feeCredits: R.CONFIG.publishCredits, available: payerIsMe ? n(wallet.available) : 0, payerIsMe };
+      return { feeCredits: R.CONFIG.publishCredits, available: payerIsMe ? n((await walletFor(strapi, user.id)).available) : 0, payerIsMe };
     },
     async publish(user, id, input = {}) {
       await sweep();
@@ -690,17 +708,15 @@ module.exports = ({ strapi }) => {
         if (c.publishKey && c.publishKey === key) return campaignView(c, user);
         if (c.lifecycle !== 'DRAFT') transition('Already published');
         if (ownerId !== user.id || (await roleIn(user, c.brand.documentId)) !== 'owner') forbidden('Only the brand’s billing owner can publish (it uses their credits)');
-        const { locked } = await brandFeatures(strapi, c.brand.documentId);
-        if (locked) forbidden('This brand is locked until its plan is renewed');
-        if ((await verifOf(c.brand.documentId)).status !== 'VERIFIED') err(409, 'VERIFICATION_REQUIRED', 'Verify the brand before publishing');
+        if ((await brandFeatures(strapi, c.brand.documentId)).locked) forbidden('This brand is locked until its plan is renewed');
+        if (c.brand.campboardVerification !== 'VERIFIED') err(409, 'VERIFICATION_REQUIRED', 'Verify the brand before publishing');
         if (Number(input.expectedVersion) !== c.version) err(409, 'VERSION_CONFLICT', 'The campaign changed. Review it again.');
         // The client acknowledges the fee it saw; if the price changed, never charge silently.
         if (Number(input.acknowledgedFeeCredits) !== R.CONFIG.publishCredits) err(409, 'CONFLICT', `The publish fee is now ${R.CONFIG.publishCredits} credits`, { fee: String(R.CONFIG.publishCredits) });
         const e = R.validateCampaignDraft({ slotLimit: c.slotLimit, budgetSatang: c.budgetSatang, brief: R.sanitizeBrief(c.brief) }, today());
         if (Object.keys(e).length) invalid(e);
         const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-        const recent = await strapi.documents(LEDGER).count({ filters: { refType: 'campaign', type: 'consume', wallet: { user: { id: ownerId } }, createdAt: { $gte: since } } });
-        if (recent >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
+        if ((await strapi.documents(LEDGER).count({ filters: { refType: 'campaign', type: 'consume', wallet: { user: { id: ownerId } }, createdAt: { $gte: since } } })) >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
         // Charge exactly once per campaign (unique ledger operationKey), in the same transaction as the listing.
         const opKey = `campaign_publish:${id}`;
         if (!(await strapi.documents(LEDGER).findFirst({ filters: { operationKey: opKey } }))) {
@@ -750,8 +766,9 @@ module.exports = ({ strapi }) => {
         if (c.lifecycle === 'COMPLETED' || c.lifecycle === 'CANCELLED') transition('Already closed');
         // Accepted work is never silently abandoned: those need an agreed cancellation.
         if (await docs(ASG).findFirst({ filters: { campaign: { documentId: id }, completedAt: { $null: true }, cancelledAt: { $null: true } }, fields: ['id'] })) transition('Creators are already working. Agree a cancellation in each assignment first.');
-        for (const o of await many(OFFER, { campaign: { documentId: id }, status: 'PENDING' }, { fields: ['documentId'] })) await docs(OFFER).update({ documentId: o.documentId, data: { status: 'REVOKED', respondedAt: nowISO(), pendingKey: null } });
-        for (const a of await many(APP, { campaign: { documentId: id }, status: { $in: ['APPLIED', 'SHORTLISTED', 'OFFERED'] } }, { fields: ['documentId', 'version'] })) await docs(APP).update({ documentId: a.documentId, data: { status: 'REJECTED', version: n(a.version) + 1 } });
+        for (const a of await many(APP, { campaign: { documentId: id }, status: { $in: ['APPLIED', 'SHORTLISTED', 'OFFERED'] } }, { fields: ['documentId', 'version', 'offerStatus'] })) {
+          await docs(APP).update({ documentId: a.documentId, data: { status: 'REJECTED', ...(a.offerStatus === 'PENDING' ? closeOffer('REVOKED') : {}), version: n(a.version) + 1 } });
+        }
         // No automatic credit refund: reversals are a staff action (spec §9).
         await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'CANCELLED', recruitmentState: 'CLOSED', cancelReason: why, version: c.version + 1 } });
         return campaignView(await loadCampaign(id), user);
@@ -770,15 +787,13 @@ module.exports = ({ strapi }) => {
     async applications(user, campaignId) {
       await sweep();
       await campaignAccess(user, campaignId, 'campaign.read');
-      const rows = await many(APP, { campaign: { documentId: campaignId } }, { populate: APP_POP, sort: 'submittedAt:desc' });
-      return Promise.all(rows.map((a) => applicationView(a, user)));
+      return (await many(APP, { campaign: { documentId: campaignId } }, { populate: APP_POP, sort: 'submittedAt:desc' })).map((a) => applicationView(a, user));
     },
     async myApplications(user) {
       await sweep();
       const p = await profileOf(user.id);
       if (!p) return [];
-      const rows = await many(APP, { profile: { documentId: p.documentId } }, { populate: APP_POP, sort: 'submittedAt:desc' });
-      return Promise.all(rows.map((a) => applicationView(a, user)));
+      return (await many(APP, { profile: { documentId: p.documentId } }, { populate: APP_POP, sort: 'submittedAt:desc' })).map((a) => applicationView(a, user));
     },
     async apply(user, campaignId, input = {}) {
       await sweep();
@@ -794,19 +809,18 @@ module.exports = ({ strapi }) => {
       if (Number(input.briefRevision) !== c.briefRevision) err(409, 'VERSION_CONFLICT', 'The brief changed. Read it again before applying.');
       if (Number(input.acknowledgedFeeCredits) !== el.feeCredits) err(409, 'CONFLICT', 'The application fee changed');
       const picked = arr(input.selectedSocialIds).map(String).filter((sid) => el.usableSocialIds.includes(sid));
-      const needed = R.postingPlatforms(briefOf(c));
-      if (needed.some((pl) => !arr(profile.socials).some((s) => picked.includes(s.documentId) && s.platform === pl))) invalid({ socials: 'pick_each' }, 'Pick a verified account for each platform');
+      if (R.postingPlatforms(briefOf(c)).some((pl) => !arr(profile.socials).some((s) => picked.includes(s.documentId) && s.platform === pl))) invalid({ socials: 'pick_each' }, 'Pick a verified account for each platform');
       const pitch = String(input.pitch ?? '').trim();
       if (pitch.length > 1500) invalid({ pitch: 'too_long' });
       return tx([`campaign:${campaignId}`, `profile:${profile.documentId}`], async () => {
-        const since = `${today()}T00:00:00+07:00`;
-        if ((await docs(APP).count({ filters: { profile: { documentId: profile.documentId }, submittedAt: { $gte: new Date(since).toISOString() } } })) >= R.CONFIG.applicationsPerDay) err(429, 'RATE_LIMITED', 'Daily application limit reached. Try again tomorrow.');
+        const since = new Date(`${today()}T00:00:00+07:00`).toISOString();
+        if ((await docs(APP).count({ filters: { profile: { documentId: profile.documentId }, submittedAt: { $gte: since } } })) >= R.CONFIG.applicationsPerDay) err(429, 'RATE_LIMITED', 'Daily application limit reached. Try again tomorrow.');
         if (await docs(APP).findFirst({ filters: { appKey: `${campaignId}:${profile.documentId}` }, fields: ['id'] })) err(409, 'ALREADY_APPLIED', 'You already applied to this campaign');
         const a = await docs(APP).create({ data: {
           campaign: campaignId, profile: profile.documentId, appKey: `${campaignId}:${profile.documentId}`, briefRevision: c.briefRevision, status: 'APPLIED',
-          pitch, selectedSocialIds: picked, submittedAt: nowISO(), feeSnapshotCredits: el.feeCredits, version: 1,
+          pitch, selectedSocialIds: picked, submittedAt: nowISO(), feeSnapshotCredits: el.feeCredits, offerHistory: [], version: 1,
         } });
-        return applicationView(await docs(APP).findOne({ documentId: a.documentId, populate: APP_POP }), user);
+        return applicationView(await loadApp(a.documentId), user);
       });
     },
     async applicationAction(user, id, action, version) {
@@ -815,20 +829,20 @@ module.exports = ({ strapi }) => {
       return tx([`campaign:${c.documentId}`, `application:${id}`], async () => {
         const { a } = await applicationAccess(user, id);
         if (Number(version) !== a.version) err(409, 'VERSION_CONFLICT', 'This application changed');
-        let status = a.status;
+        const data = {};
         if (action === 'withdraw') {
           if (!mine) forbidden('Only the creator can withdraw');
           if (!['APPLIED', 'SHORTLISTED', 'OFFERED', 'OFFER_EXPIRED'].includes(a.status)) transition('Too late to withdraw. Use the assignment instead.');
-          for (const o of await many(OFFER, { application: { documentId: id }, status: 'PENDING' }, { fields: ['documentId'] })) await docs(OFFER).update({ documentId: o.documentId, data: { status: 'DECLINED', respondedAt: nowISO(), pendingKey: null } });
-          status = 'WITHDRAWN';
+          if (a.offerStatus === 'PENDING') Object.assign(data, closeOffer('DECLINED'));
+          data.status = 'WITHDRAWN';
         } else {
           if (!(await can(user, c.brand.documentId, 'campaign.review'))) forbidden();
-          if (action === 'shortlist') { if (a.status !== 'APPLIED') transition('Only new applications can be shortlisted'); status = 'SHORTLISTED'; }
-          else if (action === 'reject') { if (!['APPLIED', 'SHORTLISTED', 'OFFER_EXPIRED'].includes(a.status)) transition('Revoke the offer first'); status = 'REJECTED'; }
+          if (action === 'shortlist') { if (a.status !== 'APPLIED') transition('Only new applications can be shortlisted'); data.status = 'SHORTLISTED'; }
+          else if (action === 'reject') { if (!['APPLIED', 'SHORTLISTED', 'OFFER_EXPIRED'].includes(a.status)) transition('Revoke the offer first'); data.status = 'REJECTED'; }
           else invalid({ action: 'invalid' });
         }
-        await docs(APP).update({ documentId: id, data: { status, version: a.version + 1 } });
-        return applicationView(await docs(APP).findOne({ documentId: id, populate: APP_POP }), user);
+        await docs(APP).update({ documentId: id, data: { ...data, version: a.version + 1 } });
+        return applicationView(await loadApp(id), user);
       });
     },
     async sendOffer(user, applicationId, input = {}) {
@@ -853,78 +867,72 @@ module.exports = ({ strapi }) => {
         if (message.length > 1000) e.message = 'too_long';
         if (Object.keys(e).length) invalid(e);
         // Re-check the creator is still eligible before selecting them.
-        const p = a.profile;
-        if (!p || identityStatus(p) !== 'VERIFIED' || p.status !== 'ACTIVE') err(409, 'VERIFICATION_REQUIRED', 'This creator can’t be selected right now (verification changed)');
+        if (!a.profile || identityStatus(a.profile) !== 'VERIFIED' || a.profile.status !== 'ACTIVE') err(409, 'VERIFICATION_REQUIRED', 'This creator can’t be selected right now (verification changed)');
         const cap = await capacity(c.documentId);
         if (cap.reserved + cap.committed >= c.slotLimit) err(409, 'CAPACITY_REACHED', 'Every slot is reserved or filled');
         if (cap.reservedSatang + cap.committedSatang + gross > c.budgetSatang) err(409, 'BUDGET_EXCEEDED', 'This offer would go over the campaign budget');
-        await docs(OFFER).create({ data: {
-          application: applicationId, campaign: c.documentId, pendingKey: applicationId, status: 'PENDING', grossSatang: gross, withholdingSatang: wh, netSatang: gross - wh,
-          giftValueSatang: n(brief.giftValueSatang), message, expiresAt: hoursFromNow(hours), terms: brief, author: user.id,
+        // A previous (expired/revoked) offer moves to offerHistory; the new one is an immutable snapshot.
+        const history = a.offerStatus ? [...arr(a.offerHistory), offerView(a)] : arr(a.offerHistory);
+        await docs(APP).update({ documentId: applicationId, data: {
+          status: 'OFFERED', offerStatus: 'PENDING', offerGrossSatang: gross, offerWithholdingSatang: wh, offerNetSatang: gross - wh, offerGiftValueSatang: n(brief.giftValueSatang),
+          offerMessage: message, offerExpiresAt: hoursFromNow(hours), offerCreatedAt: nowISO(), offerRespondedAt: null, offerNumber: n(a.offerNumber) + 1, offerTerms: brief,
+          offerHistory: history, version: a.version + 1,
         } });
-        await docs(APP).update({ documentId: applicationId, data: { status: 'OFFERED', version: a.version + 1 } });
-        return applicationView(await docs(APP).findOne({ documentId: applicationId, populate: APP_POP }), user);
+        return applicationView(await loadApp(applicationId), user);
       });
     },
     async offerAction(user, applicationId, action) {
       await sweep();
       const { c: c0 } = await applicationAccess(user, applicationId);
-      return tx([`campaign:${c0.documentId}`, `application:${applicationId}`], async () => {
+      const out = await tx([`campaign:${c0.documentId}`, `application:${applicationId}`], async () => {
         const { a, c, mine } = await applicationAccess(user, applicationId);
-        const o = await latestOffer(applicationId);
-        if (!o) notFound('No offer');
+        if (!a.offerStatus) notFound('No offer');
         if (action === 'revoke') {
           if (!(await can(user, c.brand.documentId, 'campaign.review'))) forbidden();
-          if (o.status !== 'PENDING') transition('This offer is no longer pending');
-          await docs(OFFER).update({ documentId: o.documentId, data: { status: 'REVOKED', respondedAt: nowISO(), pendingKey: null } });
-          await docs(APP).update({ documentId: applicationId, data: { status: 'SHORTLISTED', version: a.version + 1 } });
+          if (a.offerStatus !== 'PENDING') transition('This offer is no longer pending');
+          await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('REVOKED'), status: 'SHORTLISTED', version: a.version + 1 } });
         } else {
           if (!mine) forbidden('Only the applicant can answer an offer');
           // Evaluated now, not by a worker: an expired offer can never be accepted.
-          if (o.status === 'EXPIRED' || (o.status === 'PENDING' && new Date(o.expiresAt) <= new Date())) return { expired: true };
-          if (o.status !== 'PENDING') transition('This offer is no longer pending');
+          if (a.offerStatus === 'EXPIRED' || (a.offerStatus === 'PENDING' && new Date(a.offerExpiresAt) <= new Date())) return { expired: true };
+          if (a.offerStatus !== 'PENDING') transition('This offer is no longer pending');
           if (action === 'decline') {
-            await docs(OFFER).update({ documentId: o.documentId, data: { status: 'DECLINED', respondedAt: nowISO(), pendingKey: null } });
-            await docs(APP).update({ documentId: applicationId, data: { status: 'WITHDRAWN', version: a.version + 1 } });
+            await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('DECLINED'), status: 'WITHDRAWN', version: a.version + 1 } });
           } else if (action === 'accept') {
             if (c.lifecycle === 'CANCELLED') err(409, 'CAMPAIGN_CLOSED', 'This campaign was cancelled');
             const u = await userBrief(user.id);
-            const p = a.profile;
-            if (!u?.confirmed || identityStatus(p) !== 'VERIFIED' || p.status !== 'ACTIVE' || (await roleIn(user, c.brand.documentId))) err(409, 'VERIFICATION_REQUIRED', 'Your verification changed. Check your creator profile.');
+            if (!u?.confirmed || identityStatus(a.profile) !== 'VERIFIED' || a.profile.status !== 'ACTIVE' || (await roleIn(user, c.brand.documentId))) err(409, 'VERIFICATION_REQUIRED', 'Your verification changed. Check your creator profile.');
             // The slot was reserved by this offer; acceptance converts it to committed in this transaction.
-            await docs(OFFER).update({ documentId: o.documentId, data: { status: 'ACCEPTED', respondedAt: nowISO(), pendingKey: null } });
-            const asg = await createAssignment(a, c, o, user);
-            await docs(APP).update({ documentId: applicationId, data: { status: 'ACCEPTED', assignmentId: asg.documentId, version: a.version + 1 } });
+            const asg = await createAssignment(a, c, user);
+            await docs(APP).update({ documentId: applicationId, data: { ...closeOffer('ACCEPTED'), status: 'ACCEPTED', assignmentId: asg.documentId, version: a.version + 1 } });
             const data = { version: c.version + 1 };
             if (c.lifecycle === 'RECRUITING') data.lifecycle = 'ACTIVE';
-            const cap = await capacity(c.documentId);
-            if (cap.committed >= c.slotLimit && c.recruitmentState === 'OPEN') data.recruitmentState = 'CLOSED';
+            if ((await capacity(c.documentId)).committed >= c.slotLimit && c.recruitmentState === 'OPEN') data.recruitmentState = 'CLOSED';
             await docs(CAMPAIGN).update({ documentId: c.documentId, data });
           } else invalid({ action: 'invalid' });
         }
-        return applicationView(await docs(APP).findOne({ documentId: applicationId, populate: APP_POP }), user);
-      }).then(async (out) => {
-        // Expired: record it (slot released) and answer OFFER_EXPIRED — never accept it.
-        if (out?.expired) { await expireOffers(); err(409, 'OFFER_EXPIRED', 'This offer has expired'); }
-        return out;
+        return applicationView(await loadApp(applicationId), user);
       });
+      // Expired: record it (slot released) and answer OFFER_EXPIRED — never accept it.
+      if (out?.expired) { await expireOffers(); err(409, 'OFFER_EXPIRED', 'This offer has expired'); }
+      return out;
     },
 
     // ---------------------------------------------------------- assignments
     async assignments(user, scope, brandId) {
       await sweep();
-      let rows = [];
+      let filters = null;
       if (scope === 'creator') {
         const p = await profileOf(user.id);
-        if (p) rows = await many(ASG, { profile: { documentId: p.documentId } }, { fields: ['documentId'], sort: 'createdAt:desc' });
+        if (p) filters = { profile: { documentId: p.documentId } };
       } else {
         const roles = await rolesOf(user);
         const ids = [...roles.keys()].filter((b) => (!brandId || b === brandId) && roleCan(roles.get(b).role, 'campaign.read'));
-        if (ids.length) rows = await many(ASG, { brand: { documentId: { $in: ids } } }, { fields: ['documentId'], sort: 'createdAt:desc' });
+        if (ids.length) filters = { brand: { documentId: { $in: ids } } };
       }
-      const out = [];
-      for (const r of rows) out.push(summaryOf(await loadAssignment(r.documentId), scope === 'creator' ? 'creator' : 'hiring'));
-      return out;
+      if (!filters) return [];
+      const rows = await withMoney(await many(ASG, filters, { populate: ASG_POP, sort: 'createdAt:desc' }));
+      return rows.map((a) => summaryOf(a, scope === 'creator' ? 'creator' : 'hiring'));
     },
     async assignment(user, id) {
       await sweep();
@@ -932,112 +940,100 @@ module.exports = ({ strapi }) => {
       return assignmentView(a, role, user);
     },
     async shipping(user, id, action, input = {}) {
-      const need = action === 'ship' ? 'hiring' : 'creator';
-      const { role } = await assignmentAccess(user, id, need, 'campaign.review');
-      return tx([`assignment:${id}`], async () => {
-        const { a } = await assignmentAccess(user, id, need, 'campaign.review');
+      const role = await withAssignment(user, id, { need: action === 'ship' ? 'hiring' : 'creator', perm: 'campaign.review' }, (a, r) => {
         if (closedAsg(a)) transition('This assignment is closed');
         const s = a.shippingState;
         if (action === 'share_address') {
           if (s !== 'AWAITING_ADDRESS' && s !== 'ADDRESS_SHARED') transition('The product is already on its way');
           const address = String(input.address ?? '').trim();
           if (address.length < 10 || address.length > 500) invalid({ address: 'address' }, 'Add the full delivery address');
-          await bump(a, { shippingAddress: address, shippingState: 'ADDRESS_SHARED' });
-          await addEvent(a, role, 'address_shared', user);
-        } else if (action === 'ship') {
+          pushEvent(a, r, 'address_shared', user);
+          return { shippingAddress: address, shippingState: 'ADDRESS_SHARED' };
+        }
+        if (action === 'ship') {
           if (s !== 'ADDRESS_SHARED') transition('Waiting for the creator’s address');
           const carrier = R.str(input.carrier, 60);
-          await bump(a, { shippingCarrier: carrier, shippingTracking: R.str(input.tracking, 80), shippingState: 'SHIPPED', shippedAt: nowISO() });
-          await addEvent(a, role, 'shipped', user, { carrier: carrier || '—' });
-        } else if (action === 'receive') {
+          pushEvent(a, r, 'shipped', user, { carrier: carrier || '—' });
+          return { shippingCarrier: carrier, shippingTracking: R.str(input.tracking, 80), shippingState: 'SHIPPED', shippedAt: nowISO() };
+        }
+        if (action === 'receive') {
           if (s !== 'SHIPPED') transition('Nothing has been shipped yet');
-          // Received: the address is no longer needed by the brand (data minimisation keeps it only for the creator).
-          await bump(a, { shippingState: 'RECEIVED', receivedAt: nowISO() });
-          await addEvent(a, role, 'received', user);
-        } else invalid({ action: 'invalid' });
-        return reload(id, role, user);
+          pushEvent(a, r, 'received', user);
+          return { shippingState: 'RECEIVED', receivedAt: nowISO() };
+        }
+        return invalid({ action: 'invalid' });
       });
+      return reload(id, role, user);
     },
     async submitRevision(user, deliverableId, input = {}) {
-      const { a: a0 } = await deliverableAccess(user, deliverableId, 'creator');
-      return tx([`assignment:${a0.documentId}`], async () => {
-        const { a, role, d } = await deliverableAccess(user, deliverableId, 'creator');
+      const asgId = parentOf(deliverableId, '.');
+      const role = await withAssignment(user, asgId, { need: 'creator' }, (a, r) => {
+        const d = deliverableIn(a, deliverableId);
         if (a.shippingState !== 'NOT_REQUIRED' && a.shippingState !== 'RECEIVED') transition('Confirm you received the product first');
         if (d.state !== 'NOT_STARTED' && d.state !== 'REVISION_REQUESTED') transition('This deliverable is waiting for review or already approved');
         const url = checkLink(input.url);
         const notes = String(input.notes ?? '').trim();
         if (notes.length > 1000) invalid({ notes: 'too_long' });
-        const revisions = [...arr(d.revisions), { revisionNumber: arr(d.revisions).length + 1, url, notes, submittedAt: nowISO(), review: null }];
-        await docs(DELIV).update({ documentId: d.documentId, data: { revisions, state: 'DRAFT_SUBMITTED' } });
-        await bump(a);
-        await addEvent(a, role, 'draft_submitted', user, { n: d.ordinal, rev: revisions.length });
-        return reload(a.documentId, role, user);
+        d.revisions = [...arr(d.revisions), { revisionNumber: arr(d.revisions).length + 1, url, notes, submittedAt: nowISO(), review: null }];
+        d.state = 'DRAFT_SUBMITTED';
+        pushEvent(a, r, 'draft_submitted', user, { n: d.ordinal, rev: d.revisions.length });
       });
+      return reload(asgId, role, user);
     },
     async review(user, deliverableId, action, notes) {
-      const { a: a0 } = await deliverableAccess(user, deliverableId, 'hiring', 'campaign.review');
-      return tx([`assignment:${a0.documentId}`], async () => {
-        const { a, role, d } = await deliverableAccess(user, deliverableId, 'hiring', 'campaign.review');
+      const asgId = parentOf(deliverableId, '.');
+      const role = await withAssignment(user, asgId, { need: 'hiring', perm: 'campaign.review' }, (a, r) => {
+        const d = deliverableIn(a, deliverableId);
         if (d.state !== 'DRAFT_SUBMITTED') transition('Nothing to review');
         const text = String(notes ?? '').trim().slice(0, 1000);
-        const data = {};
         if (action === 'request_revision') {
           if (text.length < 5) invalid({ notes: 'required' }, 'Say what to change');
           if (d.revisionsRequested >= d.revisionLimit) transition(`The agreed ${d.revisionLimit} revision(s) are used. Approve, or agree more in an amendment.`);
-          Object.assign(data, { revisionsRequested: d.revisionsRequested + 1, state: 'REVISION_REQUESTED' });
-        } else if (action === 'approve') data.state = 'APPROVED';
+          d.revisionsRequested++; d.state = 'REVISION_REQUESTED';
+        } else if (action === 'approve') d.state = 'APPROVED';
         else invalid({ action: 'invalid' });
-        const revs = arr(d.revisions).map((r) => ({ ...r }));
-        revs[revs.length - 1].review = { action: action === 'approve' ? 'APPROVE' : 'REQUEST_REVISION', notes: text, reviewerName: displayName(user), at: nowISO() };
-        await docs(DELIV).update({ documentId: d.documentId, data: { ...data, revisions: revs } });
-        await bump(a);
-        await addEvent(a, role, action === 'approve' ? 'draft_approved' : 'revision_requested', user, { n: d.ordinal });
-        return reload(a.documentId, role, user);
+        d.revisions = arr(d.revisions).map((x) => ({ ...x }));
+        d.revisions[d.revisions.length - 1].review = { action: action === 'approve' ? 'APPROVE' : 'REQUEST_REVISION', notes: text, reviewerName: displayName(user), at: nowISO() };
+        pushEvent(a, r, action === 'approve' ? 'draft_approved' : 'revision_requested', user, { n: d.ordinal });
       });
+      return reload(asgId, role, user);
     },
     async submitEvidence(user, deliverableId, input = {}) {
-      const { a: a0 } = await deliverableAccess(user, deliverableId, 'creator');
-      return tx([`assignment:${a0.documentId}`], async () => {
-        const { a, role, d } = await deliverableAccess(user, deliverableId, 'creator');
+      const asgId = parentOf(deliverableId, '.');
+      const role = await withAssignment(user, asgId, { need: 'creator' }, (a, r) => {
+        const d = deliverableIn(a, deliverableId);
         if (!d.requiresPost) transition('This deliverable is not posted publicly');
         if (!(d.state === 'APPROVED' || (!d.requiresDraft && d.state === 'NOT_STARTED'))) transition('Post after the draft is approved');
         if (a.shippingState !== 'NOT_REQUIRED' && a.shippingState !== 'RECEIVED') transition('Confirm you received the product first');
         if (input.disclosureAcknowledged !== true) invalid({ disclosure: 'required' }, 'Confirm the sponsorship disclosure');
         if (!R.isDate(input.publishedAt) || input.publishedAt > today()) invalid({ publishedAt: 'invalid_date' });
-        const url = checkLink(input.url);
         // Evidence is creator-reported; API confirmation needs an approved integration (spec §6).
-        await docs(DELIV).update({ documentId: d.documentId, data: { state: 'POSTED', evidence: { url, publishedAt: input.publishedAt, disclosureAcknowledged: true, verificationState: 'USER_REPORTED', submittedAt: nowISO() } } });
-        await bump(a);
-        await addEvent(a, role, 'posted', user, { n: d.ordinal });
-        return reload(a.documentId, role, user);
+        d.evidence = { url: checkLink(input.url), publishedAt: input.publishedAt, disclosureAcknowledged: true, verificationState: 'USER_REPORTED', submittedAt: nowISO() };
+        d.state = 'POSTED';
+        pushEvent(a, r, 'posted', user, { n: d.ordinal });
       });
+      return reload(asgId, role, user);
     },
     async acceptDelivery(user, deliverableId) {
-      const { a: a0 } = await deliverableAccess(user, deliverableId, 'hiring', 'campaign.review');
-      const out = await tx([`assignment:${a0.documentId}`], async () => {
-        const { a, role, d } = await deliverableAccess(user, deliverableId, 'hiring', 'campaign.review');
-        const ok = d.requiresPost ? d.state === 'POSTED' : d.state === 'APPROVED';
-        if (!ok) transition(d.requiresPost ? 'Waiting for the post link' : 'Approve the delivery first');
-        await docs(DELIV).update({ documentId: d.documentId, data: { state: 'ACCEPTED', acceptedAt: nowISO() } });
-        await addEvent(a, role, 'delivery_accepted', user, { n: d.ordinal });
-        const rest = a.deliverables.filter((x) => x.documentId !== d.documentId);
-        if (rest.every((x) => x.state === 'ACCEPTED')) {
-          await bump(a, { deliveryAcceptedAt: nowISO(), paymentDueDate: R.addDays(today(), n(a.terms?.paymentTermDays)) });
-          await addEvent(a, 'system', n(a.netDueSatang) > 0 ? 'all_delivered' : 'all_delivered_no_cash');
-        } else await bump(a);
-        return role;
+      const asgId = parentOf(deliverableId, '.');
+      const role = await withAssignment(user, asgId, { need: 'hiring', perm: 'campaign.review' }, (a, r) => {
+        const d = deliverableIn(a, deliverableId);
+        if (!(d.requiresPost ? d.state === 'POSTED' : d.state === 'APPROVED')) transition(d.requiresPost ? 'Waiting for the post link' : 'Approve the delivery first');
+        d.state = 'ACCEPTED'; d.acceptedAt = nowISO();
+        pushEvent(a, r, 'delivery_accepted', user, { n: d.ordinal });
+        if (!a.deliverables.every((x) => x.state === 'ACCEPTED')) return {};
+        pushEvent(a, 'system', n(a.netDueSatang) > 0 ? 'all_delivered' : 'all_delivered_no_cash');
+        return { deliveryAcceptedAt: nowISO(), paymentDueDate: R.addDays(today(), n(a.terms?.paymentTermDays)) };
       });
-      await maybeComplete(a0.documentId);
-      return reload(a0.documentId, out, user);
+      await maybeComplete(asgId);
+      return reload(asgId, role, user);
     },
     async reportPayment(user, assignmentId, input = {}) {
-      const { role } = await assignmentAccess(user, assignmentId, 'hiring', 'campaign.payment_report');
       const key = String(input.idempotencyKey ?? '').slice(0, 100);
       if (!key) invalid({ idempotencyKey: 'required' });
-      return tx([`assignment:${assignmentId}`], async () => {
-        const { a } = await assignmentAccess(user, assignmentId, 'hiring', 'campaign.payment_report');
+      const role = await withAssignment(user, assignmentId, { need: 'hiring', perm: 'campaign.payment_report' }, async (a, r) => {
         // Same key → same record (double-click, retry after a timeout).
-        if (await docs(PAY).findFirst({ filters: { idempotencyKey: key }, fields: ['id'] })) return reload(assignmentId, role, user);
+        if (await docs(PAY).findFirst({ filters: { idempotencyKey: key }, fields: ['id'] })) return {};
         if (a.completedAt) transition('This assignment is complete');
         if (n(a.netDueSatang) <= 0) transition('No cash is due for this assignment');
         const amount = Number(input.amountSatang);
@@ -1050,34 +1046,30 @@ module.exports = ({ strapi }) => {
           assignment: assignmentId, amountSatang: amount, transferDate: input.transferDate, maskedReference: ref, note: R.str(input.note, 300), status: 'SUBMITTED',
           submittedBy: user.id, submittedByName: displayName(user).slice(0, 120), idempotencyKey: key,
         } });
-        await bump(a);
-        await addEvent(a, role, 'payment_reported', user, { amount });
-        return reload(assignmentId, role, user);
+        pushEvent(a, r, 'payment_reported', user, { amount });
+        return {};
       });
+      return reload(assignmentId, role, user);
     },
     async paymentAction(user, paymentId, action, note) {
       const p0 = await docs(PAY).findOne({ documentId: paymentId, populate: { assignment: { fields: ['documentId'] } } });
       if (!p0?.assignment) notFound('Payment not found');
       const asgId = p0.assignment.documentId;
-      const { role } = await assignmentAccess(user, asgId, 'creator');
-      await tx([`assignment:${asgId}`], async () => {
-        const { a } = await assignmentAccess(user, asgId, 'creator');
+      const role = await withAssignment(user, asgId, { need: 'creator' }, async (a, r) => {
         const p = a.payments.find((x) => x.documentId === paymentId);
         if (p.status !== 'SUBMITTED') transition('Already answered');
+        if (action !== 'confirm' && action !== 'dispute') invalid({ action: 'invalid' });
         const text = String(note ?? '').trim().slice(0, 300);
         if (action === 'dispute' && text.length < 5) invalid({ note: 'required' }, 'Say what is wrong');
-        if (action !== 'confirm' && action !== 'dispute') invalid({ action: 'invalid' });
         await docs(PAY).update({ documentId: paymentId, data: { status: action === 'confirm' ? 'CONFIRMED' : 'DISPUTED', respondedAt: nowISO(), responseNote: text } });
-        await bump(a);
-        await addEvent(a, role, action === 'confirm' ? 'payment_confirmed' : 'payment_disputed', user, { amount: p.amountSatang });
+        pushEvent(a, r, action === 'confirm' ? 'payment_confirmed' : 'payment_disputed', user, { amount: p.amountSatang });
+        return {};
       });
       await maybeComplete(asgId);
       return reload(asgId, role, user);
     },
     async proposeAmendment(user, assignmentId, input = {}) {
-      const { role } = await assignmentAccess(user, assignmentId, undefined, 'campaign.review');
-      return tx([`assignment:${assignmentId}`], async () => {
-        const { a } = await assignmentAccess(user, assignmentId, undefined, 'campaign.review');
+      const role = await withAssignment(user, assignmentId, { perm: 'campaign.review' }, (a, r) => {
         if (closedAsg(a)) transition('This assignment is closed');
         if (a.amendments.some((x) => x.status === 'PROPOSED')) transition('Answer the open change request first');
         const reason = String(input.reason ?? '').trim();
@@ -1099,71 +1091,67 @@ module.exports = ({ strapi }) => {
           if (s < R.paymentTotals(a.payments).confirmed) invalid({ settlementSatang: 'below_paid' });
           from.grossSatang = a.grossSatang; to.settlementSatang = s;
         }
-        await docs(AMEND).create({ data: { assignment: assignmentId, kind: input.kind, proposedBy: role, proposer: user.id, reason: reason.slice(0, 500), fromTerms: from, toTerms: to, status: 'PROPOSED' } });
-        await bump(a);
-        await addEvent(a, role, 'amendment_proposed', user, { kind: input.kind });
-        return reload(assignmentId, role, user);
+        a.amendments.push({ id: `${a.documentId}.a${a.amendments.length + 1}`, kind: input.kind, proposedBy: r, proposerId: user.id, reason: reason.slice(0, 500), from, to, status: 'PROPOSED', createdAt: nowISO(), respondedAt: null });
+        pushEvent(a, r, 'amendment_proposed', user, { kind: input.kind });
       });
+      return reload(assignmentId, role, user);
     },
     async amendmentAction(user, amendmentId, action) {
-      const m0 = await docs(AMEND).findOne({ documentId: amendmentId, populate: { assignment: { fields: ['documentId'] } } });
-      if (!m0?.assignment) notFound('Change request not found');
-      const asgId = m0.assignment.documentId;
-      const { role, a: a0 } = await assignmentAccess(user, asgId, undefined, 'campaign.review');
-      await tx([`campaign:${a0.campaign.documentId}`, `assignment:${asgId}`], async () => {
-        const { a } = await assignmentAccess(user, asgId, undefined, 'campaign.review');
-        const m = a.amendments.find((x) => x.documentId === amendmentId);
+      const asgId = parentOf(amendmentId, '.a');
+      let campaignDoc = null; let kind = null;
+      const role = await withAssignment(user, asgId, { perm: 'campaign.review', lockCampaign: true }, async (a, r) => {
+        const m = a.amendments.find((x) => x.id === amendmentId);
+        if (!m) notFound('Change request not found');
         if (m.status !== 'PROPOSED') transition('Already answered');
-        let status;
-        if (action === 'withdraw') { if (m.proposedBy !== role) forbidden('Only the proposer can withdraw'); status = 'WITHDRAWN'; }
+        let changes = {};
+        if (action === 'withdraw') { if (m.proposedBy !== r) forbidden('Only the proposer can withdraw'); m.status = 'WITHDRAWN'; }
         else if (action === 'accept' || action === 'decline') {
-          if (m.proposedBy === role) forbidden('The other side answers this request');
-          status = action === 'accept' ? 'ACCEPTED' : 'DECLINED';
-          if (action === 'accept') await applyAmendment(a, m);
+          if (m.proposedBy === r) forbidden('The other side answers this request');
+          m.status = action === 'accept' ? 'ACCEPTED' : 'DECLINED';
+          if (action === 'accept') changes = await applyAmendment(a, m);
         } else invalid({ action: 'invalid' });
-        await docs(AMEND).update({ documentId: amendmentId, data: { status, respondedAt: nowISO() } });
-        await addEvent(a, role, `amendment_${status.toLowerCase()}`, user, { kind: m.kind });
+        m.respondedAt = nowISO();
+        pushEvent(a, r, `amendment_${m.status.toLowerCase()}`, user, { kind: m.kind });
+        campaignDoc = a.campaign.documentId; kind = m.kind;
+        return changes;
       });
-      if (m0.kind === 'CANCELLATION') await maybeCompleteCampaign(a0.campaign.documentId);
+      if (kind === 'CANCELLATION') await maybeCompleteCampaign(campaignDoc);
       return reload(asgId, role, user);
     },
     async openDispute(user, assignmentId, input = {}) {
-      const { role } = await assignmentAccess(user, assignmentId, undefined, 'campaign.review');
-      return tx([`assignment:${assignmentId}`], async () => {
-        const { a } = await assignmentAccess(user, assignmentId, undefined, 'campaign.review');
+      const role = await withAssignment(user, assignmentId, { perm: 'campaign.review' }, async (a, r) => {
         if (a.disputes.some(isOpenDispute)) transition('A case is already open');
         if (!R.DISPUTE_REASONS.includes(input.reason)) invalid({ reason: 'invalid' });
         const details = String(input.details ?? '').trim();
         if (details.length < 10) invalid({ details: 'too_short' }, 'Describe what happened');
-        await docs(DISPUTE).create({ data: { assignment: assignmentId, openedBy: role, opener: user.id, reason: input.reason, details: details.slice(0, 2000), status: 'OPEN' } });
-        await bump(a);
-        await addEvent(a, role, 'dispute_opened', user, { reason: input.reason });
+        await docs(DISPUTE).create({ data: { assignment: assignmentId, openedBy: r, opener: user.id, reason: input.reason, details: details.slice(0, 2000), status: 'OPEN' } });
+        pushEvent(a, r, 'dispute_opened', user, { reason: input.reason });
         strapi.log.warn(`[campboard] dispute opened on assignment ${assignmentId} (${input.reason})`);
-        return reload(assignmentId, role, user);
+        return {};
       });
+      return reload(assignmentId, role, user);
     },
     async comment(user, assignmentId, text) {
-      const { a, role } = await assignmentAccess(user, assignmentId);
       const body = String(text ?? '').replace(/[<>]/g, '').trim();
       if (!body) invalid({ text: 'required' });
       if (body.length > 1000) invalid({ text: 'too_long' });
-      const since = new Date(Date.now() - 60_000).toISOString();
-      if ((await docs(EVENT).count({ filters: { assignment: { documentId: assignmentId }, type: 'comment', actorUser: { id: user.id }, createdAt: { $gte: since } } })) >= 5) err(429, 'RATE_LIMITED', 'Slow down a little');
-      await addEvent(a, role, 'comment', user, undefined, body);
+      const role = await withAssignment(user, assignmentId, {}, (a, r) => {
+        const since = new Date(Date.now() - 60_000).toISOString();
+        if (a.events.filter((e) => e.type === 'comment' && e.actorUserId === user.id && e.at > since).length >= 5) err(429, 'RATE_LIMITED', 'Slow down a little');
+        pushEvent(a, r, 'comment', user, undefined, body);
+      });
       return reload(assignmentId, role, user);
     },
 
     // ---------------------------------------------------------- creator workspace
     async externalJobs(user, includeArchived) {
-      const rows = await many(JOB, { user: { id: user.id }, ...(includeArchived ? {} : { archivedAt: { $null: true } }) }, { sort: 'updatedAt:desc' });
-      return rows.map(jobView);
+      return (await many(JOB, { user: { id: user.id }, ...(includeArchived ? {} : { archivedAt: { $null: true } }) }, { sort: 'updatedAt:desc' })).map(jobView);
     },
     async externalJob(user, id) { return jobView(await jobAccess(user, id)); },
     async createExternalJob(user, input) {
       const data = cleanJob(input);
       const delivered = data.status === 'DELIVERED' || data.status === 'PAID';
-      const j = await docs(JOB).create({ data: { ...data, user: user.id, payments: [], expenses: [], deliveredAt: delivered ? nowISO() : null, version: 1 } });
-      return jobView(j);
+      return jobView(await docs(JOB).create({ data: { ...data, user: user.id, payments: [], expenses: [], deliveredAt: delivered ? nowISO() : null, version: 1 } }));
     },
     async updateExternalJob(user, id, input = {}) {
       const j = await jobAccess(user, id);
@@ -1183,8 +1171,7 @@ module.exports = ({ strapi }) => {
       if (!R.isDate(input.receivedAt) || input.receivedAt > today()) invalid({ receivedAt: 'invalid_date' });
       const payments = [...arr(j.payments), { id: crypto.randomUUID(), amountSatang: amount, receivedAt: input.receivedAt, note: R.str(input.note, 300), createdAt: nowISO() }];
       const net = j.grossSatang === null || j.grossSatang === undefined ? null : n(j.grossSatang) - n(j.withholdingSatang);
-      const received = R.sum(payments.map((p) => p.amountSatang));
-      const status = net !== null && received >= net && j.status === 'DELIVERED' ? 'PAID' : j.status;
+      const status = net !== null && R.sum(payments.map((p) => p.amountSatang)) >= net && j.status === 'DELIVERED' ? 'PAID' : j.status;
       return jobView(await docs(JOB).update({ documentId: id, data: { payments, status, version: j.version + 1 } }));
     },
     async addExpense(user, id, input = {}) {
@@ -1204,15 +1191,15 @@ module.exports = ({ strapi }) => {
       const inRange = (x) => x >= q.from && x <= q.to;
       const t = today();
       const p = await profileOf(user.id);
-      const asgRows = p && source !== 'external' ? await many(ASG, { profile: { documentId: p.documentId } }, { fields: ['documentId'] }) : [];
-      const asg = await Promise.all(asgRows.map((r) => loadAssignment(r.documentId)));
+      const asg = p && source !== 'external' ? await withMoney(await many(ASG, { profile: { documentId: p.documentId } }, { populate: ASG_POP })) : [];
       const jobs = source !== 'marketplace' ? (await many(JOB, { user: { id: user.id }, archivedAt: { $null: true } })).map(jobView) : [];
       const history = [];
       for (const a of asg) for (const x of a.payments) if (x.status === 'CONFIRMED' && inRange(x.transferDate)) history.push({ date: x.transferDate, amountSatang: x.amountSatang, origin: 'MARKETPLACE_CONFIRMED', title: a.terms?.title ?? '—', counterparty: brandInfo(a.brand).name, link: `/app/assignments/${a.documentId}` });
       for (const j of jobs) for (const x of j.payments) if (inRange(x.receivedAt)) history.push({ date: x.receivedAt, amountSatang: x.amountSatang, origin: 'EXTERNAL_SELF_REPORTED', title: j.title, counterparty: j.clientName, link: `/app/creator/external-jobs/${j.id}` });
       history.sort((a, b) => b.date.localeCompare(a.date));
-      const mReceived = R.sum(history.filter((h) => h.origin === 'MARKETPLACE_CONFIRMED').map((h) => h.amountSatang));
-      const eReceived = R.sum(history.filter((h) => h.origin === 'EXTERNAL_SELF_REPORTED').map((h) => h.amountSatang));
+      const sumOrigin = (o) => R.sum(history.filter((h) => h.origin === o).map((h) => h.amountSatang));
+      const mReceived = sumOrigin('MARKETPLACE_CONFIRMED');
+      const eReceived = sumOrigin('EXTERNAL_SELF_REPORTED');
       let awaitingM = 0; let overdue = 0; let disputed = 0; let wip = 0;
       for (const a of asg) {
         const tot = R.paymentTotals(a.payments);
@@ -1232,15 +1219,15 @@ module.exports = ({ strapi }) => {
       const agreedA = asg.filter((a) => inRange(String(a.createdAt).slice(0, 10)));
       const agreedJ = jobs.filter((j) => inRange((j.startDate ?? String(j.createdAt)).slice(0, 10)));
       const expenses = R.sum(jobs.flatMap((j) => j.expenses.filter((e) => inRange(e.incurredAt)).map((e) => e.amountSatang)));
-      const apps = p ? await many(APP, { profile: { documentId: p.documentId } }, { fields: ['documentId', 'status'] }) : [];
-      const pendingOffers = apps.length ? await many(OFFER, { application: { documentId: { $in: apps.map((x) => x.documentId) } }, status: 'PENDING' }, { fields: ['netSatang'] }) : [];
+      const apps = p ? await many(APP, { profile: { documentId: p.documentId } }, { fields: ['status', 'offerStatus', 'offerNetSatang'] }) : [];
+      const pendingOffers = apps.filter((a) => a.offerStatus === 'PENDING');
       const months = [];
       for (let m = q.from.slice(0, 7); m <= q.to.slice(0, 7) && months.length < 36; m = R.addDays(`${m}-28`, 7).slice(0, 7)) months.push(m);
       const upcoming = [];
       for (const a of asg) {
         if (closedAsg(a)) continue;
         for (const d of a.deliverables) if (d.state !== 'ACCEPTED') upcoming.push({ date: d.dueDate, title: `${a.terms?.title ?? ''} · #${d.ordinal}`, kind: 'deliverable', link: `/app/assignments/${a.documentId}`, overdue: d.dueDate < t });
-        if (a.deliveryAcceptedAt && a.paymentDueDate && !settledState(paymentStateOf(a, a.payments, a.disputes))) upcoming.push({ date: a.paymentDueDate, title: a.terms?.title ?? '', kind: 'payment', link: `/app/assignments/${a.documentId}`, overdue: a.paymentDueDate < t });
+        if (a.deliveryAcceptedAt && a.paymentDueDate && !settledState(paymentStateOf(a))) upcoming.push({ date: a.paymentDueDate, title: a.terms?.title ?? '', kind: 'payment', link: `/app/assignments/${a.documentId}`, overdue: a.paymentDueDate < t });
       }
       for (const j of jobs) if (j.dueDate && (j.status === 'PLANNED' || j.status === 'IN_PROGRESS')) upcoming.push({ date: j.dueDate, title: j.title, kind: 'external', link: `/app/creator/external-jobs/${j.id}`, overdue: j.dueDate < t });
       upcoming.sort((a, b) => a.date.localeCompare(b.date));
@@ -1254,13 +1241,13 @@ module.exports = ({ strapi }) => {
         grossAgreedSatang: R.sum(agreedA.map((a) => n(a.grossSatang))) + R.sum(agreedJ.map((j) => n(j.grossSatang))),
         withholdingSatang: R.sum(agreedA.map((a) => n(a.withholdingSatang))) + R.sum(agreedJ.map((j) => n(j.withholdingSatang))),
         expensesSatang: expenses, cashNetSatang: received - expenses,
-        pipeline: { applications: apps.filter((a) => a.status === 'APPLIED' || a.status === 'SHORTLISTED').length, offers: pendingOffers.length, offerValueSatang: R.sum(pendingOffers.map((o) => n(o.netSatang))) },
+        pipeline: { applications: apps.filter((a) => a.status === 'APPLIED' || a.status === 'SHORTLISTED').length, offers: pendingOffers.length, offerValueSatang: R.sum(pendingOffers.map((o) => n(o.offerNetSatang))) },
         byMonth: months.map((m) => ({ month: m, marketplaceSatang: sumMonth(m, 'MARKETPLACE_CONFIRMED'), externalSatang: sumMonth(m, 'EXTERNAL_SELF_REPORTED') })),
         stages: [
           { key: 'applied', count: apps.filter((a) => a.status === 'APPLIED' || a.status === 'SHORTLISTED').length },
           { key: 'offers', count: pendingOffers.length },
           { key: 'active', count: asg.filter((a) => !closedAsg(a) && !a.deliveryAcceptedAt).length },
-          { key: 'awaitingPayment', count: asg.filter((a) => !a.completedAt && (a.deliveryAcceptedAt || a.cancelledAt) && !settledState(paymentStateOf(a, a.payments, a.disputes))).length },
+          { key: 'awaitingPayment', count: asg.filter((a) => !a.completedAt && (a.deliveryAcceptedAt || a.cancelledAt) && !settledState(paymentStateOf(a))).length },
           { key: 'completed', count: asg.filter((a) => a.completedAt).length },
           { key: 'external', count: jobs.length },
         ],
@@ -1271,19 +1258,18 @@ module.exports = ({ strapi }) => {
       await sweep();
       const roles = await rolesOf(user);
       const ids = [...roles.keys()].filter((b) => (!brandId || b === brandId) && roleCan(roles.get(b).role, 'campaign.read'));
-      const cs = ids.length ? await many(CAMPAIGN, { brand: { documentId: { $in: ids } } }, { populate: { brand: { fields: ['documentId'] } } }) : [];
+      if (!ids.length) return EMPTY_OVERVIEW();
+      const cs = await many(CAMPAIGN, { brand: { documentId: { $in: ids } } }, { populate: { brand: { fields: ['documentId'] } } });
       const live = cs.filter((c) => c.lifecycle !== 'DRAFT');
       const fin = live.filter((c) => roleCan(roles.get(c.brand.documentId)?.role, 'campaign.finance.read'));
       const caps = await Promise.all(fin.map((c) => capacity(c.documentId)));
-      const asgRows = ids.length ? await many(ASG, { brand: { documentId: { $in: ids } } }, { fields: ['documentId'] }) : [];
-      const asg = await Promise.all(asgRows.map((r) => loadAssignment(r.documentId)));
+      const asg = await withMoney(await many(ASG, { brand: { documentId: { $in: ids } } }, { populate: { campaign: { fields: ['documentId'] } } }));
       const finIds = new Set(fin.map((c) => c.documentId));
       const finAsg = asg.filter((a) => finIds.has(a.campaign?.documentId));
       const t = today();
-      const counts = { DRAFT: 0, RECRUITING: 0, ACTIVE: 0, COMPLETED: 0, PAUSED: 0, CANCELLED: 0 };
+      const counts = EMPTY_OVERVIEW().campaigns;
       for (const c of cs) counts[c.lifecycle]++;
-      const apps = live.length ? await many(APP, { campaign: { documentId: { $in: live.map((c) => c.documentId) } } }, { fields: ['documentId'] }) : [];
-      const offered = apps.length ? new Set((await many(OFFER, { application: { documentId: { $in: apps.map((a) => a.documentId) } } }, { populate: { application: { fields: ['documentId'] } }, fields: ['id'] })).map((o) => o.application?.documentId)).size : 0;
+      const apps = live.length ? await many(APP, { campaign: { documentId: { $in: live.map((c) => c.documentId) } } }, { fields: ['offerNumber'] }) : [];
       const accepted = R.sum(asg.map((a) => a.deliverables.filter((d) => d.state === 'ACCEPTED').length));
       const paid = R.sum(finAsg.map((a) => R.paymentTotals(a.payments).confirmed));
       const slotLimit = R.sum(live.filter((c) => c.lifecycle !== 'CANCELLED').map((c) => c.slotLimit));
@@ -1293,7 +1279,7 @@ module.exports = ({ strapi }) => {
       return {
         campaigns: counts,
         money: { plannedSatang: planned, budgetSatang: planned, reservedSatang: reserved, committedSatang: committed, paidNetSatang: paid, withholdingSatang: R.sum(finAsg.map((a) => n(a.withholdingSatang))), remainingSatang: planned - reserved - committed },
-        recruiting: { applicants: apps.length, offered, accepted: asg.length, slotLimit, fillRate: slotLimit ? asg.length / slotLimit : null },
+        recruiting: { applicants: apps.length, offered: apps.filter((a) => n(a.offerNumber) > 0).length, accepted: asg.length, slotLimit, fillRate: slotLimit ? asg.length / slotLimit : null },
         delivery: {
           assignments: asg.length, deliverablesApproved: accepted, deliverablesTotal: R.sum(asg.map((a) => a.deliverables.length)),
           overdue: asg.filter((a) => !closedAsg(a) && a.deliverables.some((d) => R.isDeliverableOverdue(d, t))).length,
@@ -1311,19 +1297,17 @@ module.exports = ({ strapi }) => {
       const roles = await rolesOf(user);
       const ids = [...roles.keys()].filter((b) => roleCan(roles.get(b).role, 'campaign.read'));
       const cs = ids.length ? await many(CAMPAIGN, { brand: { documentId: { $in: ids } } }, { fields: ['documentId', 'lifecycle', 'recruitmentState'] }) : [];
-      const hiringRows = ids.length ? await many(ASG, { brand: { documentId: { $in: ids } } }, { fields: ['documentId'] }) : [];
-      const hiringAsg = await Promise.all(hiringRows.map((r) => loadAssignment(r.documentId)));
+      const hiringAsg = ids.length ? await withMoney(await many(ASG, { brand: { documentId: { $in: ids } } })) : [];
       const p = await profileOf(user.id);
       const apps = p ? await many(APP, { profile: { documentId: p.documentId } }, { fields: ['status'] }) : [];
-      const myRows = p ? await many(ASG, { profile: { documentId: p.documentId } }, { fields: ['documentId'] }) : [];
-      const myAsg = await Promise.all(myRows.map((r) => loadAssignment(r.documentId)));
+      const myAsg = p ? await withMoney(await many(ASG, { profile: { documentId: p.documentId } })) : [];
       const newApplicants = cs.length ? await docs(APP).count({ filters: { status: 'APPLIED', campaign: { documentId: { $in: cs.map((c) => c.documentId) } } } }) : 0;
       return {
         view: pref.accountTypes.includes('creator') ? pref.activeView : 'hiring',
         hiring: cs.length ? {
           recruiting: cs.filter((c) => c.recruitmentState === 'OPEN' && (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE')).length,
           toReview: hiringAsg.filter((a) => !a.completedAt && a.deliverables.some((d) => d.state === 'DRAFT_SUBMITTED' || d.state === 'POSTED')).length,
-          awaitingPayment: hiringAsg.filter((a) => !a.completedAt && (a.deliveryAcceptedAt || a.cancelledAt) && !settledState(paymentStateOf(a, a.payments, a.disputes))).length,
+          awaitingPayment: hiringAsg.filter((a) => !a.completedAt && (a.deliveryAcceptedAt || a.cancelledAt) && !settledState(paymentStateOf(a))).length,
           applicants: newApplicants,
         } : null,
         creator: p ? {
@@ -1337,62 +1321,8 @@ module.exports = ({ strapi }) => {
 
     sweep: () => sweep(true),
   };
-
-  // ------------------------------------------------------------ internals used above
-  async function deliverableAccess(user, deliverableId, need, perm) {
-    const d0 = await docs(DELIV).findOne({ documentId: deliverableId, populate: { assignment: { fields: ['documentId'] } } });
-    if (!d0?.assignment) notFound('Deliverable not found');
-    const r = await assignmentAccess(user, d0.assignment.documentId, need, perm);
-    if (closedAsg(r.a)) transition('This assignment is closed');
-    return { ...r, d: r.a.deliverables.find((x) => x.documentId === deliverableId) };
-  }
-
-  async function createAssignment(app, c, offer, user) {
-    const terms = offer.terms;
-    const asg = await docs(ASG).create({ data: {
-      campaign: c.documentId, application: app.documentId, offer: offer.documentId, offerKey: offer.documentId, profile: app.profile.documentId, brand: c.brand.documentId,
-      terms, grossSatang: offer.grossSatang, withholdingSatang: offer.withholdingSatang, netDueSatang: offer.netSatang, giftValueSatang: offer.giftValueSatang ?? 0,
-      shippingState: terms.shippingRequired ? 'AWAITING_ADDRESS' : 'NOT_REQUIRED', version: 1,
-    } });
-    let ordinal = 0;
-    for (const s of terms.deliverables) {
-      for (let i = 0; i < s.quantity; i++) {
-        ordinal++;
-        const due = s.requiresDraft && terms.dates.draftDueDate && s.platform === 'ugc' ? terms.dates.draftDueDate : terms.dates.publishDueDate;
-        await docs(DELIV).create({ data: {
-          assignment: asg.documentId, deliverableKey: `${asg.documentId}:${s.key}:${ordinal}`, specKey: s.key, platform: s.platform, format: s.format, ordinal,
-          requiresPost: s.platform !== 'ugc', requiresDraft: s.requiresDraft, revisionLimit: s.revisionLimit, revisionsRequested: 0, dueDate: due, state: 'NOT_STARTED', revisions: [],
-        } });
-      }
-    }
-    const full = await loadAssignment(asg.documentId);
-    await addEvent(full, 'creator', 'offer_accepted', user);
-    return asg;
-  }
-
-  async function applyAmendment(a, m) {
-    const to = m.toTerms ?? {};
-    if (m.kind === 'DEADLINE' && to.publishDueDate) {
-      const old = a.terms.dates.publishDueDate;
-      for (const d of a.deliverables) if (d.state !== 'ACCEPTED' && d.dueDate === old) await docs(DELIV).update({ documentId: d.documentId, data: { dueDate: to.publishDueDate } });
-      await bump(a, { terms: { ...a.terms, dates: { ...a.terms.dates, publishDueDate: to.publishDueDate } } });
-    }
-    if (m.kind === 'COMPENSATION' && to.grossSatang !== undefined) {
-      if (to.grossSatang > a.grossSatang) {
-        const c = await docs(CAMPAIGN).findOne({ documentId: a.campaign.documentId, fields: ['budgetSatang'] });
-        const cap = await capacity(a.campaign.documentId);
-        if (cap.reservedSatang + cap.committedSatang + to.grossSatang - a.grossSatang > c.budgetSatang) err(409, 'BUDGET_EXCEEDED', 'The new pay goes over the campaign budget');
-      }
-      await bump(a, { grossSatang: to.grossSatang, netDueSatang: to.grossSatang - n(a.withholdingSatang) });
-    }
-    if (m.kind === 'CANCELLATION') {
-      // The agreed settlement replaces the net obligation; payments recorded so far stay.
-      await bump(a, { cancelledAt: nowISO(), netDueSatang: n(to.settlementSatang), withholdingSatang: 0, paymentDueDate: R.addDays(today(), n(a.terms?.paymentTermDays)) });
-    }
-  }
-
   return api;
 };
 
 module.exports.CampboardError = CampboardError;
-module.exports.UIDS = { PREF, PROFILE, SOCIAL, BRANDV, CAMPAIGN, BRIEF, APP, OFFER, ASG, DELIV, PAY, AMEND, DISPUTE, EVENT, JOB };
+module.exports.UIDS = { PROFILE, SOCIAL, JOB, CAMPAIGN, APP, ASG, PAY, DISPUTE, BRAND };

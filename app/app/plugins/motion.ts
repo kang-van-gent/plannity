@@ -4,7 +4,8 @@ import type { Directive } from 'vue'
 
 type AnimFrom = 'up' | 'down' | 'left' | 'right' | 'scale' | 'fade' | 'pop'
 // Number values and `delay` are accepted for compatibility; stagger now comes from on-screen order.
-export type AnimBinding = number | { delay?: number; from?: AnimFrom; scroll?: boolean; duration?: number } | undefined
+/** `false` switches the entrance off (e.g. a component placed inside an already-animated block). */
+export type AnimBinding = number | { delay?: number; from?: AnimFrom; scroll?: boolean; duration?: number } | false | undefined
 
 const FROM: Record<AnimFrom, gsap.TweenVars> = {
   up: { y: 28 },
@@ -79,11 +80,12 @@ export default defineNuxtPlugin((nuxtApp) => {
    * the page curtain is still covering the screen.
    */
   const anim: Directive<AnimEl, AnimBinding> = {
-    getSSRProps: () => ({ 'data-anim': '' }),
-    beforeMount(el) {
-      if (!prefersReducedMotion()) el.style.opacity = '0'
+    getSSRProps: (binding) => (binding.value === false ? {} : { 'data-anim': '' }),
+    beforeMount(el, binding) {
+      if (binding.value !== false && !prefersReducedMotion()) el.style.opacity = '0'
     },
     mounted(el, binding) {
+      if (binding.value === false) return
       if (prefersReducedMotion()) { el.style.opacity = '1'; return }
       const v = binding.value
       const o = typeof v === 'number' || v === undefined ? {} : v

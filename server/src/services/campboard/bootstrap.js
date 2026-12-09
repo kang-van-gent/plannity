@@ -6,7 +6,7 @@
  * - Strapi's `unique: true` is checked in application code only, so the invariants the spec
  *   relies on get real Postgres unique indexes and CHECK constraints here (idempotent).
  * - Staff review verification in the Strapi admin (Content Manager): setting a creator's
- *   identity, a social account's ownership or a brand verification to VERIFIED fills in the
+ *   identity, a social account's ownership or a brand's CampBoard verification to VERIFIED fills in the
  *   dates/method and, for social accounts, the global one-verified-owner key.
  * - A light sweep expires offers and closes recruitment past its date (the API also checks
  *   expiry synchronously, so a late sweep can never let an expired offer be accepted).
@@ -15,21 +15,20 @@ const createService = require('./index');
 const { UIDS } = createService;
 
 const UNIQUE = [
-  ['cb_preferences', 'user_key'], ['cb_creator_profiles', 'user_key'], ['cb_social_accounts', 'verified_key'], ['cb_brand_verifications', 'brand_key'],
-  ['cb_campaigns', 'publish_key'], ['cb_campaign_briefs', 'revision_key'], ['cb_applications', 'app_key'], ['cb_offers', 'pending_key'],
-  ['cb_assignments', 'offer_key'], ['cb_deliverables', 'deliverable_key'], ['cb_payments', 'idempotency_key'],
+  ['cb_creator_profiles', 'user_key'], ['cb_creator_social_accounts', 'verified_key'], ['cb_campaigns', 'publish_key'],
+  ['cb_campaign_applications', 'app_key'], ['cb_campaign_assignments', 'application_key'], ['cb_campaign_payments', 'idempotency_key'],
 ];
 const CHECKS = [
   ['cb_campaigns', 'cb_campaigns_money_ck', 'slot_limit > 0 and budget_satang >= 0'],
-  ['cb_offers', 'cb_offers_money_ck', 'gross_satang >= 0 and withholding_satang >= 0 and withholding_satang <= gross_satang and net_satang = gross_satang - withholding_satang'],
-  ['cb_assignments', 'cb_assignments_money_ck', 'gross_satang >= 0 and withholding_satang >= 0 and net_due_satang >= 0'],
-  ['cb_payments', 'cb_payments_amount_ck', 'amount_satang > 0'],
+  ['cb_campaign_applications', 'cb_campaign_applications_offer_ck', 'offer_gross_satang is null or (offer_gross_satang >= 0 and offer_withholding_satang >= 0 and offer_withholding_satang <= offer_gross_satang and offer_net_satang = offer_gross_satang - offer_withholding_satang)'],
+  ['cb_campaign_assignments', 'cb_campaign_assignments_money_ck', 'gross_satang >= 0 and withholding_satang >= 0 and net_due_satang >= 0'],
+  ['cb_campaign_payments', 'cb_campaign_payments_amount_ck', 'amount_satang > 0'],
 ];
 const INDEXES = [
   ['cb_campaigns', 'cb_campaigns_market_ix', 'lifecycle, recruitment_state, closes_on'],
-  ['cb_applications', 'cb_applications_status_ix', 'status'],
-  ['cb_offers', 'cb_offers_expiry_ix', 'status, expires_at'],
-  ['cb_payments', 'cb_payments_status_ix', 'status'],
+  ['cb_campaign_applications', 'cb_campaign_applications_status_ix', 'status'],
+  ['cb_campaign_applications', 'cb_campaign_applications_offer_ix', 'offer_status, offer_expires_at'],
+  ['cb_campaign_payments', 'cb_campaign_payments_status_ix', 'status'],
 ];
 
 async function ensureConstraints(strapi) {
@@ -54,7 +53,7 @@ const inOneYear = () => new Date(Date.now() + 365 * 86400_000).toISOString();
 
 function subscribeReviewHooks(strapi) {
   strapi.db.lifecycles.subscribe({
-    models: [UIDS.SOCIAL, UIDS.PROFILE, UIDS.BRANDV],
+    models: [UIDS.SOCIAL, UIDS.PROFILE, UIDS.BRAND],
     async beforeUpdate(event) {
       const data = event.params.data;
       if (!data) return;
@@ -75,7 +74,8 @@ function subscribeReviewHooks(strapi) {
         data.identityExpiresAt ??= row?.identityExpiresAt ?? inOneYear();
         data.identityMethod ??= 'MANUAL_REVIEW';
       }
-      if (uid === UIDS.BRANDV && data.status !== undefined && data.status !== 'PENDING') data.reviewedAt = now();
+      // Brand → CampBoard verification set by staff on the brand itself.
+      if (uid === UIDS.BRAND && data.campboardVerification !== undefined && data.campboardVerification !== 'PENDING') data.campboardVerificationReviewedAt = now();
     },
   });
 }

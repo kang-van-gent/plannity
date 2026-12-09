@@ -1,0 +1,66 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_disputes",
+  "info": {
+    "singularName": "campaign-dispute",
+    "pluralName": "campaign-disputes",
+    "displayName": "Campaign Dispute",
+    "description": "STAFF: review the case, then set status and write the outcome (a mediated outcome, not a legal ruling)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "reason": {
+      "type": "enumeration",
+      "enum": [
+        "NONPAYMENT",
+        "NON_DELIVERY",
+        "UNAUTHORIZED_CHANGE",
+        "SAFETY",
+        "OTHER"
+      ],
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "OPEN",
+        "UNDER_REVIEW",
+        "RESOLVED",
+        "CLOSED"
+      ],
+      "required": true,
+      "default": "OPEN"
+    },
+    "outcome": {
+      "type": "text"
+    },
+    "assignment": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.campaign-assignment"
+    },
+    "openedBy": {
+      "type": "enumeration",
+      "enum": [
+        "creator",
+        "hiring"
+      ],
+      "required": true
+    },
+    "opener": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "details": {
+      "type": "text",
+      "private": true
+    },
+    "resolvedAt": {
+      "type": "datetime"
+    }
+  }
+}

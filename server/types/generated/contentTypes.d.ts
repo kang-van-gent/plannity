@@ -928,6 +928,13 @@ export interface ApiBrandBrand extends Struct.CollectionTypeSchema {
   };
   attributes: {
     archivedAt: Schema.Attribute.DateTime;
+    campboardVerification: Schema.Attribute.Enumeration<
+      ['NOT_STARTED', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED', 'EXPIRED']
+    > &
+      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+    campboardVerificationNote: Schema.Attribute.Text & Schema.Attribute.Private;
+    campboardVerificationRequestedAt: Schema.Attribute.DateTime;
+    campboardVerificationReviewedAt: Schema.Attribute.DateTime;
     color: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 9;
@@ -977,64 +984,93 @@ export interface ApiBrandBrand extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiCampboardCbAmendment extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_amendments';
+export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaigns';
   info: {
-    description: 'Proposed changes to agreed terms; the original terms stay until the other side agrees.';
-    displayName: 'CampBoard \u00B7 Assignment change request';
-    pluralName: 'cb-amendments';
-    singularName: 'cb-amendment';
+    description: 'A marketplace campaign of one brand. `brief` is the current brief; `briefHistory` keeps every earlier revision (never edited).';
+    displayName: 'Campaign';
+    pluralName: 'campaigns';
+    singularName: 'campaign';
   };
   options: {
     draftAndPublish: false;
   };
   attributes: {
-    assignment: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-assignment'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    fromTerms: Schema.Attribute.JSON;
-    kind: Schema.Attribute.Enumeration<
-      ['DEADLINE', 'COMPENSATION', 'CANCELLATION']
-    > &
-      Schema.Attribute.Required;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-amendment'
-    > &
-      Schema.Attribute.Private;
-    proposedBy: Schema.Attribute.Enumeration<['creator', 'hiring']> &
-      Schema.Attribute.Required;
-    proposer: Schema.Attribute.Relation<
+    author: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.user'
     >;
-    publishedAt: Schema.Attribute.DateTime;
-    reason: Schema.Attribute.Text;
-    respondedAt: Schema.Attribute.DateTime;
-    status: Schema.Attribute.Enumeration<
-      ['PROPOSED', 'ACCEPTED', 'DECLINED', 'WITHDRAWN']
+    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
+    brief: Schema.Attribute.JSON;
+    briefHistory: Schema.Attribute.JSON;
+    briefRevision: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    budgetSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    cancelReason: Schema.Attribute.Text;
+    closesOn: Schema.Attribute.Date;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    feeCredits: Schema.Attribute.Integer;
+    lifecycle: Schema.Attribute.Enumeration<
+      ['DRAFT', 'RECRUITING', 'ACTIVE', 'COMPLETED', 'PAUSED', 'CANCELLED']
     > &
       Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'PROPOSED'>;
-    toTerms: Schema.Attribute.JSON;
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    listedAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    publishKey: Schema.Attribute.String &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    recruitmentState: Schema.Attribute.Enumeration<
+      ['OPEN', 'PAUSED', 'CLOSED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'CLOSED'>;
+    slotLimit: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 200;
+          min: 1;
+        },
+        number
+      >;
+    sourceContent: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::content.content'
+    >;
+    sourceContentTitle: Schema.Attribute.String;
+    title: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
   };
 }
 
-export interface ApiCampboardCbApplication extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_applications';
+export interface ApiCampboardCampaignApplication
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_applications';
   info: {
-    description: 'One per campaign and creator.';
-    displayName: 'CampBoard \u00B7 Campaign application';
-    pluralName: 'cb-applications';
-    singularName: 'cb-application';
+    description: "One creator's application to one campaign, including the offer (terms snapshot + pay). A pending offer holds one slot until answered or expired.";
+    displayName: 'Campaign Application';
+    pluralName: 'campaign-applications';
+    singularName: 'campaign-application';
   };
   options: {
     draftAndPublish: false;
@@ -1046,10 +1082,7 @@ export interface ApiCampboardCbApplication extends Struct.CollectionTypeSchema {
       Schema.Attribute.Unique;
     assignmentId: Schema.Attribute.String;
     briefRevision: Schema.Attribute.Integer & Schema.Attribute.Required;
-    campaign: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-campaign'
-    >;
+    campaign: Schema.Attribute.Relation<'manyToOne', 'api::campboard.campaign'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1058,16 +1091,57 @@ export interface ApiCampboardCbApplication extends Struct.CollectionTypeSchema {
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-application'
+      'api::campboard.campaign-application'
     > &
       Schema.Attribute.Private;
+    offerCreatedAt: Schema.Attribute.DateTime;
+    offerExpiresAt: Schema.Attribute.DateTime;
+    offerGiftValueSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    offerGrossSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    offerHistory: Schema.Attribute.JSON;
+    offerMessage: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
+    offerNetSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    offerNumber: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    offerRespondedAt: Schema.Attribute.DateTime;
+    offerStatus: Schema.Attribute.Enumeration<
+      ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'REVOKED']
+    >;
+    offerTerms: Schema.Attribute.JSON;
+    offerWithholdingSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     pitch: Schema.Attribute.Text &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 1500;
       }>;
     profile: Schema.Attribute.Relation<
       'manyToOne',
-      'api::campboard.cb-creator-profile'
+      'api::campboard.creator-profile'
     >;
     publishedAt: Schema.Attribute.DateTime;
     selectedSocialIds: Schema.Attribute.JSON;
@@ -1094,33 +1168,38 @@ export interface ApiCampboardCbApplication extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiCampboardCbAssignment extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_assignments';
+export interface ApiCampboardCampaignAssignment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_assignments';
   info: {
-    description: 'Shared workroom record (not brand membership). Created only by accepting an offer.';
-    displayName: 'CampBoard \u00B7 Campaign assignment';
-    pluralName: 'cb-assignments';
-    singularName: 'cb-assignment';
+    description: 'The shared workroom after an offer is accepted (not brand membership). Deliverables, change requests and the timeline are kept here; payments and disputes have their own lists.';
+    displayName: 'Campaign Assignment';
+    pluralName: 'campaign-assignments';
+    singularName: 'campaign-assignment';
   };
   options: {
     draftAndPublish: false;
   };
   attributes: {
+    amendments: Schema.Attribute.JSON;
     application: Schema.Attribute.Relation<
       'manyToOne',
-      'api::campboard.cb-application'
+      'api::campboard.campaign-application'
     >;
+    applicationKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
     brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
-    campaign: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-campaign'
-    >;
+    campaign: Schema.Attribute.Relation<'manyToOne', 'api::campboard.campaign'>;
     cancelledAt: Schema.Attribute.DateTime;
     completedAt: Schema.Attribute.DateTime;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    deliverables: Schema.Attribute.JSON;
     deliveryAcceptedAt: Schema.Attribute.DateTime;
+    events: Schema.Attribute.JSON;
     giftValueSatang: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     grossSatang: Schema.Attribute.Integer &
       Schema.Attribute.Required &
@@ -1133,7 +1212,7 @@ export interface ApiCampboardCbAssignment extends Struct.CollectionTypeSchema {
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-assignment'
+      'api::campboard.campaign-assignment'
     > &
       Schema.Attribute.Private;
     netDueSatang: Schema.Attribute.Integer &
@@ -1144,15 +1223,10 @@ export interface ApiCampboardCbAssignment extends Struct.CollectionTypeSchema {
         },
         number
       >;
-    offer: Schema.Attribute.Relation<'manyToOne', 'api::campboard.cb-offer'>;
-    offerKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
     paymentDueDate: Schema.Attribute.Date;
     profile: Schema.Attribute.Relation<
       'manyToOne',
-      'api::campboard.cb-creator-profile'
+      'api::campboard.creator-profile'
     >;
     publishedAt: Schema.Attribute.DateTime;
     receivedAt: Schema.Attribute.DateTime;
@@ -1189,176 +1263,196 @@ export interface ApiCampboardCbAssignment extends Struct.CollectionTypeSchema {
   };
 }
 
-export interface ApiCampboardCbBrandVerification
+export interface ApiCampboardCampaignDispute
   extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_brand_verifications';
+  collectionName: 'cb_campaign_disputes';
   info: {
-    description: 'Staff review of the business behind a brand. Publishing needs VERIFIED.';
-    displayName: 'CampBoard \u00B7 Hiring brand verification';
-    pluralName: 'cb-brand-verifications';
-    singularName: 'cb-brand-verification';
+    description: 'STAFF: review the case, then set status and write the outcome (a mediated outcome, not a legal ruling).';
+    displayName: 'Campaign Dispute';
+    pluralName: 'campaign-disputes';
+    singularName: 'campaign-dispute';
   };
   options: {
     draftAndPublish: false;
   };
   attributes: {
-    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
-    brandKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.campaign-assignment'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    details: Schema.Attribute.Text & Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-brand-verification'
+      'api::campboard.campaign-dispute'
     > &
       Schema.Attribute.Private;
+    openedBy: Schema.Attribute.Enumeration<['creator', 'hiring']> &
+      Schema.Attribute.Required;
+    opener: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    outcome: Schema.Attribute.Text;
     publishedAt: Schema.Attribute.DateTime;
-    requestedAt: Schema.Attribute.DateTime;
-    reviewedAt: Schema.Attribute.DateTime;
-    reviewNote: Schema.Attribute.Text & Schema.Attribute.Private;
+    reason: Schema.Attribute.Enumeration<
+      ['NONPAYMENT', 'NON_DELIVERY', 'UNAUTHORIZED_CHANGE', 'SAFETY', 'OTHER']
+    > &
+      Schema.Attribute.Required;
+    resolvedAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<
-      ['NOT_STARTED', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED', 'EXPIRED']
+      ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'CLOSED']
     > &
       Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
+      Schema.Attribute.DefaultTo<'OPEN'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
   };
 }
 
-export interface ApiCampboardCbCampaign extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_campaigns';
+export interface ApiCampboardCampaignPayment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_payments';
   info: {
-    description: 'A marketplace campaign owned by one brand. `brief` is the current revision; every revision is kept in Campaign brief.';
-    displayName: 'CampBoard \u00B7 Campaign';
-    pluralName: 'cb-campaigns';
-    singularName: 'cb-campaign';
+    description: 'A direct transfer reported by the brand and confirmed (or disputed) by the creator. Records only: no money moves through Plannity and nothing is bank-verified.';
+    displayName: 'Campaign Payment';
+    pluralName: 'campaign-payments';
+    singularName: 'campaign-payment';
   };
   options: {
     draftAndPublish: false;
   };
   attributes: {
-    author: Schema.Attribute.Relation<
+    amountSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    assignment: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::campboard.campaign-assignment'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-payment'
+    > &
+      Schema.Attribute.Private;
+    maskedReference: Schema.Attribute.String;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    respondedAt: Schema.Attribute.DateTime;
+    responseNote: Schema.Attribute.Text;
+    status: Schema.Attribute.Enumeration<
+      ['SUBMITTED', 'CONFIRMED', 'DISPUTED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'SUBMITTED'>;
+    submittedBy: Schema.Attribute.Relation<
       'manyToOne',
       'plugin::users-permissions.user'
     >;
-    brand: Schema.Attribute.Relation<'manyToOne', 'api::brand.brand'>;
-    brief: Schema.Attribute.JSON;
-    briefRevision: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
-    budgetSatang: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
+    submittedByName: Schema.Attribute.String;
+    transferDate: Schema.Attribute.Date;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCreatorExternalJob
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_creator_external_jobs';
+  info: {
+    description: 'Private, self-reported work from outside CampBoard (with its payments and expenses). Never listed or verified.';
+    displayName: 'Creator External Job';
+    pluralName: 'creator-external-jobs';
+    singularName: 'creator-external-job';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    archivedAt: Schema.Attribute.DateTime;
+    clientName: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliverables: Schema.Attribute.Text;
+    deliveredAt: Schema.Attribute.DateTime;
+    dueDate: Schema.Attribute.Date;
+    expenses: Schema.Attribute.JSON;
+    giftValueSatang: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
           min: 0;
         },
         number
       >;
-    cancelReason: Schema.Attribute.Text;
-    closesOn: Schema.Attribute.Date;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    feeCredits: Schema.Attribute.Integer;
-    lifecycle: Schema.Attribute.Enumeration<
-      ['DRAFT', 'RECRUITING', 'ACTIVE', 'COMPLETED', 'PAUSED', 'CANCELLED']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'DRAFT'>;
-    listedAt: Schema.Attribute.DateTime;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-campaign'
-    > &
-      Schema.Attribute.Private;
-    publishedAt: Schema.Attribute.DateTime;
-    publishKey: Schema.Attribute.String &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-    recruitmentState: Schema.Attribute.Enumeration<
-      ['OPEN', 'PAUSED', 'CLOSED']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'CLOSED'>;
-    slotLimit: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
+    grossSatang: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
-          max: 200;
-          min: 1;
+          min: 0;
         },
         number
       >;
-    sourceContent: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::content.content'
-    >;
-    sourceContentTitle: Schema.Attribute.String;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    version: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<1>;
-  };
-}
-
-export interface ApiCampboardCbCampaignBrief
-  extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_campaign_briefs';
-  info: {
-    description: 'Immutable brief revisions; offers and assignments keep the exact one they were made on.';
-    displayName: 'CampBoard \u00B7 Campaign brief revision';
-    pluralName: 'cb-campaign-briefs';
-    singularName: 'cb-campaign-brief';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    author: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    brief: Schema.Attribute.JSON;
-    campaign: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-campaign'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-campaign-brief'
+      'api::campboard.creator-external-job'
     > &
       Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    payments: Schema.Attribute.JSON;
+    platform: Schema.Attribute.String;
+    postUrl: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
-    revisionKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-    revisionNumber: Schema.Attribute.Integer & Schema.Attribute.Required;
+    source: Schema.Attribute.String;
+    startDate: Schema.Attribute.Date;
+    status: Schema.Attribute.String;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    withholdingSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
   };
 }
 
-export interface ApiCampboardCbCreatorProfile
+export interface ApiCampboardCreatorProfile
   extends Struct.CollectionTypeSchema {
   collectionName: 'cb_creator_profiles';
   info: {
-    description: 'One per user. Identity fields are set by staff review or a verification provider; raw ID data is never stored.';
-    displayName: 'CampBoard \u00B7 Creator profile';
-    pluralName: 'cb-creator-profiles';
-    singularName: 'cb-creator-profile';
+    description: 'STAFF: verify identity here \u2014 set identityStatus to VERIFIED (dates are filled in). Brands never see legal name, contact details or ID data.';
+    displayName: 'Creator Profile';
+    pluralName: 'creator-profiles';
+    singularName: 'creator-profile';
   };
   options: {
     draftAndPublish: false;
@@ -1399,7 +1493,7 @@ export interface ApiCampboardCbCreatorProfile
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-creator-profile'
+      'api::campboard.creator-profile'
     > &
       Schema.Attribute.Private;
     portfolioLinks: Schema.Attribute.JSON;
@@ -1414,7 +1508,7 @@ export interface ApiCampboardCbCreatorProfile
     region: Schema.Attribute.String;
     socials: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-social-account'
+      'api::campboard.creator-social-account'
     >;
     status: Schema.Attribute.Enumeration<['DRAFT', 'ACTIVE', 'SUSPENDED']> &
       Schema.Attribute.Required &
@@ -1437,425 +1531,14 @@ export interface ApiCampboardCbCreatorProfile
   };
 }
 
-export interface ApiCampboardCbDeliverable extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_deliverables';
-  info: {
-    description: 'One item to deliver. `revisions` is append-only (each submission and its review).';
-    displayName: 'CampBoard \u00B7 Assignment deliverable';
-    pluralName: 'cb-deliverables';
-    singularName: 'cb-deliverable';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    acceptedAt: Schema.Attribute.DateTime;
-    assignment: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-assignment'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    deliverableKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-    dueDate: Schema.Attribute.Date;
-    evidence: Schema.Attribute.JSON;
-    format: Schema.Attribute.Enumeration<
-      ['SHORT_VIDEO', 'PHOTO', 'CAROUSEL', 'STORY', 'LIVE', 'RAW_FOOTAGE']
-    > &
-      Schema.Attribute.Required;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-deliverable'
-    > &
-      Schema.Attribute.Private;
-    ordinal: Schema.Attribute.Integer & Schema.Attribute.Required;
-    platform: Schema.Attribute.Enumeration<
-      ['tiktok', 'instagram', 'facebook', 'youtube', 'ugc']
-    > &
-      Schema.Attribute.Required;
-    publishedAt: Schema.Attribute.DateTime;
-    requiresDraft: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
-    requiresPost: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
-    revisionLimit: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
-    revisions: Schema.Attribute.JSON;
-    revisionsRequested: Schema.Attribute.Integer &
-      Schema.Attribute.DefaultTo<0>;
-    specKey: Schema.Attribute.String & Schema.Attribute.Required;
-    state: Schema.Attribute.Enumeration<
-      [
-        'NOT_STARTED',
-        'DRAFT_SUBMITTED',
-        'REVISION_REQUESTED',
-        'APPROVED',
-        'POSTED',
-        'ACCEPTED',
-      ]
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'NOT_STARTED'>;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface ApiCampboardCbDispute extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_disputes';
-  info: {
-    description: 'A case either side can open. Staff record a mediated outcome here (not a legal ruling).';
-    displayName: 'CampBoard \u00B7 Assignment dispute';
-    pluralName: 'cb-disputes';
-    singularName: 'cb-dispute';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    assignment: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-assignment'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    details: Schema.Attribute.Text & Schema.Attribute.Private;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-dispute'
-    > &
-      Schema.Attribute.Private;
-    openedBy: Schema.Attribute.Enumeration<['creator', 'hiring']> &
-      Schema.Attribute.Required;
-    opener: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    outcome: Schema.Attribute.Text;
-    publishedAt: Schema.Attribute.DateTime;
-    reason: Schema.Attribute.Enumeration<
-      ['NONPAYMENT', 'NON_DELIVERY', 'UNAUTHORIZED_CHANGE', 'SAFETY', 'OTHER']
-    > &
-      Schema.Attribute.Required;
-    resolvedAt: Schema.Attribute.DateTime;
-    status: Schema.Attribute.Enumeration<
-      ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'CLOSED']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'OPEN'>;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface ApiCampboardCbEvent extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_events';
-  info: {
-    description: 'Workroom timeline: actions and comments, visible to both sides.';
-    displayName: 'CampBoard \u00B7 Assignment event';
-    pluralName: 'cb-events';
-    singularName: 'cb-event';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    actor: Schema.Attribute.Enumeration<['creator', 'hiring', 'system']> &
-      Schema.Attribute.Required;
-    actorName: Schema.Attribute.String;
-    actorUser: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    assignment: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-assignment'
-    >;
-    comment: Schema.Attribute.Text;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-event'
-    > &
-      Schema.Attribute.Private;
-    params: Schema.Attribute.JSON;
-    publishedAt: Schema.Attribute.DateTime;
-    type: Schema.Attribute.String & Schema.Attribute.Required;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface ApiCampboardCbExternalJob extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_external_jobs';
-  info: {
-    description: 'Private, self-reported work from outside CampBoard. Never listed or verified.';
-    displayName: 'CampBoard \u00B7 Creator external job';
-    pluralName: 'cb-external-jobs';
-    singularName: 'cb-external-job';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    archivedAt: Schema.Attribute.DateTime;
-    clientName: Schema.Attribute.String & Schema.Attribute.Required;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    deliverables: Schema.Attribute.Text;
-    deliveredAt: Schema.Attribute.DateTime;
-    dueDate: Schema.Attribute.Date;
-    expenses: Schema.Attribute.JSON;
-    giftValueSatang: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    grossSatang: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-external-job'
-    > &
-      Schema.Attribute.Private;
-    notes: Schema.Attribute.Text;
-    payments: Schema.Attribute.JSON;
-    platform: Schema.Attribute.String;
-    postUrl: Schema.Attribute.String;
-    publishedAt: Schema.Attribute.DateTime;
-    source: Schema.Attribute.String;
-    startDate: Schema.Attribute.Date;
-    status: Schema.Attribute.String;
-    title: Schema.Attribute.String & Schema.Attribute.Required;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    user: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    version: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<1>;
-    withholdingSatang: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-  };
-}
-
-export interface ApiCampboardCbOffer extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_offers';
-  info: {
-    description: 'Immutable snapshot of terms + pay. A pending offer holds one slot and its gross budget until answered or expired.';
-    displayName: 'CampBoard \u00B7 Campaign offer';
-    pluralName: 'cb-offers';
-    singularName: 'cb-offer';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    application: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-application'
-    >;
-    author: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    campaign: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-campaign'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
-    giftValueSatang: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
-    grossSatang: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-offer'
-    > &
-      Schema.Attribute.Private;
-    message: Schema.Attribute.Text &
-      Schema.Attribute.SetMinMaxLength<{
-        maxLength: 1000;
-      }>;
-    netSatang: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-    pendingKey: Schema.Attribute.String &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-    publishedAt: Schema.Attribute.DateTime;
-    respondedAt: Schema.Attribute.DateTime;
-    status: Schema.Attribute.Enumeration<
-      ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'REVOKED']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'PENDING'>;
-    terms: Schema.Attribute.JSON;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    withholdingSatang: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
-  };
-}
-
-export interface ApiCampboardCbPayment extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_payments';
-  info: {
-    description: 'A direct transfer reported by the hiring side and confirmed (or disputed) by the creator. Never bank-verified; no money moves through Plannity.';
-    displayName: 'CampBoard \u00B7 Assignment payment record';
-    pluralName: 'cb-payments';
-    singularName: 'cb-payment';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    amountSatang: Schema.Attribute.Integer &
-      Schema.Attribute.Required &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 1;
-        },
-        number
-      >;
-    assignment: Schema.Attribute.Relation<
-      'manyToOne',
-      'api::campboard.cb-assignment'
-    >;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    idempotencyKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-payment'
-    > &
-      Schema.Attribute.Private;
-    maskedReference: Schema.Attribute.String;
-    note: Schema.Attribute.Text;
-    publishedAt: Schema.Attribute.DateTime;
-    respondedAt: Schema.Attribute.DateTime;
-    responseNote: Schema.Attribute.Text;
-    status: Schema.Attribute.Enumeration<
-      ['SUBMITTED', 'CONFIRMED', 'DISPUTED']
-    > &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'SUBMITTED'>;
-    submittedBy: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    submittedByName: Schema.Attribute.String;
-    transferDate: Schema.Attribute.Date;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-  };
-}
-
-export interface ApiCampboardCbPreference extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_preferences';
-  info: {
-    description: 'CampBoard: account types and hiring/creator view. A display preference, never a permission.';
-    displayName: 'CampBoard \u00B7 Account preference';
-    pluralName: 'cb-preferences';
-    singularName: 'cb-preference';
-  };
-  options: {
-    draftAndPublish: false;
-  };
-  attributes: {
-    accountTypes: Schema.Attribute.JSON;
-    activeView: Schema.Attribute.Enumeration<['hiring', 'creator']> &
-      Schema.Attribute.Required &
-      Schema.Attribute.DefaultTo<'hiring'>;
-    createdAt: Schema.Attribute.DateTime;
-    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    locale: Schema.Attribute.String & Schema.Attribute.Private;
-    localizations: Schema.Attribute.Relation<
-      'oneToMany',
-      'api::campboard.cb-preference'
-    > &
-      Schema.Attribute.Private;
-    marketplaceTermsVersion: Schema.Attribute.String;
-    onboardingSeenAt: Schema.Attribute.DateTime;
-    primaryIntent: Schema.Attribute.String;
-    publishedAt: Schema.Attribute.DateTime;
-    updatedAt: Schema.Attribute.DateTime;
-    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
-      Schema.Attribute.Private;
-    user: Schema.Attribute.Relation<
-      'manyToOne',
-      'plugin::users-permissions.user'
-    >;
-    userKey: Schema.Attribute.String &
-      Schema.Attribute.Required &
-      Schema.Attribute.Private &
-      Schema.Attribute.Unique;
-  };
-}
-
-export interface ApiCampboardCbSocialAccount
+export interface ApiCampboardCreatorSocialAccount
   extends Struct.CollectionTypeSchema {
-  collectionName: 'cb_social_accounts';
+  collectionName: 'cb_creator_social_accounts';
   info: {
-    description: 'Ownership is proven with a temporary bio code reviewed by staff (or a trusted OAuth connection). Ownership is not follower verification.';
-    displayName: 'CampBoard \u00B7 Creator social account';
-    pluralName: 'cb-social-accounts';
-    singularName: 'cb-social-account';
+    description: 'STAFF: open the profile URL, check the bio code, then set ownership to VERIFIED. Proves ownership only \u2014 follower numbers stay self-reported.';
+    displayName: 'Creator Social Account';
+    pluralName: 'creator-social-accounts';
+    singularName: 'creator-social-account';
   };
   options: {
     draftAndPublish: false;
@@ -1882,7 +1565,7 @@ export interface ApiCampboardCbSocialAccount
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
-      'api::campboard.cb-social-account'
+      'api::campboard.creator-social-account'
     > &
       Schema.Attribute.Private;
     method: Schema.Attribute.Enumeration<['OAUTH', 'BIO_CHALLENGE']>;
@@ -1910,7 +1593,7 @@ export interface ApiCampboardCbSocialAccount
       Schema.Attribute.Required;
     profile: Schema.Attribute.Relation<
       'manyToOne',
-      'api::campboard.cb-creator-profile'
+      'api::campboard.creator-profile'
     >;
     profileUrl: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
@@ -4326,6 +4009,7 @@ export interface PluginUsersPermissionsUser
         maxLength: 500;
       }>;
     blocked: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    campboardPrefs: Schema.Attribute.JSON & Schema.Attribute.Private;
     confirmationToken: Schema.Attribute.String & Schema.Attribute.Private;
     confirmed: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
@@ -4393,21 +4077,14 @@ declare module '@strapi/strapi' {
       'api::brand-invitation.brand-invitation': ApiBrandInvitationBrandInvitation;
       'api::brand-membership.brand-membership': ApiBrandMembershipBrandMembership;
       'api::brand.brand': ApiBrandBrand;
-      'api::campboard.cb-amendment': ApiCampboardCbAmendment;
-      'api::campboard.cb-application': ApiCampboardCbApplication;
-      'api::campboard.cb-assignment': ApiCampboardCbAssignment;
-      'api::campboard.cb-brand-verification': ApiCampboardCbBrandVerification;
-      'api::campboard.cb-campaign': ApiCampboardCbCampaign;
-      'api::campboard.cb-campaign-brief': ApiCampboardCbCampaignBrief;
-      'api::campboard.cb-creator-profile': ApiCampboardCbCreatorProfile;
-      'api::campboard.cb-deliverable': ApiCampboardCbDeliverable;
-      'api::campboard.cb-dispute': ApiCampboardCbDispute;
-      'api::campboard.cb-event': ApiCampboardCbEvent;
-      'api::campboard.cb-external-job': ApiCampboardCbExternalJob;
-      'api::campboard.cb-offer': ApiCampboardCbOffer;
-      'api::campboard.cb-payment': ApiCampboardCbPayment;
-      'api::campboard.cb-preference': ApiCampboardCbPreference;
-      'api::campboard.cb-social-account': ApiCampboardCbSocialAccount;
+      'api::campboard.campaign': ApiCampboardCampaign;
+      'api::campboard.campaign-application': ApiCampboardCampaignApplication;
+      'api::campboard.campaign-assignment': ApiCampboardCampaignAssignment;
+      'api::campboard.campaign-dispute': ApiCampboardCampaignDispute;
+      'api::campboard.campaign-payment': ApiCampboardCampaignPayment;
+      'api::campboard.creator-external-job': ApiCampboardCreatorExternalJob;
+      'api::campboard.creator-profile': ApiCampboardCreatorProfile;
+      'api::campboard.creator-social-account': ApiCampboardCreatorSocialAccount;
       'api::content-revision.content-revision': ApiContentRevisionContentRevision;
       'api::content.content': ApiContentContent;
       'api::credit-ledger.credit-ledger': ApiCreditLedgerCreditLedger;

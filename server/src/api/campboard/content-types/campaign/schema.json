@@ -2,28 +2,23 @@
   "kind": "collectionType",
   "collectionName": "cb_campaigns",
   "info": {
-    "singularName": "cb-campaign",
-    "pluralName": "cb-campaigns",
-    "displayName": "CampBoard \u00b7 Campaign",
-    "description": "A marketplace campaign owned by one brand. `brief` is the current revision; every revision is kept in Campaign brief."
+    "singularName": "campaign",
+    "pluralName": "campaigns",
+    "displayName": "Campaign",
+    "description": "A marketplace campaign of one brand. `brief` is the current brief; `briefHistory` keeps every earlier revision (never edited)."
   },
   "options": {
     "draftAndPublish": false
   },
   "pluginOptions": {},
   "attributes": {
+    "title": {
+      "type": "string"
+    },
     "brand": {
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::brand.brand"
-    },
-    "sourceContent": {
-      "type": "relation",
-      "relation": "manyToOne",
-      "target": "api::content.content"
-    },
-    "sourceContentTitle": {
-      "type": "string"
     },
     "lifecycle": {
       "type": "enumeration",
@@ -59,13 +54,6 @@
       "required": true,
       "min": 0
     },
-    "brief": {
-      "type": "json"
-    },
-    "briefRevision": {
-      "type": "integer",
-      "default": 1
-    },
     "closesOn": {
       "type": "date"
     },
@@ -75,23 +63,41 @@
     "feeCredits": {
       "type": "integer"
     },
-    "publishKey": {
-      "type": "string",
-      "unique": true,
-      "private": true
-    },
     "cancelReason": {
       "type": "text"
     },
-    "version": {
+    "brief": {
+      "type": "json"
+    },
+    "briefRevision": {
       "type": "integer",
-      "default": 1,
-      "required": true
+      "default": 1
+    },
+    "briefHistory": {
+      "type": "json"
     },
     "author": {
       "type": "relation",
       "relation": "manyToOne",
       "target": "plugin::users-permissions.user"
+    },
+    "sourceContent": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::content.content"
+    },
+    "sourceContentTitle": {
+      "type": "string"
+    },
+    "publishKey": {
+      "type": "string",
+      "unique": true,
+      "private": true
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
     }
   }
 }

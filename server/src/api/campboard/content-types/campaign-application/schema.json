@@ -1,0 +1,122 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_applications",
+  "info": {
+    "singularName": "campaign-application",
+    "pluralName": "campaign-applications",
+    "displayName": "Campaign Application",
+    "description": "One creator's application to one campaign, including the offer (terms snapshot + pay). A pending offer holds one slot until answered or expired."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaign": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.campaign"
+    },
+    "profile": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::campboard.creator-profile"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "APPLIED",
+        "SHORTLISTED",
+        "OFFERED",
+        "ACCEPTED",
+        "REJECTED",
+        "WITHDRAWN",
+        "OFFER_EXPIRED"
+      ],
+      "required": true,
+      "default": "APPLIED"
+    },
+    "pitch": {
+      "type": "text",
+      "maxLength": 1500
+    },
+    "selectedSocialIds": {
+      "type": "json"
+    },
+    "briefRevision": {
+      "type": "integer",
+      "required": true
+    },
+    "submittedAt": {
+      "type": "datetime"
+    },
+    "feeSnapshotCredits": {
+      "type": "integer",
+      "default": 0
+    },
+    "offerStatus": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "ACCEPTED",
+        "DECLINED",
+        "EXPIRED",
+        "REVOKED"
+      ],
+      "required": false
+    },
+    "offerGrossSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "offerWithholdingSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "offerNetSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "offerGiftValueSatang": {
+      "type": "integer",
+      "min": 0
+    },
+    "offerMessage": {
+      "type": "text",
+      "maxLength": 1000
+    },
+    "offerExpiresAt": {
+      "type": "datetime"
+    },
+    "offerCreatedAt": {
+      "type": "datetime"
+    },
+    "offerRespondedAt": {
+      "type": "datetime"
+    },
+    "offerNumber": {
+      "type": "integer",
+      "default": 0
+    },
+    "offerTerms": {
+      "type": "json"
+    },
+    "offerHistory": {
+      "type": "json"
+    },
+    "assignmentId": {
+      "type": "string"
+    },
+    "appKey": {
+      "type": "string",
+      "unique": true,
+      "required": true,
+      "private": true
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}
