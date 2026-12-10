@@ -356,3 +356,13 @@ html.anim-fallback .landing-intro { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .tooltip { transition: none; transform: none; }
 }
+
+/* Brand page tabs (pages/app/brands/[id].vue): only the tab content fades between tabs. */
+.tab-enter-active { transition: opacity 0.22s ease-out, transform 0.22s ease-out; }
+.tab-leave-active { transition: opacity 0.12s ease-in; }
+.tab-enter-from { opacity: 0; transform: translateY(8px); }
+.tab-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-enter-active, .tab-leave-active { transition: none; }
+  .tab-enter-from { transform: none; }
+}

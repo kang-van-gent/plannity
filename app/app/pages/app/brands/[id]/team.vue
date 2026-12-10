@@ -15,7 +15,7 @@ const brands = useBrands()
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 
-const brandQ = useQuery(() => api.brands.get(id.value), { watch: [id] })
+const brandQ = useBrandPage() // loaded by the parent page ([id].vue)
 const q = useQuery(() => api.team.get(id.value), { watch: [id] })
 useSeoMeta({ title: () => `${t('team.title')} · ${brandQ.data.value?.name ?? ''}` })
 
@@ -178,15 +178,6 @@ const initials = (s: string) => s.split(/[\s@._()\[\]-]+/).filter(Boolean).slice
     <UiErrorState v-if="brandQ.error.value || q.error.value" :error="(brandQ.error.value ?? q.error.value)!" @retry="brandQ.refresh(); q.refresh()" />
     <UiSkeletonList v-else-if="!brandQ.data.value || !team || !q.ready.value" :rows="3" />
     <template v-else>
-      <div class="mb-5 flex items-center gap-4">
-        <UiBrandDot v-anim="{ from: 'pop' }" :name="brandQ.data.value.name" :logo="brandQ.data.value.logoUrl" :color="brandQ.data.value.color" :size="56" />
-        <div class="min-w-0 flex-1">
-          <h1 v-anim="1" class="truncate font-display text-[1.625rem] font-bold sm:text-3xl">{{ brandQ.data.value.name }}</h1>
-          <p v-anim="2" class="text-sm text-muted">{{ t('team.subtitle', { brand: brandQ.data.value.name }) }}</p>
-        </div>
-      </div>
-      <BrandTabs :brand-id="brandQ.data.value.id" active="team" />
-      <BrandLockBanner :brand="brandQ.data.value" />
 
       <!-- Collaborator whose access is paused (owner's plan lapsed) -->
       <section v-if="brandQ.data.value.suspended" v-anim class="mb-4 flex items-start gap-3 rounded-[1.5rem] bg-sun/15 p-4">

@@ -17,7 +17,7 @@ const notify = useNotify()
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => String(route.params.id))
-const brandQ = useQuery(() => api.brands.get(id.value), { watch: [id] })
+const brandQ = useBrandPage() // loaded by the parent page ([id].vue)
 const chQ = useQuery(() => api.social.list(id.value), { watch: [id] })
 useSeoMeta({ title: () => `${t('channels.title')} · ${brandQ.data.value?.name ?? ''}` })
 
@@ -149,15 +149,6 @@ const igMissing = computed(() => !!connOf('facebook') && !connOf('instagram'))
     <UiErrorState v-if="brandQ.error.value" :error="brandQ.error.value" @retry="brandQ.refresh()" />
     <UiSkeletonList v-else-if="!brand || !brandQ.ready.value" :rows="3" />
     <template v-else>
-      <div class="mb-5 flex items-center gap-4">
-        <UiBrandDot v-anim="{ from: 'pop' }" :name="brand.name" :logo="brand.logoUrl" :color="brand.color" :size="56" />
-        <div class="min-w-0 flex-1">
-          <h1 v-anim="1" class="truncate font-display text-[1.625rem] font-bold sm:text-3xl">{{ brand.name }}</h1>
-          <p v-anim="2" class="text-sm text-muted">{{ t('channels.subtitle') }}</p>
-        </div>
-      </div>
-      <BrandTabs :brand-id="brand.id" active="channels" />
-      <BrandLockBanner :brand="brand" />
 
       <!-- Plan gate / readiness -->
       <section v-if="!included" v-anim class="mb-5 flex flex-wrap items-center gap-3 rounded-[1.5rem] bg-gradient-to-r from-brand-500/15 to-pink/15 p-4">
