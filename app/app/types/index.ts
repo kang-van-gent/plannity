@@ -106,7 +106,8 @@ export interface BrandCover {
 }
 
 // ---- Plans & entitlements (pricing.md v0.2) ---------------------------------
-export type PlanKey = 'solo' | 'team' | 'studio'
+/** Plan tier key. Tiers are managed by platform staff (/admin/pricing); 'solo' is the free base plan. */
+export type PlanKey = string
 export interface FeatureFlags {
   collaboration: boolean
   memberPositions: boolean
@@ -117,10 +118,45 @@ export interface FeatureFlags {
   /** Connect social accounts for automatic publishing (Team/Studio; pricing in plannity-context-social-publishing.md §2). */
   socialConnections: boolean
 }
-export interface PlanConfig { key: PlanKey; monthlySatang: number; includedBrands: number | null; maxMembers: number; collaboration: boolean }
+export type PlanStatus = 'active' | 'hidden' | 'archived'
+export interface PlanConfig {
+  key: PlanKey; monthlySatang: number; includedBrands: number | null; maxMembers: number; collaboration: boolean
+  /** active = for sale; hidden = only current subscribers renew; archived = not sold or renewed. */
+  status?: PlanStatus
+  sortOrder?: number
+  /** Regular price while a discount runs (monthlySatang is then the sale price new orders pay). */
+  listMonthlySatang?: number
+  /** When the running discount ends (null = until staff remove it). */
+  discountEndsAt?: ISODateTime | null
+}
 export interface PricingConfig {
   currency: 'THB'
   plans: Record<PlanKey, PlanConfig>
+  /** Plan keys, lowest first (upgrade order). */
+  order?: PlanKey[]
+  additionalBrandMonthlySatang: number
+  aiContentCreditSatang: number
+  aiBriefCreditSatang: number
+}
+/** Localised text of a plan tier. */
+export interface LocalText { th: string; en: string }
+export interface LocalList { th: string[]; en: string[] }
+/** One listed tier of the public price list (GET /api/billing/catalog). */
+export interface CatalogPlan {
+  key: PlanKey; name: LocalText; tagline: LocalText; cta: LocalText; features: LocalList
+  monthlySatang: number; includedBrands: number | null; maxMembers: number; collaboration: boolean; highlight: boolean
+  status: PlanStatus; sortOrder: number
+  /** Regular price; higher than monthlySatang while a discount runs. */
+  listMonthlySatang?: number
+  discountEndsAt?: ISODateTime | null
+}
+export interface PlanCatalog {
+  currency: 'THB'
+  basePlan: PlanKey
+  /** Listed tiers (for sale), lowest first. */
+  plans: CatalogPlan[]
+  /** Names of every tier, also hidden/archived ones (past orders, running periods). */
+  names: Record<PlanKey, LocalText>
   additionalBrandMonthlySatang: number
   aiContentCreditSatang: number
   aiBriefCreditSatang: number
@@ -138,7 +174,7 @@ export interface Entitlements {
   seatsUsed: number
   features: FeatureFlags
   /** Last paid plan and its end (offered as "renew" after it lapses). */
-  lastPlanKey: Exclude<PlanKey, 'solo'> | null
+  lastPlanKey: PlanKey | null
   lastPlanEnd: ISODateTime | null
   /** Paid slots not yet used by a brand. */
   freeSlots: number
@@ -804,8 +840,8 @@ export type SlipResult = 'paid' | 'receiver_mismatch' | 'amount_mismatch' | 'dat
 
 export type OrderKind = 'credits' | 'plan' | 'brand_addon' | 'renewal' | 'storage_addon'
 /** What to buy: AI credits, a plan month, new brand slots, or a renewal (plan month + a month for each listed brand) in one payment. */
-export type OrderInput = ({ kind: 'credits'; credits: number } | { kind: 'plan'; planKey: Exclude<PlanKey, 'solo'> } | { kind: 'brand_addon'; quantity: number }
-  | { kind: 'renewal'; planKey: Exclude<PlanKey, 'solo'> | null; brandIds: string[] }
+export type OrderInput = ({ kind: 'credits'; credits: number } | { kind: 'plan'; planKey: PlanKey } | { kind: 'brand_addon'; quantity: number }
+  | { kind: 'renewal'; planKey: PlanKey | null; brandIds: string[] }
   | { kind: 'storage_addon'; storagePack: string })
   // Reward coupon (02-rewards-events.md): the server prices the discount and binds it to the order.
   & { couponId?: string }
@@ -821,7 +857,7 @@ export interface PaymentOrder {
   id: string
   kind: OrderKind
   credits: number
-  planKey: Exclude<PlanKey, 'solo'> | null
+  planKey: PlanKey | null
   quantity: number | null
   /** kind = renewal: brands renewed for a month each. */
   brandIds?: string[]

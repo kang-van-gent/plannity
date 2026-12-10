@@ -151,6 +151,8 @@ module.exports = {
       payments.healthCheck().catch((e) => strapi.log.error(`[slip2go] health check error: ${e.message}`));
     }
     await grantPermissions(strapi, 'authenticated', AUTHENTICATED_ACTIONS);
+    // Plan tiers and add-on/credit prices (staff-managed in /admin/pricing): seeded once from the built-in list, then cached.
+    await require('./services/plan-catalog').bootstrap(strapi);
     await campboard.bootstrap(strapi);
     // Shared platform foundation: event outbox dispatcher + indexes (00-shared-integration-contract.md).
     await platform.bootstrap(strapi);

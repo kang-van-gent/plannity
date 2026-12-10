@@ -54,7 +54,11 @@ const opt = <V extends string>(values: readonly V[], label: (v: V) => string) =>
 const PREDICATES: Predicate[] = ['open', 'email_verified', 'account_created_after_start', 'account_age_max_days', 'plan_is_solo', 'has_fulfilled_purchase', 'creator_identity_verified', 'brand_verified']
 const predicateLabel = (p: Predicate) => t(`rw.req.${p}`, { days: 'N', amount: '฿N' })
 const CREDIT_SKUS = ['campaign_publish', 'ai_generation'] as const
-const COUPON_SKUS: CouponSku[] = ['plan:team', 'plan:studio', 'renewal', 'credits', 'brand_addon', 'storage_addon']
+const plans = usePlans()
+/** Paid plans that are for sale now (staff-managed tiers). */
+const trialPlans = computed(() => plans.listed.value.filter((p) => p.key !== plans.base.value).map((p) => p.key))
+const COUPON_SKUS = computed<CouponSku[]>(() => [...trialPlans.value.map((k) => `plan:${k}` as CouponSku), 'renewal', 'credits', 'brand_addon', 'storage_addon'])
+const skuLabel = (s: string) => (s.startsWith('plan:') ? t('rw.sku.plan', { plan: plans.name(s.slice(5)) }) : t(`rw.sku.${s}`))
 function toggle<T>(list: T[] | undefined, v: T): T[] { const l = [...(list ?? [])]; const i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); return l }
 function addRule() { form.value?.rule.items.push({ type: 'email_verified' }) }
 function setPredicate(i: number, type: Predicate) {
@@ -65,7 +69,7 @@ function setKind(kind: string) {
   const f = form.value
   if (!f) return
   if (kind === 'CREDIT') f.reward = { kind, amount: 3, expiresInDays: 60, skus: [...CREDIT_SKUS] }
-  if (kind === 'SUBSCRIPTION_TRIAL') { f.reward = { kind, planKey: 'team', trialDays: 30, activateWithinDays: 30 }; f.recurrence = 'once'; f.maxPerLifetime = 1 }
+  if (kind === 'SUBSCRIPTION_TRIAL') { f.reward = { kind, planKey: trialPlans.value[0] ?? 'team', trialDays: 30, activateWithinDays: 30 }; f.recurrence = 'once'; f.maxPerLifetime = 1 }
   if (kind === 'COUPON') f.reward = { kind, coupon: { type: 'percent', percent: 10, maxDiscountSatang: 50000, minPurchaseSatang: 0, skus: ['plan:studio'], firstPurchaseOnly: true, redeemWithinDays: 30 } }
 }
 watch(() => form.value?.recurrence, (r) => { if (form.value && r === 'once') { form.value.maxPerLifetime = 1; form.value.maxPerPeriod = 1 } })
@@ -199,12 +203,12 @@ const PHASE_STYLE: Record<string, string> = {
               <div><label class="label" for="amt">{{ t('rw.admin.f.amount') }}</label><input id="amt" v-model.number="form.reward.amount" type="number" min="1" max="500" class="input" :class="err('reward.amount') && 'input-error'"><p v-if="err('reward.amount')" class="field-error">{{ err('reward.amount') }}</p></div>
               <div><label class="label" for="exp">{{ t('rw.admin.f.expiresInDays') }}</label><input id="exp" v-model.number="form.reward.expiresInDays" type="number" min="1" max="365" class="input" :class="err('reward.expiresInDays') && 'input-error'"></div>
               <fieldset class="sm:col-span-2"><legend class="label">{{ t('rw.admin.f.skus') }}</legend>
-                <div class="flex flex-wrap gap-3"><label v-for="s in CREDIT_SKUS" :key="s" class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-500" :checked="form.reward.skus?.includes(s)" @change="form.reward.skus = toggle(form.reward.skus, s)">{{ t(`rw.sku.${s}`) }}</label></div>
+                <div class="flex flex-wrap gap-3"><label v-for="s in CREDIT_SKUS" :key="s" class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-500" :checked="form.reward.skus?.includes(s)" @change="form.reward.skus = toggle(form.reward.skus, s)">{{ skuLabel(s) }}</label></div>
                 <p v-if="err('reward.skus')" class="field-error">{{ err('reward.skus') }}</p>
               </fieldset>
             </div>
             <div v-else-if="form.reward.kind === 'SUBSCRIPTION_TRIAL'" class="grid gap-4 sm:grid-cols-3">
-              <div><label class="label" for="pk">{{ t('rw.admin.f.planKey') }}</label><UiSelect id="pk" v-model="form.reward.planKey" :options="opt(['team', 'studio'] as const, (v) => t(`plan.names.${v}`))" /></div>
+              <div><label class="label" for="pk">{{ t('rw.admin.f.planKey') }}</label><UiSelect id="pk" v-model="form.reward.planKey" :options="trialPlans.map((v) => ({ value: v, label: plans.name(v) }))" /></div>
               <div><label class="label" for="td">{{ t('rw.admin.f.trialDays') }}</label><input id="td" v-model.number="form.reward.trialDays" type="number" min="1" max="90" class="input" :class="err('reward.trialDays') && 'input-error'"></div>
               <div><label class="label" for="aw">{{ t('rw.admin.f.activateWithinDays') }}</label><input id="aw" v-model.number="form.reward.activateWithinDays" type="number" min="1" max="180" class="input" :class="err('reward.activateWithinDays') && 'input-error'"></div>
             </div>
@@ -217,7 +221,7 @@ const PHASE_STYLE: Record<string, string> = {
               <div><label class="label" for="rw">{{ t('rw.admin.f.redeemWithinDays') }}</label><input id="rw" v-model.number="form.reward.coupon.redeemWithinDays" type="number" min="1" max="180" class="input"></div>
               <label class="flex items-center gap-2 self-end pb-3 text-sm"><input v-model="form.reward.coupon.firstPurchaseOnly" type="checkbox" class="size-4 accent-brand-500">{{ t('rw.admin.f.firstPurchaseOnly') }}</label>
               <fieldset class="sm:col-span-3"><legend class="label">{{ t('rw.admin.f.skus') }}</legend>
-                <div class="flex flex-wrap gap-3"><label v-for="s in COUPON_SKUS" :key="s" class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-500" :checked="form.reward.coupon.skus.includes(s)" @change="form.reward.coupon.skus = toggle(form.reward.coupon.skus, s)">{{ t(`rw.sku.${s}`) }}</label></div>
+                <div class="flex flex-wrap gap-3"><label v-for="s in COUPON_SKUS" :key="s" class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-brand-500" :checked="form.reward.coupon.skus.includes(s)" @change="form.reward.coupon.skus = toggle(form.reward.coupon.skus, s)">{{ skuLabel(s) }}</label></div>
                 <p v-if="err('reward.coupon.skus')" class="field-error">{{ err('reward.coupon.skus') }}</p>
               </fieldset>
             </div>

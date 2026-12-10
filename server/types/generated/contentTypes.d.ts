@@ -3501,7 +3501,10 @@ export interface ApiPaymentOrderPaymentOrder
     > &
       Schema.Attribute.Private;
     paidAt: Schema.Attribute.DateTime;
-    planKey: Schema.Attribute.Enumeration<['team', 'studio']>;
+    planKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 24;
+      }>;
     provider: Schema.Attribute.String & Schema.Attribute.Required;
     providerRef: Schema.Attribute.String & Schema.Attribute.Unique;
     publishedAt: Schema.Attribute.DateTime;
@@ -3912,6 +3915,204 @@ export interface ApiPlatformReviewDecision extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPricingPlanTier extends Struct.CollectionTypeSchema {
+  collectionName: 'plan_tiers';
+  info: {
+    description: 'Workspace plans (Solo, Team, Studio, and any tier staff add). Managed in the staff console at /admin/pricing, where every change is validated and audited; do not edit here. Prices apply to new orders only: paid periods keep what was paid.';
+    displayName: 'Pricing: Plan tier';
+    pluralName: 'plan-tiers';
+    singularName: 'plan-tier';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    collaboration: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<false>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    ctaEn: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    ctaTh: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    discountEndsAt: Schema.Attribute.DateTime;
+    discountSatang: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000000;
+          min: 100;
+        },
+        number
+      >;
+    featuresEn: Schema.Attribute.JSON;
+    featuresTh: Schema.Attribute.JSON;
+    highlight: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    includedBrands: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 1000;
+          min: 1;
+        },
+        number
+      >;
+    key: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 24;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pricing.plan-tier'
+    > &
+      Schema.Attribute.Private;
+    maxMembers: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 1000;
+          min: 1;
+        },
+        number
+      >;
+    monthlySatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000000;
+          min: 0;
+        },
+        number
+      >;
+    nameEn: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    nameTh: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    sortOrder: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 10000;
+          min: 0;
+        },
+        number
+      >;
+    status: Schema.Attribute.Enumeration<['active', 'hidden', 'archived']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'active'>;
+    storageMb: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000000;
+          min: 1;
+        },
+        number
+      >;
+    taglineEn: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    taglineTh: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiPricingPricingSetting extends Struct.SingleTypeSchema {
+  collectionName: 'pricing_settings';
+  info: {
+    description: 'Extra brand slot and AI credit prices. Managed in the staff console at /admin/pricing (validated and audited); do not edit here. Applies to new orders only.';
+    displayName: 'Pricing: Add-on and credit prices';
+    pluralName: 'pricing-settings';
+    singularName: 'pricing-setting';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    additionalBrandMonthlySatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100000000;
+          min: 100;
+        },
+        number
+      >;
+    aiBriefCreditSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 10000000;
+          min: 100;
+        },
+        number
+      >;
+    aiContentCreditSatang: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 10000000;
+          min: 100;
+        },
+        number
+      >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pricing.pricing-setting'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
   };
 }
 
@@ -5044,8 +5245,11 @@ export interface ApiSubscriptionSubscription
     >;
     periodEnd: Schema.Attribute.DateTime & Schema.Attribute.Required;
     periodStart: Schema.Attribute.DateTime & Schema.Attribute.Required;
-    planKey: Schema.Attribute.Enumeration<['team', 'studio']> &
-      Schema.Attribute.Required;
+    planKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 24;
+      }>;
     providerReference: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 40;
@@ -5795,6 +5999,8 @@ declare module '@strapi/strapi' {
       'api::platform.platform-staff': ApiPlatformPlatformStaff;
       'api::platform.review-case': ApiPlatformReviewCase;
       'api::platform.review-decision': ApiPlatformReviewDecision;
+      'api::pricing.plan-tier': ApiPricingPlanTier;
+      'api::pricing.pricing-setting': ApiPricingPricingSetting;
       'api::promotion-inquiry.promotion-inquiry': ApiPromotionInquiryPromotionInquiry;
       'api::publish-destination.publish-destination': ApiPublishDestinationPublishDestination;
       'api::reward.coupon': ApiRewardCoupon;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Briefcase, CalendarDays, LayoutDashboard, Library, Lock, Menu, Tickets, WandSparkles } from '@lucide/vue'
+import { Briefcase, CalendarDays, LayoutDashboard, Library, Lock, Menu, Tickets, Wand } from '@lucide/vue'
 import { gsap } from 'gsap'
 
 // Phone/tablet bottom navigation (hidden on lg+, where the sidebar shows).
@@ -24,7 +24,7 @@ const items = computed(() => (features.campboard ? [
 ] : [
   { to: '/app', label: t('nav.tabHome'), icon: LayoutDashboard, exact: true },
   { to: '/app/content', label: t('nav.tabLibrary'), icon: Library },
-  { to: '/app/generate', label: t('nav.tabCreate'), icon: WandSparkles, also: '/app/jobs', primary: true },
+  { to: '/app/generate', label: t('nav.tabCreate'), icon: Wand, also: '/app/jobs', primary: true },
   { to: '/app/calendar', label: t('nav.calendar'), icon: CalendarDays },
 ] as { to: string; label: string; icon: unknown; exact?: boolean; also?: string; primary?: boolean }[]).map((i) => ({ ...i, locked: isLockedPath(i.to, features) })))
 function lockedTap() { notify.info(t('nav.lockedTitle'), t('nav.lockedBody')) }

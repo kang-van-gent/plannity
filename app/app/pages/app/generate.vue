@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowLeft, ArrowRight, Coins, Eye, Heart, History, Megaphone, ShoppingBag, Sparkles, Store } from '@lucide/vue'
+import { AlertTriangle, ArrowLeft, ArrowRight, Coins, Eye, Heart, History, Lightbulb, Megaphone, ShoppingBag, Store } from '@lucide/vue'
 import type { ContentFormat, GenerationInput, Holiday, Objective, Platform } from '~/types'
 import { FORMATS, OBJECTIVES, PLATFORMS } from '~/types'
 import { isApiError } from '~/services/api/contract'
@@ -71,7 +71,7 @@ const mixOn = computed({
 })
 const mixSum = computed(() => Object.values(form.pillarMix ?? {}).reduce((a, b) => a + b, 0))
 
-const objectiveIcons: Record<Objective, typeof Eye> = { awareness: Eye, engagement: Heart, consideration: Sparkles, conversion: ShoppingBag }
+const objectiveIcons: Record<Objective, typeof Eye> = { awareness: Eye, engagement: Heart, consideration: Lightbulb, conversion: ShoppingBag }
 const holidayLabel = (h: Holiday) => `${formatDate(h.date, locale.value, { day: 'numeric', month: 'short' })} · ${h.title[locale.value]}`
 
 const credits = computed(() => form.count)

@@ -9,6 +9,7 @@ import { Gem, Lock, Plus, Store } from '@lucide/vue'
  */
 const props = withDefaults(defineProps<{ onboarding?: boolean; showUsage?: boolean }>(), { onboarding: false, showUsage: false })
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 const { ent, load, brandSlotsLeft, canCreateBrand } = useEntitlements()
 onMounted(() => { load() })
 
@@ -22,7 +23,7 @@ async function open() {
   else gateOpen.value = true
 }
 const addonPrice = computed(() => formatTHB(ent.value?.pricing.additionalBrandMonthlySatang ?? DEFAULT_PRICING.additionalBrandMonthlySatang, locale.value))
-const planName = computed(() => t(`plan.names.${ent.value?.planKey ?? 'solo'}`))
+const planName = computed(() => planLabel(ent.value?.planKey ?? 'solo'))
 </script>
 
 <template>

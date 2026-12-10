@@ -67,7 +67,7 @@ module.exports = ({ strapi }) => {
   async function account(brand) {
     const f = await brandFeatures(strapi, brand.documentId);
     const usage = f.ownerId ? await seatUsage(strapi, f.ownerId) : { members: [], pendingEmails: [] };
-    return { ...f, usage, seatLimit: P.pricing().plans[f.planKey].maxMembers, seatsUsed: P.seatCount(usage) };
+    return { ...f, usage, seatLimit: (P.pricing().plans[f.planKey] ?? P.pricing().plans[P.BASE_PLAN]).maxMembers, seatsUsed: P.seatCount(usage) };
   }
   function planFail(code) {
     if (code === 'plan_required') throw new TeamError(402, 'PLAN_REQUIRED', 'Inviting teammates needs a Team or Studio plan on the brand owner\'s account.');

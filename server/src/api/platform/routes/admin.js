@@ -38,6 +38,12 @@ module.exports = {
     r('GET', '/billing/exceptions', 'billingExceptions'),
     r('POST', '/billing/exceptions/:id/reconcile', 'reconcileBilling'),
 
+    r('GET', '/pricing', 'pricingOverview'),
+    r('POST', '/pricing/plans', 'createPlanTier'),
+    r('POST', '/pricing/plans/:key', 'updatePlanTier'),
+    r('POST', '/pricing/plans/:key/delete', 'deletePlanTier'),
+    r('POST', '/pricing/settings', 'updatePricingSettings'),
+
     r('GET', '/audit', 'listAudit'),
     r('GET', '/staff', 'listStaff'),
     r('GET', '/roles', 'roles'),

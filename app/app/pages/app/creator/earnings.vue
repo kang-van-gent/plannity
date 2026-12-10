@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, BriefcaseBusiness, CalendarClock, ClipboardList, Hourglass, Info, Plus, Receipt, Sparkles, Wallet } from '@lucide/vue'
+import { ArrowRight, BriefcaseBusiness, CalendarClock, ClipboardList, Hourglass, Info, Plus, Receipt, Send, Wallet } from '@lucide/vue'
 import type { EarningsSource } from '~/types/campboard'
 
 // Creator earnings (spec §10.2): CampBoard (creator-confirmed) and external (self-reported) kept apart.
@@ -53,7 +53,7 @@ const money = (v: number) => formatTHB(v, locale.value)
         <CbMoneyStat v-anim="0" :label="t('cb.earnings.received')" :satang="e.received.totalSatang" :icon="Wallet" tint="#2FA86A" :hint="t('cb.earnings.receivedHint', { m: money(e.received.marketplaceSatang), e: money(e.received.externalSatang) })" />
         <CbMoneyStat v-anim="1" :label="t('cb.earnings.awaiting')" :satang="e.awaiting.totalSatang" :icon="Hourglass" tint="#FFB23F" :hint="[t('cb.earnings.awaitingHint', { overdue: money(e.awaiting.overdueSatang) }), e.awaiting.disputedSatang ? t('cb.earnings.disputed', { amount: money(e.awaiting.disputedSatang) }) : ''].filter(Boolean).join(' · ')" />
         <CbMoneyStat v-anim="2" :label="t('cb.earnings.wip')" :satang="e.wipSatang" :icon="BriefcaseBusiness" tint="#6C4CF5" :hint="t('cb.earnings.wipHint')" />
-        <CbMoneyStat v-anim="3" :label="t('cb.earnings.pipeline')" :count="e.pipeline.applications + e.pipeline.offers" :icon="Sparkles" tint="#FF6FAE" :hint="t('cb.earnings.pipelineHint', { apps: e.pipeline.applications, offers: e.pipeline.offers, amount: money(e.pipeline.offerValueSatang) })" />
+        <CbMoneyStat v-anim="3" :label="t('cb.earnings.pipeline')" :count="e.pipeline.applications + e.pipeline.offers" :icon="Send" tint="#FF6FAE" :hint="t('cb.earnings.pipelineHint', { apps: e.pipeline.applications, offers: e.pipeline.offers, amount: money(e.pipeline.offerValueSatang) })" />
       </div>
 
       <div class="mt-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">

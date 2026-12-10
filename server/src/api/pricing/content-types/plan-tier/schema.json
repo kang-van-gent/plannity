@@ -1,0 +1,131 @@
+{
+  "kind": "collectionType",
+  "collectionName": "plan_tiers",
+  "info": {
+    "singularName": "plan-tier",
+    "pluralName": "plan-tiers",
+    "displayName": "Pricing: Plan tier",
+    "description": "Workspace plans (Solo, Team, Studio, and any tier staff add). Managed in the staff console at /admin/pricing, where every change is validated and audited; do not edit here. Prices apply to new orders only: paid periods keep what was paid."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "key": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "maxLength": 24,
+      "regex": "^[a-z][a-z0-9_]{1,23}$",
+      "description": "Stable id stored on subscriptions and orders. Never changes after creation. 'solo' is the free base plan."
+    },
+    "nameTh": {
+      "type": "string",
+      "required": true,
+      "maxLength": 40
+    },
+    "nameEn": {
+      "type": "string",
+      "required": true,
+      "maxLength": 40
+    },
+    "taglineTh": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "taglineEn": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "ctaTh": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "ctaEn": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "featuresTh": {
+      "type": "json",
+      "description": "Extra bullet points (array of strings). Brand and seat lines are generated from the numbers."
+    },
+    "featuresEn": {
+      "type": "json"
+    },
+    "monthlySatang": {
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 100000000
+    },
+    "discountSatang": {
+      "type": "integer",
+      "min": 100,
+      "max": 100000000,
+      "description": "Sale price per month (satang), lower than the list price. Empty = no discount. New orders pay it while it runs; paid months are unchanged."
+    },
+    "discountEndsAt": {
+      "type": "datetime",
+      "description": "When the sale price ends. Empty = until staff remove it."
+    },
+    "includedBrands": {
+      "type": "integer",
+      "min": 1,
+      "max": 1000,
+      "description": "Owned brands included. Empty = unlimited (every owned brand is covered while the plan runs)."
+    },
+    "maxMembers": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1000
+    },
+    "collaboration": {
+      "type": "boolean",
+      "default": false,
+      "required": true,
+      "description": "Invites, roles, positions, task assignment and review, social connections."
+    },
+    "storageMb": {
+      "type": "integer",
+      "min": 1,
+      "max": 100000000,
+      "description": "Media storage pooled per account, in MB (1 MB = 1,000,000 bytes). Empty = App settings (Solo/Team/Studio quotas; new paid tiers use the Team quota)."
+    },
+    "sortOrder": {
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 10000,
+      "description": "Upgrade order: higher = higher plan (upgrades start now, downgrades at period end)."
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "active",
+        "hidden",
+        "archived"
+      ],
+      "default": "active",
+      "required": true,
+      "description": "active = listed and for sale; hidden = not listed or sold to new buyers, current subscribers can renew; archived = no sales or renewals, running periods are honoured until they end."
+    },
+    "highlight": {
+      "type": "boolean",
+      "default": false
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

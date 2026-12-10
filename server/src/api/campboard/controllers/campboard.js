@@ -2,6 +2,7 @@
 
 const { fail } = require('../../../utils/brand-access');
 const createService = require('../../../services/campboard');
+const { CONFIG: RULES } = require('../../../utils/campboard-rules');
 
 // Thin HTTP layer: all rules live in src/services/campboard. Off unless CAMPBOARD_ENABLED=true
 // (App settings → campboardEnabled, which writes that value as soon as it is saved).
@@ -24,7 +25,8 @@ async function run(ctx, fn) {
 const h = (fn) => (ctx) => run(ctx, (s, u) => fn(s, u, ctx));
 
 module.exports = {
-  status: (ctx) => { ctx.body = { data: { enabled: enabled() } }; },
+  // Public: the switch plus the live, non-secret fee settings the marketing pages quote (never a hardcoded copy).
+  status: (ctx) => { ctx.body = { data: { enabled: enabled(), publishCredits: RULES.publishCredits, applyCredits: RULES.applyCredits, maxSlots: RULES.maxSlots } }; },
   prefs: h((s, u) => s.prefs(u)),
   updatePrefs: h((s, u, ctx) => s.updatePrefs(u, body(ctx))),
 

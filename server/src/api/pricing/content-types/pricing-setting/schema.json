@@ -1,0 +1,18 @@
+{
+  "kind": "singleType",
+  "collectionName": "pricing_settings",
+  "info": {
+    "singularName": "pricing-setting",
+    "pluralName": "pricing-settings",
+    "displayName": "Pricing: Add-on and credit prices",
+    "description": "Extra brand slot and AI credit prices. Managed in the staff console at /admin/pricing (validated and audited); do not edit here. Applies to new orders only."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "additionalBrandMonthlySatang": { "type": "integer", "required": true, "min": 100, "max": 100000000 },
+    "aiContentCreditSatang": { "type": "integer", "required": true, "min": 100, "max": 10000000 },
+    "aiBriefCreditSatang": { "type": "integer", "required": true, "min": 100, "max": 10000000 },
+    "version": { "type": "integer", "default": 1, "required": true }
+  }
+}

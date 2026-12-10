@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, Check, CircleCheck, Copy, Gift, Hourglass, Info, LoaderCircle, Lock, PartyPopper, Share2, Sparkles, Target, Ticket, TimerOff, Users, Wallet } from '@lucide/vue'
+import { CalendarClock, Check, CircleCheck, Copy, Gift, Hourglass, Info, LoaderCircle, Lock, PartyPopper, Share2, Target, Ticket, TimerOff, Users, Wallet } from '@lucide/vue'
 import type { RewardCard, RewardGrant } from '~/types/rewards'
 import { isApiError } from '~/services/api/contract'
 
@@ -7,6 +7,7 @@ import { isApiError } from '~/services/api/contract'
 // The server decides eligibility and amounts; buttons only block double taps.
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 useSeoMeta({ title: () => t('rw.title') })
 const route = useRoute()
 const router = useRouter()
@@ -87,7 +88,7 @@ const GRANT_STYLE: Record<RewardGrant['status'], string> = {
 }
 async function activate(g: RewardGrant) {
   const days = g.reward.trialDays ?? 30
-  const plan = t(`plan.names.${g.reward.planKey ?? 'team'}`)
+  const plan = planLabel(g.reward.planKey ?? 'team')
   const until = day(new Date(Date.now() + days * 864e5).toISOString())
   const ok = await notify.confirm({ title: t('rw.confirmActivate.title', { plan }), message: t('rw.confirmActivate.body', { n: days, date: until }), confirmLabel: t('rw.confirmActivate.ok') })
   if (!ok) return
@@ -129,7 +130,7 @@ async function share() {
       <button v-for="k in TABS" :key="k" type="button" role="tab" :aria-selected="tab === k"
         class="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition"
         :class="tab === k ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="setTab(k)">
-        <component :is="{ events: Sparkles, missions: Target, 'my-rewards': Ticket, referrals: Users }[k]" class="size-4" />{{ t(`rw.tabs.${k}`) }}
+        <component :is="{ events: PartyPopper, missions: Target, 'my-rewards': Ticket, referrals: Users }[k]" class="size-4" />{{ t(`rw.tabs.${k}`) }}
       </button>
     </div>
 
@@ -141,7 +142,7 @@ async function share() {
       <ul v-else class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <li v-for="(c, i) in events.data.value" :key="c.id" v-anim="i" class="card flex flex-col overflow-hidden">
           <div class="relative bg-gradient-to-br p-5 text-white" :class="KIND_TINT[c.reward.kind] ?? 'from-brand-500 to-pink'">
-            <Doodle variant="spark" class="absolute right-4 top-4 size-6 text-white/40" />
+            
             <p class="text-xs font-semibold uppercase tracking-wide text-white/80">{{ recurrenceLabel(c) }}</p>
             <p class="mt-1 font-display text-2xl font-bold leading-tight">{{ text.reward(c.reward) }}</p>
           </div>
@@ -210,7 +211,7 @@ async function share() {
           <ul class="grid gap-3 md:grid-cols-2">
             <li v-for="(g, i) in cards" :key="g.id" v-anim="i" class="card flex flex-col gap-3 p-5">
               <div class="flex items-start gap-3">
-                <span class="grid size-11 shrink-0 place-items-center rounded-2xl" :class="g.kind === 'COUPON' ? 'bg-sky/15 text-sky-700 dark:text-sky' : 'bg-brand-500/12 text-brand-500'"><component :is="g.kind === 'COUPON' ? Ticket : Sparkles" class="size-5" /></span>
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl" :class="g.kind === 'COUPON' ? 'bg-sky/15 text-sky-700 dark:text-sky' : 'bg-brand-500/12 text-brand-500'"><component :is="g.kind === 'COUPON' ? Ticket : Gift" class="size-5" /></span>
                 <div class="min-w-0 flex-1">
                   <p class="font-display text-lg font-bold leading-snug">{{ text.reward(g.reward) }}</p>
                   <p v-if="g.title" class="truncate text-sm text-muted">{{ l10n(g.title) }}</p>

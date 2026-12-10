@@ -77,7 +77,7 @@ async function planOf(strapi, ownerId) {
     const now = new Date().toISOString();
     const acc = await readAccount(strapi, ownerId);
     const active = P.activePlan(acc.subscriptions, now);
-    if (active.planKey !== 'studio') await assignFreeSlots(strapi, ownerId, acc, active.planKey, active.periodEnd, now);
+    if (!P.unlimitedBrands(active.planKey)) await assignFreeSlots(strapi, ownerId, acc, active.planKey, active.periodEnd, now);
     const coverage = P.brandCoverage({ brands: acc.brands, planKey: active.planKey, planEnd: active.periodEnd, slots: acc.slots, now });
     // Last paid plan (to offer "renew" after it lapsed).
     const last = [...acc.subscriptions].filter((s) => s.status === 'active')
@@ -129,17 +129,19 @@ async function entitlementsFor(strapi, ownerId) {
   const cfg = P.pricing();
   const plan = await planOf(strapi, ownerId);
   const usage = await seatUsage(strapi, ownerId);
-  const p = cfg.plans[plan.planKey];
+  const p = cfg.plans[plan.planKey] ?? cfg.plans[P.BASE_PLAN];
+  const unlimited = P.unlimitedBrands(plan.planKey);
+  const cap = plan.planKey === P.BASE_PLAN ? P.freeBrands() : P.planBrands(plan.planKey);
   const now = new Date().toISOString();
   return {
     planKey: plan.planKey,
     periodEnd: plan.periodEnd,
     lastPlanKey: plan.lastPlanKey,
     lastPlanEnd: plan.lastPlanEnd,
-    brandAddons: plan.planKey === 'studio' ? 0 : plan.addonUnits,
+    brandAddons: unlimited ? 0 : plan.addonUnits,
     freeSlots: plan.coverage.freeSlots,
-    // 2 free brands + every extra brand with paid cover + unused paid slots.
-    brandLimit: plan.planKey === 'studio' ? null : P.FREE_BRANDS + plan.coverage.brands.filter((b) => b.kind === 'slot').length + plan.coverage.freeSlots,
+    // The plan's brand allowance + every extra brand with its own paid cover + unused paid slots.
+    brandLimit: unlimited ? null : cap + plan.coverage.brands.filter((b) => b.kind === 'slot').length + plan.coverage.freeSlots,
     brandsOwned: plan.brands.length,
     brands: plan.coverage.brands.map((c) => {
       const b = plan.brands.find((x) => x.id === c.id);

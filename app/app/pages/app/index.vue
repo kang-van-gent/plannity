@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, CalendarClock, CheckCircle2, Coins, FilePen, Hourglass, Plus, Send, Store, WandSparkles } from '@lucide/vue'
+import { ArrowRight, CalendarClock, CheckCircle2, Coins, FilePen, Hourglass, Plus, Send, Store, Wand } from '@lucide/vue'
 import { gsap } from 'gsap'
 import type { ContentStatus } from '~/types'
 import { CONTENT_STATUSES } from '~/types'
@@ -35,7 +35,7 @@ const brandOf = (id: string) => brands.byId(id)
   <div>
     <UiPageHeader :title="`${greeting}, ${user?.name?.split(' ')[0] ?? ''}`" :subtitle="t('dashboard.subtitle', { date: formatDate(today, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) })">
       <NuxtLink to="/app/calendar" class="btn-secondary"><Plus class="size-4" />{{ t('content.newManual') }}</NuxtLink>
-      <NuxtLink v-if="features.aiGenerate" to="/app/generate" class="btn-primary"><WandSparkles class="size-4" />{{ t('nav.generate') }}</NuxtLink>
+      <NuxtLink v-if="features.aiGenerate" to="/app/generate" class="btn-primary"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>
     </UiPageHeader>
 
     <TeamInvitationsBanner @changed="q.refresh({ silent: true })" />

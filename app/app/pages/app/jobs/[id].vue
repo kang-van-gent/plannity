@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, Ban, CircleX, FileText, LoaderCircle, Undo2, WandSparkles } from '@lucide/vue'
+import { Ban, CalendarPlus, CircleX, FileText, LoaderCircle, Undo2, Wand } from '@lucide/vue'
 import { gsap } from 'gsap'
 import type { Content, GenerationJob } from '~/types'
 
@@ -120,7 +120,7 @@ function keepDrafts() {
       <UiPageHeader :title="t('jobs.title')" :subtitle="`${job.brandName} · ${formatDateTime(job.createdAt, locale)}`">
         <UiJobStatus :status="job.status" />
         <button v-if="isActive" type="button" class="btn-secondary" @click="cancel"><Ban class="size-4" />{{ t('jobs.cancelJob') }}</button>
-        <NuxtLink v-else to="/app/generate" class="btn-primary"><WandSparkles class="size-4" />{{ t('jobs.newJob') }}</NuxtLink>
+        <NuxtLink v-else to="/app/generate" class="btn-primary"><Wand class="size-4" />{{ t('jobs.newJob') }}</NuxtLink>
       </UiPageHeader>
 
       <section v-anim class="card card-pad grid items-center gap-4 sm:gap-6 md:grid-cols-[auto_1fr]">

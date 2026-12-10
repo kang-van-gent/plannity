@@ -62,7 +62,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'th' },
-      titleTemplate: '%s · Plannity',
+      titleTemplate: '%s | Plannity',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'theme-color', content: '#6C4CF5' },

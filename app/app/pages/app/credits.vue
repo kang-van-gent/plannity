@@ -98,7 +98,7 @@ async function resume(o: PaymentOrder) {
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
       <div v-anim="0" class="relative col-span-2 overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-brand-500 to-brand-700 p-5 text-white shadow-pop sm:rounded-3xl sm:p-6 md:col-span-1">
-        <Doodle variant="spark" class="absolute right-5 top-5 size-8 text-sun" />
+        
         <p class="text-sm text-white/75">{{ t('credits.available') }}</p>
         <p class="font-display text-5xl font-bold tabular-nums">{{ wallet?.available ?? '–' }}</p>
         <template v-if="split.data.value?.promoAvailable">

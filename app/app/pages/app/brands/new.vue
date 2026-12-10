@@ -5,6 +5,7 @@ import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 useSeoMeta({ title: () => t('brands.create') })
 const api = useApi()
 const notify = useNotify()
@@ -48,7 +49,7 @@ async function save(input: BrandInput, logo: LogoChange) {
     </div>
     <section v-if="ent && !canCreateBrand" v-anim class="card card-pad text-center">
       <p class="font-display text-2xl font-bold">{{ t('brands.limitTitle') }}</p>
-      <p class="mx-auto mt-2 max-w-md text-sm text-muted">{{ t('brands.limitBody', { plan: t(`plan.names.${ent.planKey}`), max: ent.brandLimit ?? 0 }) }}</p>
+      <p class="mx-auto mt-2 max-w-md text-sm text-muted">{{ t('brands.limitBody', { plan: planLabel(ent.planKey), max: ent.brandLimit ?? 0 }) }}</p>
       <div class="mt-5 flex flex-wrap justify-center gap-2">
         <NuxtLink to="/app/plan#addon" class="btn-primary">{{ t('brands.addSlot', { price: formatTHB(ent.pricing.additionalBrandMonthlySatang, locale) }) }}</NuxtLink>
         <NuxtLink to="/app/plan" class="btn-secondary">{{ t('brands.upgradeStudio') }}</NuxtLink>

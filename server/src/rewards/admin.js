@@ -33,7 +33,7 @@ function createRewardsAdmin(strapi) {
 
   function exposureOf(config, kind) {
     const cfg = P.pricing();
-    return R.maxExposure(config, kind, { creditPriceSatang: cfg.aiContentCreditSatang, planPrices: { team: cfg.plans.team.monthlySatang, studio: cfg.plans.studio.monthlySatang } });
+    return R.maxExposure(config, kind, { creditPriceSatang: cfg.aiContentCreditSatang, planPrices: Object.fromEntries(Object.values(cfg.plans).map((p) => [p.key, p.listMonthlySatang ?? p.monthlySatang])) });
   }
   const needsStepUp = (exposure) => exposure.faceValueSatang === null || exposure.faceValueSatang > STEP_UP_FACE_VALUE_SATANG;
 

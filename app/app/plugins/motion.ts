@@ -19,6 +19,7 @@ const FROM: Record<AnimFrom, gsap.TweenVars> = {
 
 interface AnimEl extends HTMLElement {
   __anim?: gsap.core.Tween
+  __scrub?: gsap.core.Tween[]
   __animPlay?: (slot: number) => void
   __parallax?: gsap.core.Tween
 }
@@ -93,6 +94,8 @@ export default defineNuxtPlugin((nuxtApp) => {
       // Phones: shorter travel and duration read as snappier and cost less.
       const compact = isCompactViewport()
       const from = compact && kind !== 'pop' ? scaleFrom(FROM[kind], 0.6) : FROM[kind]
+      // Marketing pages ([data-scrub] ancestor): tie the entrance to the scroll, both in and out.
+      if (el.closest('[data-scrub]')) { scrubbed(el, kind, from); return }
       el.__animPlay = (slot) => {
         el.__animPlay = undefined
         afterCurtain(curtain, () => {
@@ -121,7 +124,40 @@ export default defineNuxtPlugin((nuxtApp) => {
       io?.unobserve(el)
       el.__animPlay = undefined
       el.__anim?.kill()
+      el.__scrub?.forEach((t) => { t.scrollTrigger?.kill(); t.kill() })
+      el.__scrub = undefined
     },
+  }
+
+  /**
+   * Scroll-scrubbed entrance + exit (scrub: true both ways). In: from the `from` pose to rest while the
+   * element's top travels from the bottom of the viewport to 70%. Out: rest → faded and lifted while its
+   * bottom travels from 25% to the top. Scrolling back plays both in reverse. Elements already on screen
+   * at mount keep the normal one-shot entrance (so the page still opens nicely), then scrub out.
+   */
+  function scrubbed(el: AnimEl, kind: AnimFrom, from: gsap.TweenVars) {
+    // Tailwind `transition` would chase GSAP's per-frame opacity/transform values and judder.
+    const tp = getComputedStyle(el).transitionProperty
+    if (/\b(all|opacity|transform)\b/.test(tp)) el.style.transitionProperty = 'color, background-color, border-color, box-shadow, translate, scale'
+    const rest = { opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }
+    const lift = typeof from.y === 'number' ? -Math.abs(from.y) : -24
+    const away = { opacity: 0, y: lift, x: typeof from.x === 'number' ? -from.x * 0.5 : 0, scale: kind === 'pop' || kind === 'scale' ? 0.95 : 1, rotate: 0 }
+    const tweens: gsap.core.Tween[] = []
+    const inView = el.getBoundingClientRect().top < window.innerHeight * 0.9
+    if (inView) {
+      el.__animPlay = (slot) => {
+        el.__animPlay = undefined
+        afterCurtain(curtain, () => {
+          if (!el.isConnected) return
+          el.__anim = gsap.fromTo(el, { opacity: 0, ...from }, { ...rest, duration: 0.6, delay: slot * STAGGER, ease: kind === 'pop' ? 'back.out(1.8)' : 'power3.out' })
+        })
+      }
+      enqueue(el)
+    } else {
+      tweens.push(gsap.fromTo(el, { opacity: 0, ...from }, { ...rest, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 70%', scrub: true } }))
+    }
+    tweens.push(gsap.fromTo(el, rest, { ...away, ease: 'none', immediateRender: false, scrollTrigger: { trigger: el, start: 'bottom 25%', end: 'bottom top', scrub: true } }))
+    el.__scrub = tweens
   }
 
   function scaleFrom(v: gsap.TweenVars, k: number): gsap.TweenVars {

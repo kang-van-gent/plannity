@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One continuous background for the whole landing page (under the header →
 // footer): a single dot texture, a colour wash that flows down the page, and
-// scattered triangles / squares / rings / pluses / sparks with depth parallax.
+// scattered triangles / squares / rings / pluses / dots with depth parallax.
 //
 // Performance notes (this runs on a ~7,500px page):
 // - The backdrop itself never moves, so the dots and glows are painted once.
@@ -11,25 +11,18 @@
 // - No filters, no blur, no page-sized will-change layers.
 // Positions come from a seeded RNG so server and client render the same layout.
 
-type Kind = 'tri' | 'tri-o' | 'sq' | 'sq-o' | 'ring' | 'plus' | 'spark' | 'dot'
+type Kind = 'tri' | 'tri-o' | 'sq' | 'sq-o' | 'ring' | 'plus' | 'dot'
 interface Shape { kind: Kind; top: number; left: number; size: number; color: string; rot: number; opacity: number; dur: number; delay: number; k: number; float: boolean; phoneHidden: boolean }
 
 const COLORS = ['#6C4CF5', '#FF6FAE', '#FFB23F', '#62C5F4', '#A7E66B']
-const KINDS: Kind[] = ['tri', 'tri-o', 'sq', 'sq-o', 'ring', 'plus', 'spark', 'tri', 'sq', 'dot']
+const KINDS: Kind[] = ['tri', 'tri-o', 'sq', 'sq-o', 'ring', 'plus', 'ring', 'tri', 'sq', 'dot']
 const DEPTH_K = [0.08, 0.16, 0.26] // how much slower than the page each depth moves
 
-function rng(seed: number) {
-  return () => {
-    seed = (seed + 0x6D2B79F5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 const COUNT = 44
+// Seeded by the page path: every page gets its own arrangement, identical on server and client.
+const props = withDefaults(defineProps<{ seed?: string }>(), { seed: 'plannity' })
 const shapes: Shape[] = (() => {
-  const r = rng(20261125)
+  const r = seededRandom(`backdrop:${props.seed}`)
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)]!
   return Array.from({ length: COUNT }, (_, i) => {
     // One shape per vertical band (jittered) → even coverage, no empty stretches.
@@ -54,7 +47,9 @@ const shapes: Shape[] = (() => {
   })
 })()
 
-const glows = Array.from({ length: 6 }, (_, i) => ({ top: i * 17, left: i % 2 ? 76 : 10, color: COLORS[i % COLORS.length]! }))
+const glowR = seededRandom(`glow:${props.seed}`)
+const glowShift = Math.floor(glowR() * COLORS.length)
+const glows = Array.from({ length: 6 }, (_, i) => ({ top: i * 17 + glowR() * 6, left: (i + glowShift) % 2 ? 70 + glowR() * 12 : 4 + glowR() * 12, color: COLORS[(i + glowShift) % COLORS.length]! }))
 
 const root = ref<HTMLElement | null>(null)
 let els: HTMLElement[] = []
@@ -114,7 +109,6 @@ onBeforeUnmount(() => {
         <rect v-else-if="s.kind === 'sq-o'" x="6" y="6" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="3.5" />
         <circle v-else-if="s.kind === 'ring'" cx="20" cy="20" r="14" fill="none" stroke="currentColor" stroke-width="3.5" />
         <path v-else-if="s.kind === 'plus'" d="M20 6v28M6 20h28" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
-        <path v-else-if="s.kind === 'spark'" d="M20 2c1 7.7 4.8 13.2 15.8 17.5C24.8 23.8 21 29.3 20 37c-1-7.7-4.8-13.2-15.8-17.5C15.2 15.2 19 9.7 20 2Z" fill="currentColor" />
         <circle v-else cx="20" cy="20" r="8" fill="currentColor" />
       </svg>
     </span>

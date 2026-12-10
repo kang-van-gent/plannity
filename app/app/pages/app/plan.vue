@@ -17,7 +17,10 @@ const isMock = useIsMock()
 const me = useQuery(() => api.billing.me())
 const orders = useQuery(() => api.credits.orders().then((list) => list.filter((o) => o.kind !== 'credits')))
 const ent = computed(() => me.data.value)
-const planName = (k: PlanKey) => t(`plan.names.${k}`)
+const plans = usePlans()
+const planName = (k: PlanKey) => plans.name(k)
+/** The account's plan covers every brand it owns (no brand cap). */
+const unlimited = computed(() => !!ent.value && isUnlimitedPlan(ent.value.pricing, ent.value.planKey))
 const money = (satang: number) => formatTHB(satang, locale.value)
 const date = (iso: string | null) => (iso ? formatDateTime(iso, locale.value, { day: 'numeric', month: 'long', year: 'numeric' }) : '')
 const pct = (used: number, max: number | null) => (max ? Math.min(100, (used / max) * 100) : 18)
@@ -36,12 +39,18 @@ const nowIso = new Date().toISOString()
 const daysLeft = (iso: string | null) => (iso ? Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 864e5)) : null)
 const soon = (iso: string | null) => { const d = daysLeft(iso); return d !== null && d <= RENEW_SOON_DAYS }
 /** Paid plan to renew: the current one, or the last one if it lapsed. */
-const renewPlanKey = computed<Exclude<PlanKey, 'solo'> | null>(() => (ent.value ? (ent.value.planKey !== 'solo' ? ent.value.planKey : ent.value.lastPlanKey) : null))
+const renewPlanKey = computed<PlanKey | null>(() => {
+  if (!ent.value) return null
+  const k = ent.value.planKey !== plans.base.value ? ent.value.planKey : ent.value.lastPlanKey
+  // Archived tiers are no longer sold or renewed (their running period still counts).
+  const tier = k ? ent.value.pricing.plans[k] : null
+  return tier && tier.status !== 'archived' ? k : null
+})
 const includePlan = ref(true)
-/** Brands that need their own month (Studio covers everything while it runs). */
-const renewBrands = computed<BrandCover[]>(() => (!ent.value || (ent.value.planKey === 'studio' && includePlan.value) ? [] : ent.value.brands.filter((b) => b.kind === 'slot' || b.kind === 'none')))
+/** Brands that need their own month (an uncapped plan covers everything while it runs). */
+const renewBrands = computed<BrandCover[]>(() => (!ent.value || (unlimited.value && includePlan.value) ? [] : ent.value.brands.filter((b) => b.kind === 'slot' || b.kind === 'none')))
 const planPart = computed(() => (includePlan.value && renewPlanKey.value ? renewPlanKey.value : null))
-const renewTotal = computed(() => (ent.value ? (planPart.value ? ent.value.pricing.plans[planPart.value].monthlySatang : 0) + renewBrands.value.length * ent.value.pricing.additionalBrandMonthlySatang : 0))
+const renewTotal = computed(() => (ent.value ? (planPart.value ? ent.value.pricing.plans[planPart.value]?.monthlySatang ?? 0 : 0) + renewBrands.value.length * ent.value.pricing.additionalBrandMonthlySatang : 0))
 const brandNewEnd = (b: BrandCover) => addBillingMonths(renewalStart(b.paidUntil, nowIso), 1)
 const planNewEnd = computed(() => (ent.value && planPart.value ? addBillingMonths(ent.value.planKey === planPart.value && ent.value.periodEnd ? ent.value.periodEnd : nowIso, 1) : null))
 const renewAll = () => buy({ kind: 'renewal', planKey: planPart.value, brandIds: renewBrands.value.map((b) => b.id) }, 'renew')
@@ -75,12 +84,13 @@ const rewards = useRewards()
 const route = useRoute()
 const coupons = useQuery(async () => {
   if (!rewards.enabled.value) return []
-  const [team, studio] = await Promise.all([rewards.quote({ kind: 'plan', planKey: 'team' }), rewards.quote({ kind: 'plan', planKey: 'studio' })])
-  return [...team.map((q) => ({ ...q, planKey: 'team' as const })), ...studio.map((q) => ({ ...q, planKey: 'studio' as const }))].filter((q) => q.applicable)
+  const keys = plans.listed.value.filter((p) => p.key !== plans.base.value).map((p) => p.key)
+  const quotes = await Promise.all(keys.map((k) => rewards.quote({ kind: 'plan', planKey: k }).then((list) => list.map((q) => ({ ...q, planKey: k })))))
+  return quotes.flat().filter((q) => q.applicable)
 }, { initial: [] })
 const selectedCoupon = ref<string | null>(typeof route.query.coupon === 'string' ? route.query.coupon : null)
-const couponFor = (k: Exclude<PlanKey, 'solo'>) => (coupons.data.value ?? []).find((q) => q.couponId === selectedCoupon.value && q.planKey === k) ?? null
-const choosePlan = (k: Exclude<PlanKey, 'solo'>) => buy({ kind: 'plan', planKey: k, ...(couponFor(k) ? { couponId: couponFor(k)!.couponId } : {}) }, k)
+const couponFor = (k: PlanKey) => (coupons.data.value ?? []).find((q) => q.couponId === selectedCoupon.value && q.planKey === k) ?? null
+const choosePlan = (k: PlanKey) => buy({ kind: 'plan', planKey: k, ...(couponFor(k) ? { couponId: couponFor(k)!.couponId } : {}) }, k)
 
 function onOrderUpdate(o: PaymentOrder) {
   const was = order.value?.status
@@ -154,7 +164,7 @@ async function demoExpire() {
             </button>
           </div>
         </div>
-        <BillingPlanCards mode="app" :pricing="ent.pricing" :current="ent.planKey" :busy="(['solo', 'team', 'studio'].includes(creating ?? '') ? creating : null) as PlanKey | null" @choose="choosePlan" />
+        <BillingPlanCards mode="app" :pricing="ent.pricing" :current="ent.planKey" :busy="creating && ent.pricing.plans[creating] ? creating : null" @choose="choosePlan" />
         <p v-anim class="mt-6 text-center text-sm text-muted">{{ t('plan.sharedNote', { price: money(ent.pricing.aiContentCreditSatang), addon: money(ent.pricing.additionalBrandMonthlySatang) }) }}</p>
       </section>
 
@@ -181,7 +191,7 @@ async function demoExpire() {
                   </span>
                 </span>
               </label>
-              <span class="font-semibold tabular-nums">{{ money(ent.pricing.plans[renewPlanKey].monthlySatang) }}</span>
+              <span class="font-semibold tabular-nums">{{ money(ent.pricing.plans[renewPlanKey]?.monthlySatang ?? 0) }}</span>
             </li>
             <li v-for="b in renewBrands" :key="b.id" class="flex flex-wrap items-center gap-3 px-5 py-3 sm:px-6">
               <UiBrandDot :name="b.name" :logo="brands.byId(b.id)?.logoUrl" :color="b.color" :size="28" />
@@ -195,7 +205,7 @@ async function demoExpire() {
             </li>
           </ul>
           <div class="flex flex-wrap items-center gap-3 bg-surface-2 px-5 py-4 sm:px-6">
-            <p v-if="ent.planKey === 'studio' && includePlan" class="min-w-0 flex-1 text-xs text-muted">{{ t('plan.studioNote', { date: date(ent.periodEnd) }) }}</p>
+            <p v-if="unlimited && includePlan" class="min-w-0 flex-1 text-xs text-muted">{{ t('plan.studioNote', { plan: planName(ent.planKey), date: date(ent.periodEnd) }) }}</p>
             <span v-else class="flex-1" />
             <button type="button" class="btn-primary max-sm:w-full" :disabled="!!creating || renewTotal <= 0" @click="renewAll">
               <QrCode class="size-4" />{{ t('plan.payAmount', { amount: money(renewTotal) }) }}
@@ -235,7 +245,7 @@ async function demoExpire() {
           <p class="mt-1 text-sm text-muted">{{ t('plan.newSlotsBody', { price: money(ent.pricing.additionalBrandMonthlySatang) }) }}</p>
           <p v-if="ent.freeSlots" class="mt-2 text-sm font-semibold text-success">{{ t('plan.freeSlots', { n: ent.freeSlots }) }}</p>
         </div>
-        <p v-if="ent.planKey === 'studio'" class="text-sm font-semibold text-success">{{ t('plan.addonStudio') }}</p>
+        <p v-if="unlimited" class="text-sm font-semibold text-success">{{ t('plan.addonStudio', { plan: planName(ent.planKey) }) }}</p>
         <div v-else class="flex flex-wrap items-center gap-3">
           <div class="flex items-center gap-1 rounded-2xl bg-surface-2 p-1" role="group" :aria-label="t('plan.addonQty')">
             <button type="button" class="btn-icon btn-ghost" aria-label="−" :disabled="addonQty <= 1" @click="addonQty--"><Minus class="size-4" /></button>

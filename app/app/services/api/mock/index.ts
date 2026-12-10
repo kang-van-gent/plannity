@@ -1427,7 +1427,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
         const plan = brandPlan(b.id)
         return {
-          brandId: b.id, members, invitations, seatLimit: DEFAULT_PRICING.plans[plan.planKey].maxMembers, seatsUsed: seatUsage(b.ownerId).used,
+          brandId: b.id, members, invitations, seatLimit: DEFAULT_PRICING.plans[plan.planKey]!.maxMembers, seatsUsed: seatUsage(b.ownerId).used,
           planKey: plan.planKey, features: plan.features, isBillingOwner: b.ownerId === me,
         }
       },
@@ -1454,7 +1454,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         if (!plan.features.collaboration) planRequired('Inviting teammates')
         const usage = seatUsage(b.ownerId)
         const counted = usage.members.some((m) => m.email === email) || usage.pendingEmails.includes(email)
-        if (!counted && usage.used + 1 > DEFAULT_PRICING.plans[plan.planKey].maxMembers) throw new ApiError(409, 'SEAT_LIMIT', 'All seats on this plan are in use.')
+        if (!counted && usage.used + 1 > DEFAULT_PRICING.plans[plan.planKey]!.maxMembers) throw new ApiError(409, 'SEAT_LIMIT', 'All seats on this plan are in use.')
         const token = randomToken()
         const now = nowISO()
         const inv: MockInvitation = {
@@ -1974,7 +1974,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           amountSatang = credits * PRICE_SATANG
         } else if (input.kind === 'plan') {
           if (input.planKey !== 'team' && input.planKey !== 'studio') fieldError({ planKey: 'invalid' })
-          amountSatang = DEFAULT_PRICING.plans[input.planKey].monthlySatang
+          amountSatang = DEFAULT_PRICING.plans[input.planKey]!.monthlySatang
         } else if (input.kind === 'renewal') {
           // One payment for everything: an optional plan month + a month for each listed extra brand.
           const plan = planOf(uidOf())
@@ -1984,7 +1984,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
           if (input.planKey && input.planKey !== 'team' && input.planKey !== 'studio') fieldError({ planKey: 'invalid' })
           if (input.planKey === 'studio' && ids.length) fieldError({ brandIds: 'invalid' }) // Studio covers every brand
           if (!input.planKey && !ids.length) fieldError({ brandIds: 'required' })
-          amountSatang = (input.planKey ? DEFAULT_PRICING.plans[input.planKey].monthlySatang : 0) + ids.length * DEFAULT_PRICING.additionalBrandMonthlySatang
+          amountSatang = (input.planKey ? DEFAULT_PRICING.plans[input.planKey]!.monthlySatang : 0) + ids.length * DEFAULT_PRICING.additionalBrandMonthlySatang
         } else if (input.kind === 'storage_addon') {
           throw new ApiError(409, 'CONFLICT', 'Storage packs are not available yet.') // not sold in the demo
         } else {
@@ -2105,7 +2105,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
             const b = owned.find((x) => x.id === c.id)!
             return { ...c, name: b.name, color: b.color, archivedAt: b.archivedAt, createdAt: b.createdAt }
           }),
-          seatLimit: DEFAULT_PRICING.plans[plan.planKey].maxMembers, seatsUsed: seatUsage(me).used, features: featureFlags(plan.planKey),
+          seatLimit: DEFAULT_PRICING.plans[plan.planKey]!.maxMembers, seatsUsed: seatUsage(me).used, features: featureFlags(plan.planKey),
           upcoming: plan.subs.filter((x) => x.status === 'active' && x.periodStart > now).map((x) => ({ planKey: x.planKey, periodStart: x.periodStart, periodEnd: x.periodEnd })),
           pricing: clone(DEFAULT_PRICING),
         }
@@ -2369,7 +2369,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
   function mediaUsage(ownerId: string): MediaUsage {
     const planKey = planOf(ownerId).planKey
     const usedBytes = mediaRows().filter((a) => a.ownerId === ownerId).reduce((s, a) => s + a.bytes + a.thumbBytes, 0)
-    const limitBytes = MEDIA_QUOTA[planKey]
+    const limitBytes = MEDIA_QUOTA[planKey] ?? MEDIA_QUOTA.solo!
     const pct = (usedBytes / limitBytes) * 100
     const level: StorageLevel = usedBytes >= limitBytes ? 'full' : pct >= 95 ? 'critical' : pct >= 80 ? 'warning' : 'ok'
     return { planKey, limitBytes, usedBytes, reservedBytes: 0, availableBytes: Math.max(0, limitBytes - usedBytes), overLimit: usedBytes > limitBytes, overByBytes: Math.max(0, usedBytes - limitBytes), level, grantBytes: 0 }
@@ -2553,7 +2553,7 @@ export function createMockSource(getToken: () => string | null | undefined, limi
     // Re-check the owner's plan at acceptance (this invitation already reserves its seat).
     const plan = brandPlan(b.id)
     if (!plan.features.collaboration) planRequired('Joining this team')
-    if (seatUsage(b.ownerId).used > DEFAULT_PRICING.plans[plan.planKey].maxMembers) throw new ApiError(409, 'SEAT_LIMIT', 'All seats on this plan are in use.')
+    if (seatUsage(b.ownerId).used > DEFAULT_PRICING.plans[plan.planKey]!.maxMembers) throw new ApiError(409, 'SEAT_LIMIT', 'All seats on this plan are in use.')
     const me = uidOf()
     const now = nowISO()
     const prev = d.memberships.find((m) => m.brandId === b.id && m.userId === me) // one row per brand+user
