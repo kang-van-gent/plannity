@@ -44,6 +44,9 @@ module.exports = {
     r('POST', '/pricing/plans/:key/delete', 'deletePlanTier'),
     r('POST', '/pricing/settings', 'updatePricingSettings'),
 
+    r('GET', '/design/theme', 'designTheme'),
+    r('POST', '/design/theme', 'saveDesignTheme'),
+
     r('GET', '/audit', 'listAudit'),
     r('GET', '/staff', 'listStaff'),
     r('GET', '/roles', 'roles'),

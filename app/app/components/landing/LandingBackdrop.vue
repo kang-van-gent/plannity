@@ -14,7 +14,7 @@
 type Kind = 'tri' | 'tri-o' | 'sq' | 'sq-o' | 'ring' | 'plus' | 'dot'
 interface Shape { kind: Kind; top: number; left: number; size: number; color: string; rot: number; opacity: number; dur: number; delay: number; k: number; float: boolean; phoneHidden: boolean }
 
-const COLORS = ['#6C4CF5', '#FF6FAE', '#FFB23F', '#62C5F4', '#A7E66B']
+const COLORS = ['var(--color-brand-500)', 'var(--color-pink)', 'var(--color-sun)', 'var(--color-sky)', 'var(--color-lime)']
 const KINDS: Kind[] = ['tri', 'tri-o', 'sq', 'sq-o', 'ring', 'plus', 'ring', 'tri', 'sq', 'dot']
 const DEPTH_K = [0.08, 0.16, 0.26] // how much slower than the page each depth moves
 

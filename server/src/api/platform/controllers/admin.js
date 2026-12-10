@@ -207,6 +207,9 @@ module.exports = {
   createPlanTier: command('platform.pricing.manage', 'pricing.plan.create', (ctx, who, meta) => pricing().createPlan(who, body(ctx), meta)),
   updatePlanTier: command('platform.pricing.manage', 'pricing.plan.update', (ctx, who, meta) => pricing().updatePlan(who, ctx.params.key, body(ctx), meta)),
   deletePlanTier: command('platform.pricing.manage', 'pricing.plan.delete', (ctx, who, meta) => pricing().deletePlan(who, ctx.params.key, body(ctx), meta)),
+  // ---------------------------------------------------------------- design system (brand palette)
+  designTheme: staff('platform.design.manage', () => require('../../../platform/design').createDesignAdmin(strapi).get(), { stepUp: false }),
+  saveDesignTheme: command('platform.design.manage', 'design.theme.update', (ctx, who, meta) => require('../../../platform/design').createDesignAdmin(strapi).save(who, body(ctx), meta)),
   updatePricingSettings: command('platform.pricing.manage', 'pricing.settings.update', (ctx, who, meta) => pricing().updateSettings(who, body(ctx), meta)),
 
   // ---------------------------------------------------------------- audit / staff / events

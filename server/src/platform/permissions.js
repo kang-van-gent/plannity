@@ -16,6 +16,7 @@ const PLATFORM_PERMISSIONS = Object.freeze([
   'platform.billing.review',
   'platform.rewards.manage',
   'platform.pricing.manage',
+  'platform.design.manage',
   'platform.chat.report.review',
   'platform.audit.read',
   'platform.staff.manage',

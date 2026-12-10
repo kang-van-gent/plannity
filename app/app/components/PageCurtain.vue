@@ -11,7 +11,7 @@ import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalize
 // bottom edges; it slides up from below to cover, then on up and out to reveal.
 const curtain = useCurtain()
 const root = ref<HTMLElement | null>(null)
-const COLORS = ['#FFB23F', '#FF6FAE', '#62C5F4', '#6C4CF5']
+const COLORS = ['var(--color-sun)', 'var(--color-pink)', 'var(--color-sky)', 'var(--color-brand-500)']
 
 function kind(to: RouteLocationNormalized, from: RouteLocationNormalized): 'curtain' | 'none' {
   if (!from.matched.length || to.path === from.path) return 'none'
