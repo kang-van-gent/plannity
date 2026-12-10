@@ -1,0 +1,82 @@
+{
+  "kind": "singleType",
+  "collectionName": "brand_themes",
+  "info": {
+    "singularName": "brand-theme",
+    "pluralName": "brand-themes",
+    "displayName": "Design: Brand palette",
+    "description": "Brand colour palette for the whole site and app. Managed in the staff console at /admin/design (validated and audited); do not edit here."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "brand": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "Primary brand colour (#RRGGBB) = brand-500; brand-50\u2026900 are generated from it. Empty = the built-in #6C4CF5."
+    },
+    "ink": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "ink colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "pink": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "pink colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "sun": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "sun colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "sky": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "sky colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "lime": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "lime colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "success": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "success colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "warning": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "warning colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "danger": {
+      "type": "string",
+      "maxLength": 7,
+      "regex": "^#[0-9a-fA-F]{6}$",
+      "description": "danger colour (#RRGGBB). Empty = the built-in colour."
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

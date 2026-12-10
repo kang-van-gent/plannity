@@ -19,8 +19,9 @@ const offset = computed(() => {
   return w && vw.value - w >= 420 ? w + 16 : 0
 })
 
-const ACCENT: Record<NoticeType, string> = {
-  success: 'bg-success', error: 'bg-danger', warning: 'bg-warning', cancel: 'bg-muted', info: 'bg-brand-500',
+// Countdown ring colour around the close button.
+const RING: Record<NoticeType, string> = {
+  success: 'text-success', error: 'text-danger', warning: 'text-warning', cancel: 'text-muted', info: 'text-brand-500',
 }
 const GLOW: Record<NoticeType, string> = {
   success: 'from-success/15', error: 'from-danger/15', warning: 'from-warning/15', cancel: 'from-muted/10', info: 'from-brand-500/15',
@@ -32,8 +33,9 @@ function byEl(el: Element): Notice | undefined {
 
 function startTimer(el: HTMLElement, n: Notice) {
   if (n.timeout <= 0) return
-  const bar = el.querySelector('[data-progress]')
-  timers.set(n.id, gsap.fromTo(bar, { scaleX: 1 }, { scaleX: 0, duration: n.timeout / 1000, ease: 'none', transformOrigin: 'left center', onComplete: () => dismiss(n.id) }))
+  // The ring around the close button drains (pathLength 100) while the notice counts down.
+  const ring = el.querySelector('[data-progress]')
+  timers.set(n.id, gsap.fromTo(ring, { strokeDashoffset: 0 }, { strokeDashoffset: 100, duration: n.timeout / 1000, ease: 'none', onComplete: () => dismiss(n.id) }))
 }
 
 function onEnter(el: Element, done: () => void) {
@@ -119,12 +121,11 @@ const answer = (ok: boolean) => confirmReq.value?.resolve(ok)
     :style="offset ? { right: `${offset}px` } : undefined" aria-live="polite">
     <TransitionGroup :css="false" @enter="onEnter" @leave="onLeave">
       <div v-for="n in notices" :key="n.id" :data-id="n.id" :role="n.type === 'error' ? 'alert' : 'status'"
-        class="pointer-events-auto relative mb-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 pl-5 shadow-panel"
+        class="pointer-events-auto relative mb-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-panel"
         style="touch-action: pan-y"
         @mouseenter="pause(n)" @mouseleave="resume(n)" @focusin="pause(n)" @focusout="resume(n)"
         @pointerdown="swipeStart($event, n)" @pointermove="swipeMove" @pointerup="swipeEnd(n)" @pointercancel="swipeEnd(n)">
         <span data-glow class="pointer-events-none absolute inset-0 bg-gradient-to-r to-transparent opacity-60" :class="GLOW[n.type]" />
-        <span class="absolute inset-y-0 left-0 w-1.5" :class="ACCENT[n.type]" />
         <div class="relative flex items-start gap-3">
           <ResultIcon :type="n.type" :size="42" :delay="0.3" />
           <div class="min-w-0 flex-1 pt-0.5">
@@ -132,11 +133,15 @@ const answer = (ok: boolean) => confirmReq.value?.resolve(ok)
             <p v-if="n.message" class="mt-0.5 text-sm leading-relaxed text-muted">{{ n.message }}</p>
             <button v-if="n.action" type="button" class="btn-secondary btn-sm mt-2.5" @click="runAction(n)">{{ n.action.label }}</button>
           </div>
-          <button v-tip="t('common.close')" type="button" class="btn-icon btn-ghost -mr-2 -mt-1 p-1.5" :aria-label="t('common.close')" @click="dismiss(n.id)">
-            <X class="size-4" />
+          <button v-tip="t('common.close')" type="button" class="relative -mr-1 -mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-surface-2 hover:text-fg" :aria-label="t('common.close')" @click="dismiss(n.id)">
+            <!-- Countdown: the ring drains clockwise from the top until the notice closes itself. -->
+            <svg v-if="n.timeout > 0" class="pointer-events-none absolute inset-0 size-8 -rotate-90" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2" class="text-line" />
+              <circle data-progress cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" :class="RING[n.type]" />
+            </svg>
+            <X class="relative size-4" />
           </button>
         </div>
-        <span data-progress class="absolute bottom-0 left-0 h-1 w-full opacity-70" :class="ACCENT[n.type]" />
       </div>
     </TransitionGroup>
   </div>

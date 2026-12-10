@@ -62,7 +62,7 @@ const pageTransition = {
 <template>
   <div>
     <NuxtRouteAnnouncer />
-    <NuxtLoadingIndicator color="linear-gradient(90deg,#6C4CF5,#FF6FAE,#FFB23F)" :height="3" />
+    <NuxtLoadingIndicator color="linear-gradient(90deg,var(--color-brand-500),var(--color-pink),var(--color-sun))" :height="3" />
     <NuxtLayout>
       <NuxtPage :transition="pageTransition" />
     </NuxtLayout>

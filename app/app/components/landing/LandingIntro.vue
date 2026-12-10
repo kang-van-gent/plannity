@@ -19,9 +19,9 @@ import { gsap } from 'gsap'
 const curtain = useCurtain()
 const done = useState('landing-intro-done', () => false)
 const root = ref<HTMLElement | null>(null)
-const COLORS = ['#FFB23F', '#FF6FAE', '#62C5F4', '#6C4CF5']
+const COLORS = ['var(--color-sun)', 'var(--color-pink)', 'var(--color-sky)', 'var(--color-brand-500)']
 const PETALS = [
-  { c: '#FFB23F', r: 0 }, { c: '#FF6FAE', r: 90 }, { c: '#62C5F4', r: 180 }, { c: '#A7E66B', r: 270 },
+  { c: 'var(--color-sun)', r: 0 }, { c: 'var(--color-pink)', r: 90 }, { c: 'var(--color-sky)', r: 180 }, { c: 'var(--color-lime)', r: 270 },
 ]
 
 // Hold the page's entrance animations until the intro lifts (server and client agree).
@@ -102,7 +102,7 @@ onBeforeUnmount(() => { if (!done.value) finish() })
 <style scoped>
 /* Hiding rules for no-JS / reduced motion / hydration fallback live in main.css:
    Vue compiles `:global(html…) .x` in scoped styles to just `html…`, which would hide the whole page. */
-.landing-intro { --curve: min(18vh, 160px); background: #6C4CF5; }
+.landing-intro { --curve: min(18vh, 160px); background: var(--color-brand-500); }
 .intro-layer {
   position: absolute; left: -15%; width: 130%; top: calc(var(--curve) * -1);
   height: calc(100% + var(--curve) * 2);
@@ -110,8 +110,8 @@ onBeforeUnmount(() => { if (!done.value) finish() })
   backface-visibility: hidden; will-change: transform;
 }
 .intro-blob { position: absolute; z-index: 5; border-radius: 9999px; filter: blur(60px); opacity: 0.55; pointer-events: none; }
-.intro-blob-a { width: 42vmax; height: 42vmax; left: -12vmax; top: -14vmax; background: #FF6FAE; animation: drift 6s ease-in-out infinite alternate; }
-.intro-blob-b { width: 36vmax; height: 36vmax; right: -10vmax; bottom: -12vmax; background: #62C5F4; animation: drift 7s ease-in-out infinite alternate-reverse; }
+.intro-blob-a { width: 42vmax; height: 42vmax; left: -12vmax; top: -14vmax; background: var(--color-pink); animation: drift 6s ease-in-out infinite alternate; }
+.intro-blob-b { width: 36vmax; height: 36vmax; right: -10vmax; bottom: -12vmax; background: var(--color-sky); animation: drift 7s ease-in-out infinite alternate-reverse; }
 
 .intro-mark { animation: pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s both, bob 2.4s ease-in-out 0.8s infinite; }
 .intro-ring {

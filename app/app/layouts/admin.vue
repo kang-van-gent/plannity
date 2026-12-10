@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BadgeCheck, Bell, ClipboardList, CreditCard, FlaskConical, Gift, Inbox, LayoutDashboard, Lock, Menu, MessagesSquare, ScrollText, ShieldCheck, Store, Tags, Users } from '@lucide/vue'
+import { ArrowLeft, BadgeCheck, Bell, ClipboardList, CreditCard, FlaskConical, Gift, Inbox, LayoutDashboard, Lock, Menu, MessagesSquare, Palette, ScrollText, ShieldCheck, Store, Tags, Users } from '@lucide/vue'
 import type { Component } from 'vue'
 
 // Staff console shell (01-super-admin-panel.md §3). Navigation comes from the server's module registry:
@@ -14,7 +14,7 @@ useHead({ titleTemplate: (s) => (s ? `${s} · ${t('adm.shell.title')}` : t('adm.
 
 const ICONS: Record<string, Component> = {
   overview: LayoutDashboard, reviews: ClipboardList, users: Users, brands: Store, campboard: BadgeCheck, feedback: Inbox,
-  billing: CreditCard, pricing: Tags, rewards: Gift, notifications: Bell, 'chat-reports': MessagesSquare, audit: ScrollText, staff: ShieldCheck,
+  billing: CreditCard, pricing: Tags, rewards: Gift, notifications: Bell, 'chat-reports': MessagesSquare, audit: ScrollText, staff: ShieldCheck, design: Palette,
 }
 const nav = computed(() => admin.me.value?.modules ?? [])
 const active = (path: string) => (path === '/admin' ? route.path === '/admin' : route.path.startsWith(path))

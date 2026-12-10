@@ -28,6 +28,7 @@ function registerAdminModule({ key, label, path, permission, capability = 'admin
   ['chat-reports', 'Chat reports', '/admin/chat-reports', 'platform.chat.report.review', 'chat', 90],
   ['audit', 'Audit log', '/admin/audit', 'platform.audit.read', 'admin', 100],
   ['staff', 'Staff', '/admin/staff', 'platform.staff.manage', 'admin', 110],
+  ['design', 'Design system', '/admin/design', 'platform.design.manage', 'admin', 120],
 ].forEach(([key, label, path, permission, capability, order]) => registerAdminModule({ key, label, path, permission, capability, order }));
 
 /** Nav entries for this staff member: only sections their role allows, with availability. */

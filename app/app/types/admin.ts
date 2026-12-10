@@ -118,3 +118,10 @@ export interface AdminPricing {
   basePlan: string
   source: 'database' | 'defaults' | 'test'
 }
+
+/** GET /api/admin/design/theme: the brand palette. `colors[k]` null = the built-in colour. */
+export interface AdminDesignTheme {
+  colors: Record<'brand' | 'ink' | 'pink' | 'sun' | 'sky' | 'lime' | 'success' | 'warning' | 'danger', string | null>
+  defaults: Record<'brand' | 'ink' | 'pink' | 'sun' | 'sky' | 'lime' | 'success' | 'warning' | 'danger', string>
+  version: number
+}

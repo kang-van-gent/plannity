@@ -2152,6 +2152,81 @@ export interface ApiCreditWalletCreditWallet
   };
 }
 
+export interface ApiDesignBrandTheme extends Struct.SingleTypeSchema {
+  collectionName: 'brand_themes';
+  info: {
+    description: 'Brand colour palette for the whole site and app. Managed in the staff console at /admin/design (validated and audited); do not edit here.';
+    displayName: 'Design: Brand palette';
+    pluralName: 'brand-themes';
+    singularName: 'brand-theme';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    brand: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    danger: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    ink: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    lime: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::design.brand-theme'
+    > &
+      Schema.Attribute.Private;
+    pink: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    sky: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    success: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    sun: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    warning: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 7;
+      }>;
+  };
+}
+
 export interface ApiFeedbackFeedback extends Struct.CollectionTypeSchema {
   collectionName: 'feedbacks';
   info: {
@@ -5971,6 +6046,7 @@ declare module '@strapi/strapi' {
       'api::content.content': ApiContentContent;
       'api::credit-ledger.credit-ledger': ApiCreditLedgerCreditLedger;
       'api::credit-wallet.credit-wallet': ApiCreditWalletCreditWallet;
+      'api::design.brand-theme': ApiDesignBrandTheme;
       'api::feedback.feedback': ApiFeedbackFeedback;
       'api::feedback.feedback-reply': ApiFeedbackFeedbackReply;
       'api::generation-item.generation-item': ApiGenerationItemGenerationItem;
