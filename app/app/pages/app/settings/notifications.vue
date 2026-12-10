@@ -58,7 +58,7 @@ const fe = (k: string) => (fieldErrors.value[k] ? t(`nt.prefs.errors.${fieldErro
 </script>
 
 <template>
-  <div class="w-full max-w-3xl">
+  <div class="w-full">
     <UiPageHeader :title="t('nt.prefs.title')" :subtitle="t('nt.prefs.subtitle')" />
     <UiErrorState v-if="failed" :error="(failed as never)" @retry="load" />
     <UiSkeletonList v-else-if="!prefs" :rows="6" />

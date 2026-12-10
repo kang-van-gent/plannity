@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
+import { Bell, Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -9,11 +9,16 @@ const notify = useNotify()
 const features = useFeatures()
 const myTasks = useMyTasks()
 const cb = useCampboard()
+const ntf = useNotifications()
+const chat = useChat()
 onMounted(() => { myTasks.load(); cb.load() })
 const items = computed(() => ([
   { to: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, exact: true, section: 'workspace' },
   { to: '/app/brands', label: t('nav.brands'), icon: Store, section: 'workspace' },
   ...(myTasks.visible.value ? [{ to: '/app/tasks', label: t('nav.myTasks'), icon: ClipboardList, section: 'workspace', badge: myTasks.count.value ?? 0 }] : []),
+  // Inbox and workroom messages: unread counts come from the server (durable), not from socket hints.
+  ...(features.notifications ? [{ to: '/app/notifications', label: t('nt.title'), icon: Bell, section: 'workspace', badge: ntf.unread.value, capped: ntf.capped.value }] : []),
+  ...(features.chat ? [{ to: '/app/messages', label: t('ch.title'), icon: MessagesSquare, section: 'workspace', badge: chat.unread.value, capped: chat.capped.value }] : []),
   { to: '/app/generate', label: t('nav.generate'), icon: WandSparkles, also: '/app/jobs', section: 'content' },
   { to: '/app/content', label: t('nav.library'), icon: Library, section: 'content' },
   { to: '/app/media', label: t('nav.media'), icon: Images, section: 'content' },
@@ -33,7 +38,7 @@ const items = computed(() => ([
   { to: '/app/plan', label: t('nav.plan'), icon: Gem, section: 'account' },
   { to: '/app/credits', label: t('nav.credits'), icon: Coins, section: 'account' },
   { to: '/app/settings', label: t('nav.settings'), icon: Settings, section: 'account' },
-] as { to: string; label: string; icon: unknown; exact?: boolean; also?: string; section: string; badge?: number }[]).map((i) => ({ ...i, locked: isLockedPath(i.to, features) })))
+] as { to: string; label: string; icon: unknown; exact?: boolean; also?: string; section: string; badge?: number; capped?: boolean }[]).map((i) => ({ ...i, locked: isLockedPath(i.to, features) })))
 /** Items grouped under section labels, in menu order. */
 const sections = computed(() => {
   const out: { key: string; items: typeof items.value }[] = []
@@ -73,12 +78,16 @@ function isActive(i: { to: string; exact?: boolean; also?: string }) {
       <NuxtLink v-else :to="i.to" :aria-current="isActive(i) ? 'page' : undefined"
         class="group relative flex items-center gap-3 whitespace-nowrap rounded-2xl py-2.5 text-sm font-semibold transition"
         :class="[isActive(i) ? 'bg-brand-500 text-white shadow-pop' : 'text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center px-0' : 'px-3.5']"
-        v-tip="collapsed ? { text: i.label, side: 'right' } : null" :aria-label="collapsed ? i.label : undefined"
+        v-tip="collapsed ? { text: i.badge ? `${i.label} · ${badgeText(i.badge, i.capped)}` : i.label, side: 'right' } : null" :aria-label="collapsed ? (i.badge ? `${i.label} (${t('nav.unreadN', { n: i.badge })})` : i.label) : undefined"
         @click="emit('navigate')">
-        <component :is="i.icon" class="size-[18px] shrink-0 transition-transform group-hover:scale-110 group-hover:-rotate-6" />
+        <span class="relative shrink-0">
+          <component :is="i.icon" class="size-[18px] transition-transform group-hover:scale-110 group-hover:-rotate-6" />
+          <!-- Collapsed rail: a dot instead of the number -->
+          <span v-if="collapsed && i.badge" class="absolute -right-1 -top-1 size-2.5 rounded-full bg-pink ring-2" :class="isActive(i) ? 'ring-brand-500' : 'ring-surface'" aria-hidden="true" />
+        </span>
         <template v-if="!collapsed">
           {{ i.label }}
-          <span v-if="i.badge" class="ml-auto rounded-full px-1.5 text-[0.6875rem] font-bold" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'">{{ i.badge }}</span>
+          <span v-if="i.badge" class="ml-auto rounded-full px-1.5 text-[0.6875rem] font-bold" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'" :aria-label="t('nav.unreadN', { n: i.badge })">{{ badgeText(i.badge, i.capped) }}</span>
           <Doodle v-else-if="isActive(i)" variant="spark" class="ml-auto size-3.5 text-sun" />
         </template>
       </NuxtLink>

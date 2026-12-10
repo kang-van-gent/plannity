@@ -125,6 +125,28 @@ module.exports = {
     return out;
   }),
 
+  /**
+   * Menu badges: how much work is waiting in each section this staff role can open. Counts
+   * only (cheap indexed counts), polled by the console every minute.
+   */
+  badges: staff(null, async (_ctx, who) => {
+    const can = (p) => perms.staffCan(who.staff, p);
+    const caps = getModuleCapabilities();
+    const out = {};
+    const types = allowedCaseTypes(who).filter((t) => t !== 'CHAT_REPORT');
+    if (types.length) out.reviews = Object.values((await reviews().counts(types)).open).reduce((a, b) => a + b, 0);
+    if (can('platform.feedback.manage')) out.feedback = (await feedback().counts()).new;
+    if (can('platform.billing.review')) out.billing = await strapi.documents('api::payment-order.payment-order').count({ filters: { status: 'awaiting_review' } });
+    if (can('platform.dispute.review')) out.campboard = await strapi.documents('api::campboard.campaign-dispute').count({ filters: { status: { $in: ['OPEN', 'UNDER_REVIEW'] } } });
+    if (caps.chat && can('platform.chat.report.review')) out['chat-reports'] = (await reviews().counts(['CHAT_REPORT'])).open.CHAT_REPORT ?? 0;
+    if (caps.rewards && can('platform.rewards.manage')) out.rewards = await strapi.documents('api::reward.referral').count({ filters: { status: 'UNDER_REVIEW' } }).catch(() => 0);
+    if (caps.notifications && can('platform.audit.read')) {
+      const r = await strapi.db.connection('platform_consumer_receipts').where({ consumer_key: 'notifications.inbox', status: 'FAILED' }).count('* as n').first().catch(() => null);
+      out.notifications = Number(r?.n ?? 0);
+    }
+    return out;
+  }),
+
   // ---------------------------------------------------------------- reviews
   listReviews: staff(null, async (ctx, who) => {
     const types = allowedCaseTypes(who);

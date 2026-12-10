@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_read_cursors",
+  "info": {
+    "singularName": "chat-read-cursor",
+    "pluralName": "chat-read-cursors",
+    "displayName": "Chat Read Cursor",
+    "description": "Highest sequence a user has seen in a conversation. Only ever moves forward."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "conversationId": {
+      "type": "integer",
+      "required": true
+    },
+    "userId": {
+      "type": "integer",
+      "required": true
+    },
+    "lastReadSeq": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    }
+  }
+}

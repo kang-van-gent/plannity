@@ -10,6 +10,10 @@ const { t } = useLocale()
 const route = useRoute()
 const features = useFeatures()
 const notify = useNotify()
+// Unread inbox/messages live under "More" on phones: show a dot there.
+const ntf = useNotifications()
+const chat = useChat()
+const moreUnread = computed(() => (features.notifications && ntf.unread.value > 0) || (features.chat && chat.unread.value > 0))
 // Main features: the content planner and CampBoard (centre). Library and the rest live under "More".
 // With CampBoard switched off, the original layout returns.
 const items = computed(() => (features.campboard ? [
@@ -118,8 +122,8 @@ onBeforeUnmount(() => {
         </template>
       </NuxtLink>
       </template>
-      <button type="button" class="flex h-[3.25rem] flex-col items-center justify-center gap-0.5 text-[0.6562rem] font-semibold leading-tight text-muted transition active:scale-90" @click="emit('more')">
-        <Menu class="size-[22px]" />
+      <button type="button" class="flex h-[3.25rem] flex-col items-center justify-center gap-0.5 text-[0.6562rem] font-semibold leading-tight text-muted transition active:scale-90" :aria-label="moreUnread ? `${t('nav.more')} (${t('nav.hasUnread')})` : undefined" @click="emit('more')">
+        <span class="relative"><Menu class="size-[22px]" /><span v-if="moreUnread" class="absolute -right-1 -top-0.5 size-2.5 rounded-full bg-pink ring-2 ring-surface" aria-hidden="true" /></span>
         <span class="max-w-full truncate px-0.5">{{ t('nav.more') }}</span>
       </button>
     </div>

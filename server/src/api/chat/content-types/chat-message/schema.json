@@ -1,0 +1,73 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_messages",
+  "info": {
+    "singularName": "chat-message",
+    "pluralName": "chat-messages",
+    "displayName": "Chat Message",
+    "description": "Workroom message. Plain text only; never edited or deleted by users. Moderation hides text behind a tombstone."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "conversationId": {
+      "type": "integer",
+      "required": true
+    },
+    "seq": {
+      "type": "integer",
+      "required": true
+    },
+    "senderUserId": {
+      "type": "integer"
+    },
+    "senderSide": {
+      "type": "enumeration",
+      "enum": [
+        "CREATOR",
+        "HIRING",
+        "SUPPORT",
+        "SYSTEM"
+      ],
+      "required": true
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "TEXT",
+        "SYSTEM"
+      ],
+      "default": "TEXT",
+      "required": true
+    },
+    "clientMessageId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "bodyHash": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "bodyText": {
+      "type": "text"
+    },
+    "systemEventId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "moderationState": {
+      "type": "enumeration",
+      "enum": [
+        "VISIBLE",
+        "HIDDEN"
+      ],
+      "default": "VISIBLE",
+      "required": true
+    },
+    "moderatedAt": {
+      "type": "datetime"
+    }
+  }
+}

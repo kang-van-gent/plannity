@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_restrictions",
+  "info": {
+    "singularName": "chat-restriction",
+    "pluralName": "chat-restrictions",
+    "displayName": "Chat Restriction",
+    "description": "Moderation: a user may not send in one conversation. Dispute and support routes stay open."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "userId": {
+      "type": "integer",
+      "required": true
+    },
+    "conversationId": {
+      "type": "integer",
+      "required": true
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    },
+    "caseId": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "reasonCode": {
+      "type": "string",
+      "maxLength": 60
+    }
+  }
+}

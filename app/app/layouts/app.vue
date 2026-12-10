@@ -20,9 +20,14 @@ const fontSize = useFontSize()
 useHead({ htmlAttrs: { 'data-font-size': computed(() => (fontSize.pref.value === 'md' ? undefined : fontSize.pref.value)) } })
 
 const notifications = useNotifications()
-onBeforeUnmount(() => notifications.stop())
+const chat = useChat()
+// One socket per tab for the inbox and workroom chat; each falls back to polling without it.
+const realtime = useRealtime()
+onBeforeUnmount(() => { notifications.stop(); chat.stop(); realtime.stop() })
 onMounted(async () => {
   watch(notifications.enabled, (on) => (on ? notifications.start() : notifications.stop()), { immediate: true })
+  watch(chat.enabled, (on) => (on ? chat.start() : chat.stop()), { immediate: true })
+  watch(() => realtime.available.value && (notifications.enabled.value || chat.enabled.value), (on) => (on ? realtime.start() : realtime.stop()), { immediate: true })
   refresh()
   try { await brands.load() } catch (e) { notify.fromError(e, { retry: () => brands.load(true) }) }
   // Keep lock state current: check end dates every 30s, and re-read brands when the tab regains focus.

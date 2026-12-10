@@ -1,0 +1,93 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_conversations",
+  "info": {
+    "singularName": "chat-conversation",
+    "pluralName": "chat-conversations",
+    "displayName": "Chat Conversation",
+    "description": "Workroom conversation (04-realtime-chat.md). One per accepted assignment; access is always re-derived from the assignment and brand membership."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "conversationKey": {
+      "type": "string",
+      "maxLength": 120,
+      "required": true,
+      "unique": true
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "ASSIGNMENT"
+      ],
+      "default": "ASSIGNMENT",
+      "required": true
+    },
+    "contextType": {
+      "type": "string",
+      "maxLength": 40,
+      "required": true
+    },
+    "contextId": {
+      "type": "string",
+      "maxLength": 80,
+      "required": true
+    },
+    "assignmentRef": {
+      "type": "integer",
+      "required": true
+    },
+    "assignmentId": {
+      "type": "string",
+      "maxLength": 80,
+      "required": true
+    },
+    "campaignId": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "brandId": {
+      "type": "string",
+      "maxLength": 80,
+      "required": true
+    },
+    "creatorUserId": {
+      "type": "integer",
+      "required": true
+    },
+    "state": {
+      "type": "enumeration",
+      "enum": [
+        "OPEN",
+        "READ_ONLY",
+        "ARCHIVED"
+      ],
+      "default": "OPEN",
+      "required": true
+    },
+    "nextSequence": {
+      "type": "integer",
+      "required": true,
+      "default": 1
+    },
+    "lastMessageSeq": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    },
+    "lastActivityAt": {
+      "type": "datetime"
+    },
+    "archivedAt": {
+      "type": "datetime"
+    },
+    "version": {
+      "type": "integer",
+      "required": true,
+      "default": 1
+    }
+  }
+}

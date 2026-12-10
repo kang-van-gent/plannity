@@ -292,9 +292,9 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
         </section>
 
         <aside class="space-y-3 xl:sticky xl:top-24">
-          <p class="section-label">{{ t('cb.wizard.reviewTitle') }}</p>
-          <CbCampaignCard :c="preview" preview />
-          <p class="px-1 text-xs text-muted">{{ t('cb.wizard.freeDraft') }} {{ t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) }}</p>
+          <p v-anim class="section-label">{{ t('cb.wizard.reviewTitle') }}</p>
+          <CbCampaignCard v-anim :c="preview" preview />
+          <p v-anim class="px-1 text-xs text-muted">{{ t('cb.wizard.freeDraft') }} {{ t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) }}</p>
         </aside>
       </div>
     </template>

@@ -79,7 +79,7 @@ async function submit() {
           :class="type === opt.key ? 'border-brand-500 bg-brand-500/5 ring-1 ring-brand-500' : 'border-line hover:bg-surface-2'" @click="type = opt.key; errors = {}">
           <component :is="opt.icon" class="mt-0.5 size-5 shrink-0" :class="type === opt.key ? 'text-brand-500' : 'text-muted'" />
           <span class="min-w-0">
-            <span class="block text-sm font-semibold text-ink">{{ t(`feedback.types.${opt.key}`) }}</span>
+            <span class="block text-sm font-semibold text-fg">{{ t(`feedback.types.${opt.key}`) }}</span>
             <span class="block text-xs text-muted">{{ t(`feedback.typeHints.${opt.key}`) }}</span>
           </span>
         </button>

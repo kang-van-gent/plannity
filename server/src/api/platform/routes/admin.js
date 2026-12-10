@@ -14,6 +14,7 @@ module.exports = {
     r('POST', '/session/unlock', 'unlock'),
     r('POST', '/session/lock', 'lock'),
     r('GET', '/overview', 'overview'),
+    r('GET', '/badges', 'badges'),
 
     r('GET', '/reviews', 'listReviews'),
     r('POST', '/reviews/reconcile', 'reconcileReviews'),

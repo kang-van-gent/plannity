@@ -25,22 +25,22 @@ async function call<T>(path: string, opts: { method?: 'GET' | 'POST' | 'PATCH'; 
 }
 
 // Per-tab singletons (client only).
-let socket: WebSocket | null = null
 let started = false
 let pollTimer: ReturnType<typeof setTimeout> | undefined
-let retryTimer: ReturnType<typeof setTimeout> | undefined
-let retryMs = 1000
 let channel: BroadcastChannel | null = null
 let lastShared = 0
+let offRealtime: (() => void)[] = []
 
 export function useNotifications() {
   const features = useFeatures()
+  const realtime = useRealtime()
   const enabled = computed(() => features.notifications && !useIsMock())
   const unread = useState<number>('ntf-unread', () => 0)
   const capped = useState<boolean>('ntf-capped', () => false)
   const cutoff = useState<number>('ntf-cutoff', () => 0)
   const latest = useState<AppNotification[]>('ntf-latest', () => [])
-  const live = useState<boolean>('ntf-live', () => false)
+  /** The shared socket is up: no polling needed. */
+  const live = realtime.live
   /** Bumped on every server change hint; pages watch it to refetch. */
   const version = useState<number>('ntf-version', () => 0)
 
@@ -67,53 +67,12 @@ export function useNotifications() {
   // ---------------------------------------------------------------- polling fallback
   function schedulePoll() {
     clearTimeout(pollTimer)
-    if (live.value || !enabled.value) return
+    if (live.value || !enabled.value || !started) return
     pollTimer = setTimeout(async () => {
       // Another tab fetched recently: reuse its answer.
       if (document.visibilityState === 'visible' && navigator.onLine && Date.now() - lastShared > POLL_MS - 2000) await refreshCount()
       schedulePoll()
     }, POLL_MS)
-  }
-
-  // ---------------------------------------------------------------- realtime
-  function connect() {
-    if (!features.realtime || !enabled.value || socket || document.visibilityState !== 'visible' || !navigator.onLine) return
-    clearTimeout(retryTimer)
-    $fetch<{ data: { ticket: string; url: string } }>('/api/realtime/ticket', { method: 'POST', headers: { 'X-Requested-With': 'plannity' } })
-      .then(({ data }) => {
-        const ws = new WebSocket(data.url)
-        socket = ws
-        ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket: data.ticket }))
-        ws.onmessage = (m) => {
-          let msg: { type?: string }
-          try { msg = JSON.parse(String(m.data)) } catch { return }
-          if (msg.type === 'ready') {
-            live.value = true
-            retryMs = 1000
-            clearTimeout(pollTimer)
-            // Reconnected: resync from the database (hints may have been missed).
-            refreshCount(); refreshLatest(); version.value++
-          } else if (msg.type === 'notification.changed' || msg.type === 'notification.unread.changed') {
-            onHint()
-          }
-        }
-        ws.onclose = (ev) => {
-          socket = null
-          live.value = false
-          schedulePoll()
-          // 4401: ticket/session rejected. Back off harder; a fresh ticket is fetched next time.
-          if (document.visibilityState === 'visible' && navigator.onLine) {
-            retryMs = Math.min(60_000, retryMs * (ev.code === 4401 ? 4 : 2))
-            retryTimer = setTimeout(connect, retryMs + Math.random() * 1000)
-          }
-        }
-        ws.onerror = () => ws.close()
-      })
-      .catch(() => {
-        // Gateway off or unreachable: polling covers it; try again later.
-        retryMs = Math.min(5 * 60_000, retryMs * 2)
-        retryTimer = setTimeout(connect, retryMs)
-      })
   }
 
   let hintTimer: ReturnType<typeof setTimeout> | undefined
@@ -126,14 +85,13 @@ export function useNotifications() {
   function onVisibility() {
     if (document.visibilityState === 'visible') {
       refreshCount()
-      connect()
       schedulePoll()
     } else {
       clearTimeout(pollTimer)
     }
   }
 
-  /** Called once by the app layout. */
+  /** Called once by the app layout. The socket itself is started by the layout (useRealtime). */
   function start() {
     if (!import.meta.client || started || !enabled.value) return
     started = true
@@ -144,16 +102,23 @@ export function useNotifications() {
         if (m.data?.type === 'changed') { refreshLatest(); version.value++ }
       }
     }
+    offRealtime = [
+      // (Re)connected: resync from the database (hints may have been missed while offline).
+      realtime.on('ready', () => { clearTimeout(pollTimer); refreshCount(); refreshLatest(); version.value++ }),
+      realtime.on('closed', () => schedulePoll()),
+      realtime.on('notification.changed', onHint),
+      realtime.on('notification.unread.changed', onHint),
+    ]
     refreshCount()
     schedulePoll()
-    connect()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('online', onVisibility)
   }
   function stop() {
     started = false
-    clearTimeout(pollTimer); clearTimeout(retryTimer)
-    socket?.close(); socket = null
+    clearTimeout(pollTimer)
+    for (const off of offRealtime) off()
+    offRealtime = []
     channel?.close(); channel = null
     document.removeEventListener('visibilitychange', onVisibility)
     window.removeEventListener('online', onVisibility)

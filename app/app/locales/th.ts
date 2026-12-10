@@ -3,12 +3,14 @@ import cb from './campboard.th'
 import adm from './admin.th'
 import rw from './rewards.th'
 import nt from './notifications.th'
+import ch from './chat.th'
 
 const th = {
   cb,
   adm,
   rw,
   nt,
+  ch,
   filters: { title: 'ตัวกรอง', open: 'ตัวกรอง ({n} ที่ใช้อยู่)', clearAll: 'ล้างทั้งหมด', clearN: 'ล้างตัวกรอง ({n})', removeOne: 'เอาตัวกรอง {label} ออก', done: 'เสร็จ', showResults: 'ดู {n} รายการ', sort: 'เรียงตาม', platform: 'แพลตฟอร์ม', status: 'สถานะ', dates: 'ช่วงวันที่' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -499,7 +501,7 @@ const th = {
     sections: { workspace: 'พื้นที่ทำงาน', content: 'คอนเทนต์', campboard: 'CampBoard', account: 'บัญชี' },
     comingSoon: 'เร็วๆ นี้', lockedTitle: 'เร็วๆ นี้', lockedBody: 'ฟีเจอร์นี้กำลังพัฒนา จะเปิดให้ใช้ในอัปเดตถัดไป',
     collapse: 'ย่อแถบเมนู', expand: 'ขยายแถบเมนู',
-    more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',
+    unreadN: 'ยังไม่อ่าน {n}', hasUnread: 'มีรายการที่ยังไม่อ่าน', more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',
     main: 'เมนูหลัก', menu: 'เมนู', howItWorks: 'วิธีใช้งาน', features: 'ฟีเจอร์', pricing: 'ราคา', faq: 'คำถามที่พบบ่อย', blog: 'บล็อก', login: 'เข้าสู่ระบบ',
     tryFree: 'ทดลองฟรี', openApp: 'เข้าสู่แอป', dashboard: 'แดชบอร์ด', brands: 'แบรนด์', media: 'คลังสื่อ', generate: 'สร้างด้วย AI',
     library: 'คลังคอนเทนต์', calendar: 'ปฏิทิน', promote: 'โปรโมต', credits: 'เครดิต', plan: 'แพ็กเกจ', myTasks: 'งานของฉัน', settings: 'ตั้งค่า', profile: 'โปรไฟล์',

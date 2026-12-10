@@ -116,6 +116,39 @@ function publishRoom(room, hint) {
   for (const ws of set) if (send(ws, hint)) n++;
   return n;
 }
+/**
+ * Room hint with the permission re-checked per receiving user at delivery time (chat). A user
+ * who lost access is unsubscribed instead of receiving the hint.
+ */
+async function publishRoomChecked(room, hint) {
+  const set = byRoom.get(room);
+  if (!set) return 0;
+  const [prefix, id] = room.split(':');
+  const h = roomTypes.get(prefix);
+  const verdict = new Map();
+  let n = 0;
+  for (const ws of [...set]) {
+    if (!verdict.has(ws.userId)) {
+      let ok = false;
+      try { ok = Boolean(h && (!h.enabled || h.enabled()) && (await h.authorize({ id: Number(ws.userId) }, id))); } catch { ok = false; }
+      verdict.set(ws.userId, ok);
+    }
+    if (verdict.get(ws.userId)) { if (send(ws, hint)) n++; } else { leave(byRoom, room, ws); ws.rooms.delete(room); send(ws, { type: 'revoked', room }); }
+  }
+  return n;
+}
+/** Membership/role changed: re-authorize this user's room subscriptions now (not at the next lease). */
+async function revalidateUser(userId) {
+  for (const ws of byUser.get(String(userId)) ?? []) {
+    for (const room of [...ws.rooms]) {
+      const [prefix, id] = room.split(':');
+      const h = roomTypes.get(prefix);
+      let still = false;
+      try { still = Boolean(h && (!h.enabled || h.enabled()) && (await h.authorize({ id: Number(userId) }, id))); } catch { still = false; }
+      if (!still) { leave(byRoom, room, ws); ws.rooms.delete(room); send(ws, { type: 'revoked', room }); }
+    }
+  }
+}
 /** Session revoked / account suspended: close now. */
 function disconnectUser(userId, reason = 'revoked') {
   for (const ws of byUser.get(String(userId)) ?? []) { metrics.closedByServer++; ws.close(4401, reason); }
@@ -258,4 +291,4 @@ function attach(strapi) {
   strapi.log.info(`[realtime] gateway attached at /realtime (${flag('realtime_enabled') ? 'on' : 'off: App settings → realtimeEnabled'})`);
 }
 
-module.exports = { attach, publish, publishRoom, disconnectUser, registerRoom, issueTicket, redeemTicket, allowedOrigins, stats, TICKET_SECONDS };
+module.exports = { attach, publish, publishRoom, publishRoomChecked, revalidateUser, disconnectUser, registerRoom, issueTicket, redeemTicket, allowedOrigins, stats, TICKET_SECONDS };

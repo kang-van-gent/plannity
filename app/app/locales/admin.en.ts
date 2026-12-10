@@ -7,10 +7,21 @@ const adm: typeof admTh = {
     billing: 'Billing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', audit: 'Audit log', staff: 'Staff',
   },
   shell: {
+    waitingN: '{n} waiting',
     title: 'Staff console', lock: 'Lock', backToApp: 'Back to the app', locksAt: 'Locks at {time}', menu: 'Console menu',
     unavailable: 'Not available yet', unavailableBody: 'This module is not installed or is switched off on this server. It appears here as soon as it is on.',
     mockNotice: 'The staff console works with the real server only (NUXT_PUBLIC_DATA_SOURCE=strapi).', staffLink: 'Staff console', loadMore: 'Load more',
     refresh: 'Refresh', search: 'Search', all: 'All', none: 'None', yes: 'Yes', no: 'No', userId: 'User #{id}', hours: '{n} h', saved: 'Saved',
+  },
+  chat: {
+    subtitle: 'Reported workroom messages only. Staff can’t search or browse conversations.',
+    openReports: 'Open reports', messages24h: 'Messages (24 h)', hidden: 'Hidden messages', restrictions: 'Senders stopped',
+    queue: 'Reports', status: { open: 'Open', closed: 'Closed' }, empty: 'No reports here', reportsN: '{n} report(s)',
+    campaign: 'Campaign', brand: 'Brand', creator: 'Creator', sender: 'Sent by', state: 'Message', isHidden: 'Hidden', isVisible: 'Visible', isRestricted: 'sender stopped',
+    reports: 'Reports', message: 'Reported message', why: 'Why do you need to read it?', whyPlaceholder: 'e.g. Reviewing a harassment report',
+    auditNote: 'Your reason and this access are recorded in the audit log (the message text is not).', show: 'Show message and nearby context',
+    restrictTitle: 'Stop this sender in this chat?', restrictBody: 'The message is hidden and the sender can’t send more in this conversation. Disputes and support stay open to them.',
+    decided: 'Decision saved', decisionNote: 'The original text is kept as restricted evidence; both sides see a “removed” note.',
   },
   role: { SUPER_ADMIN: 'Super admin', MODERATOR: 'Moderator', SUPPORT: 'Support', FINANCE_REVIEWER: 'Finance reviewer', GROWTH_MANAGER: 'Growth manager' },
   mfa: {
@@ -39,7 +50,7 @@ const adm: typeof admTh = {
   case: {
     back: 'Review queue', subject: 'Details', history: 'Decision history', noHistory: 'No decisions yet', take: 'Take this case', release: 'Release',
     assignedYou: 'You are working on this case', assignedOther: 'User #{id} is working on this case', decision: 'Decision',
-    action: { APPROVE: 'Approve', REJECT: 'Reject', REQUEST_CHANGES: 'Request changes', ESCALATE: 'Escalate', CLOSE: 'Close without action', REOPEN: 'Reopen', HIDE_LISTING: 'Hide listing', RESTORE_LISTING: 'Restore listing', RECORD_OUTCOME: 'Record outcome' },
+    action: { APPROVE: 'Approve', REJECT: 'Reject', REQUEST_CHANGES: 'Request changes', ESCALATE: 'Escalate', CLOSE: 'Close without action', REOPEN: 'Reopen', HIDE_LISTING: 'Hide listing', RESTORE_LISTING: 'Restore listing', RECORD_OUTCOME: 'Record outcome', HIDE_MESSAGE: 'Hide message', RESTRICT_SENDER: 'Hide + stop sender', DISMISS: 'Dismiss report' },
     reason: 'Reason', reasonPick: 'Pick a reason',
     reasons: { DOCS_OK: 'Documents match', DOCS_MISMATCH: 'Details don’t match', DOCS_UNREADABLE: 'Unreadable documents', NEEDS_MORE_INFO: 'More information needed', POLICY_VIOLATION: 'Policy violation', MISLEADING: 'Misleading', DUPLICATE: 'Duplicate', NO_ISSUE: 'No issue found', OTHER: 'Other' },
     publicReason: 'Message to the user', publicReasonHint: 'The person sees this. Say what to do next.', privateNote: 'Internal note', privateNoteHint: 'Staff only',

@@ -128,7 +128,7 @@ async function share() {
     <div v-anim role="tablist" :aria-label="t('rw.title')" class="mb-6 flex gap-1 overflow-x-auto rounded-2xl bg-surface-2 p-1 sm:inline-flex">
       <button v-for="k in TABS" :key="k" type="button" role="tab" :aria-selected="tab === k"
         class="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition"
-        :class="tab === k ? 'bg-surface text-ink shadow-soft' : 'text-muted hover:text-ink'" @click="setTab(k)">
+        :class="tab === k ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="setTab(k)">
         <component :is="{ events: Sparkles, missions: Target, 'my-rewards': Ticket, referrals: Users }[k]" class="size-4" />{{ t(`rw.tabs.${k}`) }}
       </button>
     </div>
@@ -219,7 +219,7 @@ async function share() {
               </div>
               <ul class="grid gap-1 text-xs text-muted">
                 <li v-for="d in text.details(g.reward)" :key="d">{{ d }}</li>
-                <li v-if="g.status === 'AVAILABLE' && g.redeemBy" class="font-semibold text-ink">{{ t('rw.mine.useBy', { date: date(g.redeemBy) }) }}</li>
+                <li v-if="g.status === 'AVAILABLE' && g.redeemBy" class="font-semibold text-fg">{{ t('rw.mine.useBy', { date: date(g.redeemBy) }) }}</li>
                 <li v-if="g.redeemedAt">{{ t('rw.mine.usedOn', { date: day(g.redeemedAt) }) }}</li>
               </ul>
               <template v-if="g.status === 'AVAILABLE'">
@@ -295,8 +295,8 @@ async function share() {
               </li>
             </ul>
           </div>
-          <p class="text-xs text-muted">{{ t('rw.ref.privacy') }}</p>
-          <p class="text-xs text-muted">{{ t('rw.ref.terms', { n: referral.data.value.program.creditExpiresInDays }) }}</p>
+          <p v-anim class="text-xs text-muted">{{ t('rw.ref.privacy') }}</p>
+          <p v-anim class="text-xs text-muted">{{ t('rw.ref.terms', { n: referral.data.value.program.creditExpiresInDays }) }}</p>
         </div>
       </div>
     </section>

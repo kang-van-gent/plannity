@@ -5,7 +5,7 @@ import type { FeedbackPriority, FeedbackStatus, FeedbackType } from './support'
 export type StaffRole = 'SUPER_ADMIN' | 'MODERATOR' | 'SUPPORT' | 'FINANCE_REVIEWER' | 'GROWTH_MANAGER'
 export type CaseType = 'IDENTITY' | 'SOCIAL' | 'BUSINESS' | 'CAMPAIGN_REPORT' | 'DISPUTE' | 'PAYMENT_EXCEPTION' | 'CHAT_REPORT'
 export type CaseStatus = 'OPEN' | 'IN_REVIEW' | 'NEEDS_INFORMATION' | 'ESCALATED' | 'PENDING_ACTION' | 'RESOLVED' | 'REJECTED' | 'CLOSED'
-export type CaseAction = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES' | 'ESCALATE' | 'CLOSE' | 'REOPEN' | 'HIDE_LISTING' | 'RESTORE_LISTING' | 'RECORD_OUTCOME'
+export type CaseAction = 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES' | 'ESCALATE' | 'CLOSE' | 'REOPEN' | 'HIDE_LISTING' | 'RESTORE_LISTING' | 'RECORD_OUTCOME' | 'HIDE_MESSAGE' | 'RESTRICT_SENDER' | 'DISMISS'
 
 export interface AdminModule { key: string; label: string; path: string; available: boolean }
 

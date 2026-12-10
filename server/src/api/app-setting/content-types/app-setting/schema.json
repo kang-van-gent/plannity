@@ -333,6 +333,11 @@
       "type": "boolean",
       "default": false,
       "description": "Realtime gateway (WebSocket /realtime) for instant inbox updates. Off = the app polls every 45 s instead."
+    },
+    "chatEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Workroom chat: messages between the brand team and the assigned creator (04-realtime-chat.md). Off = no new messages; existing history stays readable."
     }
   }
 }

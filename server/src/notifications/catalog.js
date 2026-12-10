@@ -9,7 +9,7 @@
  *    settings page is stable, but nothing sends on them yet.
  */
 
-const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS'];
+const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS'];
 /** Categories the person cannot switch off in-app (they still choose email later). */
 const LOCKED = new Set(['ACCOUNT', 'BILLING']);
 const CHANNELS = ['in_app', 'email'];

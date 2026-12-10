@@ -61,8 +61,8 @@ async function decide(c: ReferralCase, decision: 'approve' | 'reject') {
   <AdminModuleSlot module-key="rewards">
     <p v-anim class="-mt-3 mb-6 text-sm text-muted">{{ t('rw.admin.subtitle') }}</p>
     <div v-anim role="tablist" class="mb-6 inline-flex gap-1 rounded-2xl bg-surface-2 p-1">
-      <button type="button" role="tab" :aria-selected="view === 'events'" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="view === 'events' ? 'bg-surface shadow-soft' : 'text-muted hover:text-ink'" @click="router.replace({ query: {} })">{{ t('rw.admin.eventsTab') }}</button>
-      <button type="button" role="tab" :aria-selected="view === 'review'" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="view === 'review' ? 'bg-surface shadow-soft' : 'text-muted hover:text-ink'" @click="router.replace({ query: { view: 'review' } })">{{ t('rw.admin.reviewTab', { n: review.data.value?.length ?? 0 }) }}</button>
+      <button type="button" role="tab" :aria-selected="view === 'events'" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="view === 'events' ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="router.replace({ query: {} })">{{ t('rw.admin.eventsTab') }}</button>
+      <button type="button" role="tab" :aria-selected="view === 'review'" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="view === 'review' ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="router.replace({ query: { view: 'review' } })">{{ t('rw.admin.reviewTab', { n: review.data.value?.length ?? 0 }) }}</button>
     </div>
 
     <template v-if="view === 'events'">

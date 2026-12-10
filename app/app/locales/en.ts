@@ -3,6 +3,7 @@ import cb from './campboard.en'
 import adm from './admin.en'
 import rw from './rewards.en'
 import nt from './notifications.en'
+import ch from './chat.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
@@ -10,6 +11,7 @@ const en: Messages = {
   adm,
   rw,
   nt,
+  ch,
   filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -500,7 +502,7 @@ const en: Messages = {
     sections: { workspace: 'Workspace', content: 'Content', campboard: 'CampBoard', account: 'Account' },
     comingSoon: 'Soon', lockedTitle: 'Coming soon', lockedBody: 'We’re still building this feature. It will unlock in a future update.',
     collapse: 'Collapse sidebar', expand: 'Expand sidebar',
-    more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',
+    unreadN: '{n} unread', hasUnread: 'unread updates', more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',
     main: 'Main menu', menu: 'Menu', howItWorks: 'How it works', features: 'Features', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', login: 'Log in',
     tryFree: 'Try free', openApp: 'Open app', dashboard: 'Dashboard', brands: 'Brands', media: 'Media library', generate: 'Generate with AI',
     library: 'Content library', calendar: 'Calendar', promote: 'Promote', credits: 'Credits', plan: 'Plan & billing', myTasks: 'My Tasks', settings: 'Settings', profile: 'Profile',

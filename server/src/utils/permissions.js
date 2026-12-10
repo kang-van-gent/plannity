@@ -11,10 +11,12 @@ const INVITABLE_ROLES = ['admin', 'editor', 'viewer'];
 
 // CampBoard (campboard spec §15): read for every member; draft & review for editors and up; money for owners/admins.
 // Spending credits to publish is not a role permission: only the brand's billing owner may.
-const READ = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read', 'campaign.read'];
+const READ = ['brand.read', 'member.read', 'content.read', 'contentImage.read', 'calendar.read', 'media.read', 'campaign.read',
+  // Workroom chat: every member may read assignment chats; sending needs editor or above (viewers read only).
+  'campaign.chat.read'];
 const EDIT = ['content.create', 'content.update', 'content.delete', 'contentImage.upload', 'contentImage.replace', 'contentImage.delete',
   // Media library: upload, rename/tag, move to trash and restore.
-  'media.upload', 'media.update', 'media.delete', 'campaign.manage', 'campaign.review'];
+  'media.upload', 'media.update', 'media.delete', 'campaign.manage', 'campaign.review', 'campaign.chat.send'];
 const MANAGE = ['brand.update', 'member.invite', 'member.updateRole', 'member.remove',
   // Media: delete for good, and see the owner's pooled storage usage.
   'media.purge', 'media.usage', 'campaign.payment_report', 'campaign.finance.read'];

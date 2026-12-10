@@ -12,8 +12,9 @@ const nt = {
   noAccess: 'คุณไม่มีสิทธิ์เปิดรายการนี้แล้ว หรือรายการถูกลบไป', untitled: 'ไม่มีชื่อ', someone: 'มีคน',
   grouped: '{n} รายการ', expand: 'ดูทั้ง {n} รายการ', collapse: 'ย่อ', markGroup: 'อ่านกลุ่มนี้แล้ว',
   essential: 'สำคัญ',
-  category: { ACCOUNT: 'บัญชีและการยืนยัน', TEAM: 'ทีม', CONTENT: 'คอนเทนต์และงาน', CAMPBOARD: 'CampBoard', BILLING: 'การชำระเงิน', REWARDS: 'รางวัล', FEEDBACK: 'คำขอช่วยเหลือ', REMINDERS: 'ใกล้ถึงกำหนด' },
+  category: { ACCOUNT: 'บัญชีและการยืนยัน', TEAM: 'ทีม', CONTENT: 'คอนเทนต์และงาน', CAMPBOARD: 'CampBoard', MESSAGES: 'ข้อความ', BILLING: 'การชำระเงิน', REWARDS: 'รางวัล', FEEDBACK: 'คำขอช่วยเหลือ', REMINDERS: 'ใกล้ถึงกำหนด' },
   categoryHint: {
+    MESSAGES: 'ข้อความใหม่ในห้องงาน (แจ้งครั้งเดียวจนกว่าจะเปิดแชท)',
     ACCOUNT: 'ผลการยืนยันตัวตนและความปลอดภัย — ปิดไม่ได้', TEAM: 'คำเชิญ สมาชิกใหม่ และบทบาท', CONTENT: 'งานที่มอบหมายและผลการตรวจ',
     CAMPBOARD: 'ใบสมัคร ข้อเสนอ งาน และการจ่ายเงิน (ขั้นตอนตามสัญญายังแจ้งเสมอ)', BILLING: 'ใบเสร็จและผลการชำระเงิน — ปิดไม่ได้',
     REWARDS: 'รางวัลที่ได้รับและใกล้หมดอายุ', FEEDBACK: 'ทีมงานตอบคำขอของคุณ', REMINDERS: 'ใกล้ถึงกำหนดส่งงานหรือจ่ายเงิน',
@@ -21,6 +22,9 @@ const nt = {
   generic: { title: 'มีอัปเดตที่คุณไม่มีสิทธิ์ดูแล้ว', body: 'รายการนี้ถูกลบ หรือสิทธิ์ของคุณเปลี่ยนไป' },
   fallback: { title: 'มีอัปเดตใหม่ใน{category}', body: 'เปิดเพื่อดูรายละเอียด' },
   tpl: {
+    chat_message_from_brand: { title: 'ข้อความใหม่จาก {brand}', body: 'แคมเปญ {campaign} — เปิดแชทเพื่อตอบกลับ' },
+    chat_message_from_creator: { title: 'ข้อความใหม่จาก {creator}', body: 'แคมเปญ {campaign} — เปิดแชทเพื่อตอบกลับ' },
+    chat_message_from_team: { title: 'ข้อความใหม่ในแคมเปญ {campaign}', body: 'เพื่อนร่วมทีมส่งข้อความถึง {creator}' },
     team_invited: { title: 'คุณได้รับคำเชิญเข้าร่วม {brand}', body: 'ตอบรับหรือปฏิเสธได้ที่หน้าแบรนด์' },
     team_joined: { title: '{member} เข้าร่วม {brand} แล้ว', body: 'จัดการบทบาทและตำแหน่งได้ที่หน้าทีม' },
     team_removed: { title: 'คุณไม่ได้เป็นสมาชิก {brand} แล้ว', body: 'คอนเทนต์ที่คุณเคยทำยังอยู่กับแบรนด์' },

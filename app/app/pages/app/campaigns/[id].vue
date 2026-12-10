@@ -199,7 +199,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
       </div>
 
       <!-- ===== brief ===== -->
-      <section v-else class="card card-pad">
+      <section v-else v-anim class="card card-pad">
         <p class="mb-4 text-xs text-muted">{{ t('cb.campaign.briefRevision', { n: c.brief.revisionNumber }) }}</p>
         <CbBriefDetails :brief="c.brief" />
       </section>
