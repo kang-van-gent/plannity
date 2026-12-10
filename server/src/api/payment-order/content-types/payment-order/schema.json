@@ -107,11 +107,9 @@
       "required": true
     },
     "planKey": {
-      "type": "enumeration",
-      "enum": [
-        "team",
-        "studio"
-      ],
+      "type": "string",
+      "maxLength": 24,
+      "regex": "^[a-z][a-z0-9_]{1,23}$",
       "description": "kind = plan / renewal: one month of this plan."
     },
     "quantity": {

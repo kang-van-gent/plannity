@@ -18,14 +18,16 @@ useSeoMeta({
 
 // Plan table and storage limits come from the live configuration, so the
 // terms never promise something the product doesn't do.
-const cfg = DEFAULT_PRICING
+const plans = usePlans()
+const tiers = computed(() => plans.listed.value)
+const cfg = computed(() => plans.pricing.value)
 const baht = (satang: number) => (satang / 100).toLocaleString('th-TH')
 const planRows = computed(() => [
-  { label: 'รายเดือน', cells: ['ฟรี', baht(cfg.plans.team.monthlySatang), baht(cfg.plans.studio.monthlySatang)] },
-  { label: 'สมาชิกนับรวมเจ้าของ', cells: [cfg.plans.solo.maxMembers, cfg.plans.team.maxMembers, cfg.plans.studio.maxMembers].map(String) },
-  { label: 'แบรนด์ที่รวม', cells: ['2', '2', 'ไม่จำกัด'] },
-  { label: 'แบรนด์เพิ่ม/เดือน', cells: [baht(cfg.additionalBrandMonthlySatang), baht(cfg.additionalBrandMonthlySatang), 'รวมในแพ็กเกจ'] },
-  { label: 'เชิญสมาชิกในแบรนด์ที่เป็นเจ้าของ', cells: ['ไม่ได้', 'ได้', 'ได้'] },
+  { label: 'รายเดือน', cells: tiers.value.map((p) => (p.monthlySatang ? baht(p.monthlySatang) : 'ฟรี')) },
+  { label: 'สมาชิกนับรวมเจ้าของ', cells: tiers.value.map((p) => String(p.maxMembers)) },
+  { label: 'แบรนด์ที่รวม', cells: tiers.value.map((p) => (p.includedBrands === null ? 'ไม่จำกัด' : String(p.includedBrands))) },
+  { label: 'แบรนด์เพิ่ม/เดือน', cells: tiers.value.map((p) => (p.includedBrands === null ? 'รวมในแพ็กเกจ' : baht(cfg.value.additionalBrandMonthlySatang))) },
+  { label: 'เชิญสมาชิกในแบรนด์ที่เป็นเจ้าของ', cells: tiers.value.map((p) => (p.collaboration ? 'ได้' : 'ไม่ได้')) },
 ])
 const storageText = computed(() =>
   `ปฏิทิน การเขียนคอนเทนต์และบรีฟเอง การแนบ/ดาวน์โหลดภาพ และ Post Preview ใช้ได้ทุกแพ็กเกจตามขอบเขตบริการและข้อจำกัดพื้นที่จัดเก็บที่แจ้งไว้ในระบบ (ปัจจุบัน: ไฟล์ภาพไม่เกิน ${config.public.imageMaxMb} MB ต่อภาพ และไม่เกิน ${config.public.imageMaxCount} ภาพต่อโพสต์)`)
@@ -100,7 +102,7 @@ const toTop = () => window.scrollTo({ top: 0, behavior: prefersReducedMotion() ?
                 <thead class="bg-surface-2">
                   <tr>
                     <th scope="col" class="p-3 text-left font-semibold">รายการ</th>
-                    <th v-for="k in PLAN_KEYS" :key="k" scope="col" class="p-3 text-right font-display font-bold">{{ t(`plan.names.${k}`) }}</th>
+                    <th v-for="p in tiers" :key="p.key" scope="col" class="p-3 text-right font-display font-bold">{{ plans.name(p.key) }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-line">

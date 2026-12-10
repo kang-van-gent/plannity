@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, ArchiveRestore, Eye, Library, WandSparkles } from '@lucide/vue'
+import { Archive, ArchiveRestore, Eye, Library, Wand } from '@lucide/vue'
 import type { BrandInput, LogoChange } from '~/types'
 import { isApiError } from '~/services/api/contract'
 
@@ -72,7 +72,7 @@ async function toggleArchive() {
         </div>
         <div v-anim="3" class="col-span-2 grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap">
           <span class="chip self-center bg-brand-500/10 text-brand-600 max-sm:hidden dark:text-brand-300">{{ t(`roles.${q.data.value.myRole}`) }}</span>
-          <NuxtLink v-if="!q.data.value.archivedAt && features.aiGenerate" :to="`/app/generate?brand=${q.data.value.id}`" class="btn-primary"><WandSparkles class="size-4" />{{ t('nav.generate') }}</NuxtLink>
+          <NuxtLink v-if="!q.data.value.archivedAt && features.aiGenerate" :to="`/app/generate?brand=${q.data.value.id}`" class="btn-primary"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>
           <button type="button" class="btn-secondary" @click="brands.setScope(q.data.value.id); navigateTo('/app/content')"><Library class="size-4" />{{ t('nav.library') }}</button>
           <button v-if="canArchive" type="button" class="btn-secondary" @click="toggleArchive">
             <template v-if="q.data.value.archivedAt"><ArchiveRestore class="size-4" />{{ t('brands.restore') }}</template>

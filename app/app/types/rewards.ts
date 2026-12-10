@@ -5,7 +5,7 @@ export type RewardReason = 'NOT_ELIGIBLE' | 'ALREADY_CLAIMED' | 'REWARD_QUOTA_EX
 export type CardStatus = 'AVAILABLE' | 'CLAIMED' | 'NOT_ELIGIBLE' | 'SOLD_OUT' | 'SCHEDULED' | 'PAUSED' | 'ENDED'
 export type GrantStatus = 'AVAILABLE' | 'RESERVED' | 'REDEEMED' | 'EXPIRED' | 'REVOKED'
 export type Predicate = 'open' | 'email_verified' | 'account_created_after_start' | 'account_age_max_days' | 'plan_is_solo' | 'has_fulfilled_purchase' | 'creator_identity_verified' | 'brand_verified'
-export type CouponSku = 'plan:team' | 'plan:studio' | 'renewal' | 'credits' | 'brand_addon' | 'storage_addon'
+export type CouponSku = `plan:${string}` | 'renewal' | 'credits' | 'brand_addon' | 'storage_addon'
 
 export interface CouponRules {
   type: 'percent' | 'fixed'; percent?: number | null; amountSatang?: number | null; maxDiscountSatang?: number | null
@@ -14,7 +14,7 @@ export interface CouponRules {
 export interface RewardDefinition {
   kind: RewardKind
   amount?: number; expiresInDays?: number; skus?: string[]
-  planKey?: 'team' | 'studio'; trialDays?: number; activateWithinDays?: number
+  planKey?: string; trialDays?: number; activateWithinDays?: number
   coupon?: CouponRules
   role?: 'inviter' | 'invitee'
 }

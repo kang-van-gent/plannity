@@ -13,7 +13,7 @@ const rw = {
     CREDIT: '{n} เครดิตรางวัล', SUBSCRIPTION_TRIAL: 'ทดลองแผน {plan} {n} วัน', couponPercent: 'ส่วนลด {n}%', couponFixed: 'ส่วนลด {amount}', maxDiscount: 'ลดสูงสุด {amount}',
     firstOnly: 'เฉพาะการซื้อครั้งแรก', activateWithin: 'กดเปิดใช้ภายใน {n} วันหลังรับ', BADGE: 'ป้าย', CAMPAIGN_CAPACITY: 'เพิ่มจำนวนครีเอเตอร์',
   },
-  sku: { campaign_publish: 'ลงประกาศ CampBoard', ai_generation: 'สร้างคอนเทนต์ด้วย AI', 'plan:team': 'แผน Team', 'plan:studio': 'แผน Studio', renewal: 'ต่ออายุ', credits: 'ซื้อเครดิต', brand_addon: 'แบรนด์เพิ่ม', storage_addon: 'พื้นที่เพิ่ม' },
+  sku: { campaign_publish: 'ลงประกาศ CampBoard', ai_generation: 'สร้างคอนเทนต์ด้วย AI', plan: 'แผน {plan}', 'plan:team': 'แผน Team', 'plan:studio': 'แผน Studio', renewal: 'ต่ออายุ', credits: 'ซื้อเครดิต', brand_addon: 'แบรนด์เพิ่ม', storage_addon: 'พื้นที่เพิ่ม' },
   req: {
     open: 'ทุกคนรับได้', email_verified: 'ยืนยันอีเมลแล้ว', account_created_after_start: 'สมัครหลังกิจกรรมเริ่ม', account_age_max_days: 'บัญชีอายุไม่เกิน {days} วัน',
     plan_is_solo: 'ใช้แผน Solo อยู่', has_fulfilled_purchase: 'เคยซื้อสำเร็จอย่างน้อย {amount}', creator_identity_verified: 'ยืนยันตัวตนครีเอเตอร์แล้ว', brand_verified: 'มีแบรนด์ที่ยืนยันแล้ว',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, ArchiveRestore, Crosshair, Eye, FileText, Lock, Pencil, Plus, Store, Users, WandSparkles } from '@lucide/vue'
+import { Archive, ArchiveRestore, Crosshair, Eye, FileText, Lock, Pencil, Plus, Store, Users, Wand } from '@lucide/vue'
 import type { Brand } from '~/types'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
@@ -62,7 +62,7 @@ function focus(b: Brand) {
         <div class="relative h-24 overflow-hidden sm:h-28" :style="{ background: `linear-gradient(135deg, ${b.color} 0%, color-mix(in srgb, ${b.color} 55%, white) 100%)` }">
           <div class="absolute inset-0 bg-dots opacity-40 mix-blend-overlay" />
           <Doodle variant="petal" class="absolute -right-8 -top-10 size-36 text-white/25 transition duration-700 group-hover:rotate-45 group-hover:scale-110" />
-          <Doodle variant="spark" class="absolute right-28 top-5 size-5 text-white/80 transition duration-500 group-hover:rotate-90" />
+          
           <div class="absolute right-3 top-3 flex gap-1.5">
             <span v-if="b.locked" class="chip bg-danger text-white shadow-sm"><Lock class="size-3" />{{ t('brands.locked') }}</span>
             <span v-else-if="b.isBillingOwner && b.coverKind === 'slot' && b.coveredUntil" class="chip bg-white/90 text-ink shadow-sm">{{ t('brands.paidUntil', { date: formatDate(b.coveredUntil.slice(0, 10), locale, { day: 'numeric', month: 'short' }) }) }}</span>
@@ -95,7 +95,7 @@ function focus(b: Brand) {
 
           <!-- Actions sit above the full-card link (relative z-10) -->
           <div class="relative z-10 mt-auto flex items-center gap-2 pt-5">
-            <NuxtLink v-if="!b.archivedAt && features.aiGenerate" :to="`/app/generate?brand=${b.id}`" class="btn-primary btn-sm flex-1"><WandSparkles class="size-4" />{{ t('nav.generate') }}</NuxtLink>
+            <NuxtLink v-if="!b.archivedAt && features.aiGenerate" :to="`/app/generate?brand=${b.id}`" class="btn-primary btn-sm flex-1"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>
             <NuxtLink :to="`/app/brands/${b.id}`" class="btn-secondary btn-sm flex-1">
               <template v-if="roleCan(b.myRole, 'brand.update')"><Pencil class="size-3.5" />{{ t('common.edit') }}</template>
               <template v-else><Eye class="size-3.5" />{{ t('common.open') }}</template>

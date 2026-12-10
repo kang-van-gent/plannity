@@ -5,7 +5,8 @@
  * CampBoard is switched in Strapi (App settings → campboardEnabled), see campboard below.
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
-export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean }
+export interface CampboardFees { publish: number; apply: number; maxSlots: number }
+export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean }
 
 export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
@@ -34,6 +35,8 @@ export function useFeatures() {
     campboard: config.public.featureCampboard === '' || config.public.featureCampboard === undefined
       ? remote?.campboard === true
       : truthy(config.public.featureCampboard),
+    /** Live CampBoard fees (credits) from the server; null when the server doesn't report them. */
+    campboardFees: remote?.campboardFees ?? null,
     // Rewards Center and Invite & Earn: App settings → rewardsEnabled / rewardReferralsEnabled.
     rewards: remote?.rewards === true,
     referrals: remote?.referrals === true,

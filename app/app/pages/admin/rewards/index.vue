@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Gift, Plus, ShieldQuestion, Sparkles, Ticket, Users } from '@lucide/vue'
+import { Clock, Gift, Plus, ShieldQuestion, Ticket, Users } from '@lucide/vue'
 import type { AdminEventSummary, ReferralCase, RewardTemplate } from '~/types/rewards'
 
 // Rewards admin (02-rewards-events.md §4) inside the shared staff console: events built from
@@ -24,7 +24,7 @@ const PHASE_STYLE: Record<string, string> = {
   DRAFT: 'bg-slate-500/10 text-muted', SCHEDULED: 'bg-sky/15 text-sky-700 dark:text-sky', ACTIVE: 'bg-success/12 text-success',
   PAUSED: 'bg-sun/15 text-amber-700 dark:text-sun', ENDED: 'bg-slate-500/10 text-muted', ARCHIVED: 'bg-slate-500/10 text-muted',
 }
-const KIND_ICON = { CREDIT: Gift, SUBSCRIPTION_TRIAL: Sparkles, COUPON: Ticket, REFERRAL: Users } as Record<string, typeof Gift>
+const KIND_ICON = { CREDIT: Gift, SUBSCRIPTION_TRIAL: Clock, COUPON: Ticket, REFERRAL: Users } as Record<string, typeof Gift>
 
 // ---- create from a template
 const creating = ref(false)

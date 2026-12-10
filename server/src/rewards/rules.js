@@ -16,8 +16,9 @@ const PUBLISHABLE_KINDS = ['CREDIT', 'SUBSCRIPTION_TRIAL', 'COUPON'];
 /** What promotional credits may pay for (the only credit spend today is publishing a CampBoard campaign). */
 const CREDIT_SKUS = ['campaign_publish', 'ai_generation'];
 /** What a coupon may discount: the checkout's order kinds (plans per plan key). */
-const COUPON_SKUS = ['plan:team', 'plan:studio', 'renewal', 'credits', 'brand_addon', 'storage_addon'];
-const TRIAL_PLANS = ['team', 'studio'];
+// Plans come from the staff-managed catalog: any paid plan that isn't archived.
+const offeredPlans = () => { const P = require('../utils/pricing'); return P.paidPlanKeys().filter((k) => P.tierOf(k)?.status !== 'archived'); };
+const couponSkus = () => [...offeredPlans().map((k) => `plan:${k}`), 'renewal', 'credits', 'brand_addon', 'storage_addon'];
 const RECURRENCE = ['once', 'weekly', 'monthly'];
 const ACCOUNT_MODES = ['any', 'hiring', 'creator'];
 const PREDICATES = {
@@ -159,7 +160,7 @@ function validateConfig(config, { kind = 'CLAIMABLE', at = Date.now(), draftOnly
     if (!Array.isArray(r.skus) || !r.skus.length || r.skus.some((s) => !CREDIT_SKUS.includes(s))) e['reward.skus'] = 'invalid';
   }
   if (r.kind === 'SUBSCRIPTION_TRIAL') {
-    if (!TRIAL_PLANS.includes(r.planKey)) e['reward.planKey'] = 'invalid';
+    if (!offeredPlans().includes(r.planKey)) e['reward.planKey'] = 'invalid';
     if (!between(r.trialDays, 1, 90)) e['reward.trialDays'] = 'invalid';
     if (!between(r.activateWithinDays, 1, 180)) e['reward.activateWithinDays'] = 'invalid';
     if (c.recurrence !== 'once') e.recurrence = 'trial_once_only';
@@ -173,7 +174,7 @@ function validateCoupon(cp = {}) {
   if (cp.type === 'percent') { if (!between(cp.percent, 1, 100)) e['reward.coupon.percent'] = 'invalid'; }
   else if (cp.type === 'fixed') { if (!between(cp.amountSatang, 100, 100_000_000)) e['reward.coupon.amountSatang'] = 'invalid'; }
   else e['reward.coupon.type'] = 'invalid';
-  if (!Array.isArray(cp.skus) || !cp.skus.length || cp.skus.some((s) => !COUPON_SKUS.includes(s))) e['reward.coupon.skus'] = 'invalid';
+  if (!Array.isArray(cp.skus) || !cp.skus.length || cp.skus.some((s) => !couponSkus().includes(s))) e['reward.coupon.skus'] = 'invalid';
   if (!between(cp.minPurchaseSatang ?? 0, 0, 100_000_000)) e['reward.coupon.minPurchaseSatang'] = 'invalid';
   if (cp.maxDiscountSatang !== null && cp.maxDiscountSatang !== undefined && !between(cp.maxDiscountSatang, 100, 100_000_000)) e['reward.coupon.maxDiscountSatang'] = 'invalid';
   if (cp.type === 'percent' && (cp.maxDiscountSatang === null || cp.maxDiscountSatang === undefined)) e['reward.coupon.maxDiscountSatang'] = 'required';
@@ -289,7 +290,7 @@ function normalizeCode(input) {
 }
 
 module.exports = {
-  KINDS, PUBLISHABLE_KINDS, CREDIT_SKUS, COUPON_SKUS, TRIAL_PLANS, RECURRENCE, PREDICATES, LIMITS,
+  KINDS, PUBLISHABLE_KINDS, CREDIT_SKUS, get COUPON_SKUS() { return couponSkus(); }, get TRIAL_PLANS() { return offeredPlans(); }, RECURRENCE, PREDICATES, LIMITS,
   bangkokDate, isoWeekKey, periodKey, addDays, phase, toMs,
   normalizeConfig, validateConfig, validateRule, evaluateRule, audienceMatches, maxExposure,
   skuOfOrder, couponDiscount, newReferralCode, normalizeCode, CODE_ALPHABET,

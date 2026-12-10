@@ -9,6 +9,7 @@ import type { AccountStorage, PaymentOrder, StoragePack } from '~/types'
  * it's full. Packs can be bought here only once they're switched on.
  */
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 const api = useApi()
 const notify = useNotify()
 const q = useQuery(() => api.media.accountStorage())
@@ -68,7 +69,7 @@ watch(s, (v, old) => {
           <span v-if="s.reservedBytes" class="h-full opacity-40" :class="tone" :style="{ width: `${reservedPct}%` }" />
         </div>
         <p class="mt-1.5 text-xs text-muted">
-          {{ t('settings.storage.limitParts', { plan: t(`plan.names.${s.planKey}`), base: formatStorage(s.baseBytes) }) }}<template v-if="s.grantBytes"> {{ t('settings.storage.limitPack', { n: formatStorage(s.grantBytes) }) }}</template>
+          {{ t('settings.storage.limitParts', { plan: planLabel(s.planKey), base: formatStorage(s.baseBytes) }) }}<template v-if="s.grantBytes"> {{ t('settings.storage.limitPack', { n: formatStorage(s.grantBytes) }) }}</template>
         </p>
       </div>
 

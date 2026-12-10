@@ -14,6 +14,7 @@ import type { PaymentHandoff, PaymentOrder } from '~/types'
 const props = defineProps<{ order: PaymentOrder; handoffToken?: string }>()
 const emit = defineEmits<{ update: [PaymentOrder]; restart: []; linkExpired: [] }>()
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 const api = useApi()
 const notify = useNotify()
 const config = useRuntimeConfig()
@@ -30,7 +31,7 @@ const orderLabel = useOrderLabel()
 const item = computed(() => orderLabel(props.order))
 const paidTitle = computed(() => {
   const o = props.order
-  if (o.kind === 'plan' && o.planKey) return t('plan.activated', { plan: t(`plan.names.${o.planKey}`) })
+  if (o.kind === 'plan' && o.planKey) return t('plan.activated', { plan: planLabel(o.planKey) })
   if (o.kind === 'brand_addon' || o.kind === 'renewal') return t('plan.addonActivated')
   if (o.kind === 'storage_addon') return t('settings.storage.bought')
   return t('pay.paidTitle', { n: o.credits })

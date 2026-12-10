@@ -139,8 +139,8 @@ module.exports = factories.createCoreController(UID, ({ strapi }) => {
         const field = kind === 'plan' ? 'planKey' : kind === 'brand_addon' ? 'quantity' : kind === 'renewal' ? 'brandIds' : kind === 'storage_addon' ? 'storagePack' : 'credits';
         return fail(ctx, 400, 'INVALID_INPUT', 'Invalid order', { [field]: kind === 'credits' ? 'invalid_credits' : 'invalid' });
       }
-      if (kind === 'brand_addon' && (await planOf(strapi, ctx.state.user.id)).planKey === 'studio') {
-        return fail(ctx, 409, 'CONFLICT', 'Studio already includes unlimited brands.');
+      if (kind === 'brand_addon' && P.unlimitedBrands((await planOf(strapi, ctx.state.user.id)).planKey)) {
+        return fail(ctx, 409, 'CONFLICT', 'Your plan already includes unlimited brands.');
       }
       const code = Array.from(crypto.randomBytes(6), (b) => ALPHABET[b % 32]).join('');
       // Optional reward coupon: priced from the coupon's frozen rules and the server price, never the client.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Activity, Archive, CalendarX2, Check, Copy, CopyPlus, Download, Eye, History, Megaphone, MessageSquareHeart, RefreshCw, Rocket, Save, Sparkles, Tickets } from '@lucide/vue'
+import { Activity, Archive, Bot, CalendarX2, Check, Copy, CopyPlus, Download, Eye, History, Lightbulb, Megaphone, MessageSquareHeart, RefreshCw, Rocket, Save, Tickets } from '@lucide/vue'
 import { gsap } from 'gsap'
 import type { Content, ContentFormModel, ContentImage, ContentRevision, ContentStatePatch, ContentStatus, PublishDestination } from '~/types'
 import { CONTENT_STATUSES } from '~/types'
@@ -224,7 +224,7 @@ onBeforeRouteLeave(async () => {
             <UiBrandDot :name="brand?.name" :logo="brand?.logoUrl" :color="brand?.color" :size="22" /><span class="font-semibold">{{ brand?.name }}</span>
             <UiPlatformBadge v-if="dests.length <= 1" :platform="content.platform" with-label />
             <button v-tip="t('publishing.title')" v-else type="button" class="rounded-full" :aria-label="t('publishing.title')" @click="focusPlatforms"><UiPlatformStack :content="{ ...content, destinations: dests }" with-progress /></button>
-            <span v-if="content.source === 'ai'" class="chip bg-sun/15 text-amber-700 dark:text-sun"><Sparkles class="size-3" />AI · v{{ content.version }}</span>
+            <span v-if="content.source === 'ai'" class="chip bg-sun/15 text-amber-700 dark:text-sun"><Bot class="size-3" />AI v{{ content.version }}</span>
             <span v-else class="chip bg-surface-2 text-muted">{{ t('content.manual') }} · v{{ content.version }}</span>
           </div>
           <h1 v-anim="1" class="mt-2 font-display text-2xl font-bold sm:text-3xl">{{ form.title || t('content.untitled') }}</h1>
@@ -302,7 +302,7 @@ onBeforeRouteLeave(async () => {
             </div>
           </section>
           <section v-if="content.rationale" v-anim class="card card-pad">
-            <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Sparkles class="size-4 text-sun" />{{ t('content.why') }}</h2>
+            <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Lightbulb class="size-4 text-sun" />{{ t('content.why') }}</h2>
             <p class="mt-2 text-sm text-muted">{{ content.rationale }}</p>
           </section>
           <section v-anim class="card card-pad space-y-2">

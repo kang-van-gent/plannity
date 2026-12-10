@@ -1,20 +1,33 @@
 <script setup lang="ts">
-import { ArrowRight, Menu } from '@lucide/vue'
+import { ArrowRight, ChevronDown, Menu } from '@lucide/vue'
 
 const { t, locale } = useLocale()
 const { isLoggedIn } = useSession()
+const mk = useMarketing() // sign-up link keeps a valid ?ref= invite code
 const scrolled = ref(false)
 const menuOpen = ref(false)
+// Spec §3: CampBoard | for brands | for creators | pricing, with agencies / planner / blog under "More".
 const links = computed(() => [
-  { to: '/#how', label: t('nav.howItWorks') },
-  { to: '/#features', label: t('nav.features') },
-  { to: '/pricing', label: t('nav.pricing') },
-  { to: '/blog', label: t('nav.blog') },
-  { to: '/#faq', label: t('nav.faq') },
+  { to: '/campboard', label: t('mk.nav.campboard') },
+  { to: '/brands', label: t('mk.nav.brands') },
+  { to: '/creators', label: t('mk.nav.creators') },
+  { to: '/pricing', label: t('mk.nav.pricing') },
 ])
+const more = computed(() => [
+  { to: '/agencies', label: t('mk.nav.agencies') },
+  { to: '/content-planner', label: t('mk.nav.planner') },
+  { to: '/blog', label: t('nav.blog') },
+])
+const moreOpen = ref(false)
+const moreEl = ref<HTMLElement | null>(null)
+const moreActive = computed(() => more.value.some((l) => route.path === l.to || route.path.startsWith(`${l.to}/`)))
+function onDocClick(e: MouseEvent) { if (moreOpen.value && moreEl.value && !moreEl.value.contains(e.target as Node)) moreOpen.value = false }
+function onMoreKey(e: KeyboardEvent) {
+  if (e.key === 'Escape' && moreOpen.value) { moreOpen.value = false; (moreEl.value?.querySelector('button') as HTMLElement | null)?.focus() }
+}
 const route = useRoute()
 const onHashClick = useSmoothHash()
-watch(() => route.fullPath, () => { menuOpen.value = false })
+watch(() => route.fullPath, () => { menuOpen.value = false; moreOpen.value = false })
 
 // ---- active link ---------------------------------------------------------------
 // Other pages: by route (/blog and its articles). Landing page: by the section
@@ -74,11 +87,13 @@ onMounted(() => {
   placePill()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('resize', onResize, { passive: true })
+  document.addEventListener('click', onDocClick)
   document.fonts?.ready.then(placePill) // web fonts change link widths
 })
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onResize)
+  document.removeEventListener('click', onDocClick)
   if (frame) cancelAnimationFrame(frame)
 })
 </script>
@@ -91,14 +106,26 @@ onBeforeUnmount(() => {
       :class="scrolled ? 'border-line bg-surface/85 shadow-soft backdrop-blur-xl' : 'border-transparent'">
       <NuxtLink to="/" class="flex shrink-0" aria-label="Plannity home"><AppLogo variant="lockup" eager class="h-9 sm:h-10" /></NuxtLink>
       <nav ref="navEl" class="relative ml-6 hidden items-center gap-1 lg:flex" :aria-label="t('nav.main')">
-        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 rounded-xl bg-brand-500/10 ring-1 ring-brand-500/15 dark:bg-brand-400/15"
+        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 rounded-xl bg-brand-500/10 dark:bg-brand-400/15"
           :class="[pill.ready ? 'transition-[transform,width,opacity] duration-300 ease-out' : '', pill.shown ? 'opacity-100' : 'opacity-0']"
-          :style="{ width: `${pill.w}px`, transform: `translateX(${pill.x}px)` }">
-          <span class="absolute -bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-brand-500" />
-        </span>
+          :style="{ width: `${pill.w}px`, transform: `translateX(${pill.x}px)` }"></span>
         <NuxtLink v-for="l in links" :key="l.to" :ref="setLinkEl(l.to)" :to="l.to" :aria-current="ariaCurrent(l.to)" @click.capture="onHashClick($event, l.to)"
-          class="relative whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors"
-          :class="active === l.to ? 'text-brand-600 dark:text-brand-300' : 'text-muted hover:bg-surface-2 hover:text-fg'">{{ l.label }}</NuxtLink>
+          class="relative whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
+          :class="active === l.to ? 'text-brand-600 dark:text-brand-300' : 'text-muted hover:bg-surface-2/70 hover:text-fg'">{{ l.label }}</NuxtLink>
+        <div ref="moreEl" class="relative" @keydown="onMoreKey">
+          <button type="button" class="flex items-center gap-1 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition-colors outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8" :aria-expanded="moreOpen" aria-haspopup="true" aria-controls="landing-more"
+            :class="moreActive ? 'text-brand-600 dark:text-brand-300' : 'text-muted hover:bg-surface-2 hover:text-fg'" @click="moreOpen = !moreOpen">
+            {{ t('mk.nav.more') }}<ChevronDown class="size-4 transition-transform" :class="moreOpen && 'rotate-180'" />
+          </button>
+          <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="opacity-0 -translate-y-1" leave-active-class="transition duration-100 ease-in" leave-to-class="opacity-0 -translate-y-1">
+            <ul v-show="moreOpen" id="landing-more" class="absolute left-0 top-full mt-2 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-pop">
+              <li v-for="l in more" :key="l.to">
+                <NuxtLink :to="l.to" :aria-current="route.path === l.to ? 'page' : undefined" class="block rounded-xl px-3 py-2 text-sm font-semibold transition-colors"
+                  :class="route.path === l.to ? 'bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'hover:bg-surface-2'">{{ l.label }}</NuxtLink>
+              </li>
+            </ul>
+          </Transition>
+        </div>
       </nav>
       <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
         <div class="hidden sm:block"><LocaleSwitch /></div>
@@ -108,7 +135,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <NuxtLink to="/login" class="btn-ghost hidden md:inline-flex">{{ t('nav.login') }}</NuxtLink>
-          <NuxtLink to="/register" class="btn-primary hidden sm:inline-flex">{{ t('nav.tryFree') }}</NuxtLink>
+          <NuxtLink :to="mk.cta.value.signup" class="btn-primary hidden sm:inline-flex">{{ t('mk.nav.start') }}</NuxtLink>
         </template>
         <button type="button" class="btn-icon btn-ghost lg:hidden" :aria-label="t('nav.menu')" @click="menuOpen = true"><Menu class="size-5" /></button>
       </div>
@@ -116,12 +143,12 @@ onBeforeUnmount(() => {
 
     <SidePanel :open="menuOpen" size="sm" title="Plannity" :subtitle="t('brand.tagline')" @close="menuOpen = false">
       <nav class="grid gap-1" :aria-label="t('nav.main')">
-        <NuxtLink v-for="l in links" :key="l.to" :to="l.to" :aria-current="ariaCurrent(l.to)"
+        <NuxtLink v-for="l in [...links, ...more]" :key="l.to" :to="l.to" :aria-current="ariaCurrent(l.to)"
           class="flex items-center gap-3 rounded-2xl px-4 py-3 font-display text-lg font-semibold transition-colors"
-          :class="active === l.to ? 'bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'hover:bg-surface-2'"
+          :class="active === l.to || route.path === l.to ? 'bg-brand-500/10 text-brand-600 dark:text-brand-300' : 'hover:bg-surface-2'"
           @click.capture="onHashClick($event, l.to, { delay: 420 })" @click="menuOpen = false">
           {{ l.label }}
-          <Doodle v-if="active === l.to" variant="spark" class="ml-auto size-4 text-sun" />
+          <span v-if="active === l.to" class="ml-auto size-2 rounded-full bg-brand-500" aria-hidden="true" />
         </NuxtLink>
       </nav>
       <div class="grid gap-2 rounded-2xl bg-surface-2 p-3">
@@ -138,7 +165,7 @@ onBeforeUnmount(() => {
         <NuxtLink v-if="isLoggedIn" to="/app" class="btn-primary w-full">{{ t('nav.openApp') }}</NuxtLink>
         <template v-else>
           <NuxtLink to="/login" class="btn-secondary flex-1">{{ t('nav.login') }}</NuxtLink>
-          <NuxtLink to="/register" class="btn-primary flex-1">{{ t('nav.tryFree') }}</NuxtLink>
+          <NuxtLink :to="mk.cta.value.signup" class="btn-primary flex-1">{{ t('mk.nav.start') }}</NuxtLink>
         </template>
       </template>
     </SidePanel>

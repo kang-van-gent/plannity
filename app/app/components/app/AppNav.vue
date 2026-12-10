@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, WandSparkles } from '@lucide/vue'
+import { Bell, Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, Wand } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -19,7 +19,7 @@ const items = computed(() => ([
   // Inbox and workroom messages: unread counts come from the server (durable), not from socket hints.
   ...(features.notifications ? [{ to: '/app/notifications', label: t('nt.title'), icon: Bell, section: 'workspace', badge: ntf.unread.value, capped: ntf.capped.value }] : []),
   ...(features.chat ? [{ to: '/app/messages', label: t('ch.title'), icon: MessagesSquare, section: 'workspace', badge: chat.unread.value, capped: chat.capped.value }] : []),
-  { to: '/app/generate', label: t('nav.generate'), icon: WandSparkles, also: '/app/jobs', section: 'content' },
+  { to: '/app/generate', label: t('nav.generate'), icon: Wand, also: '/app/jobs', section: 'content' },
   { to: '/app/content', label: t('nav.library'), icon: Library, section: 'content' },
   { to: '/app/media', label: t('nav.media'), icon: Images, section: 'content' },
   { to: '/app/calendar', label: t('nav.calendar'), icon: CalendarDays, section: 'content' },
@@ -88,7 +88,7 @@ function isActive(i: { to: string; exact?: boolean; also?: string }) {
         <template v-if="!collapsed">
           {{ i.label }}
           <span v-if="i.badge" class="ml-auto rounded-full px-1.5 text-[0.6875rem] font-bold" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'" :aria-label="t('nav.unreadN', { n: i.badge })">{{ badgeText(i.badge, i.capped) }}</span>
-          <Doodle v-else-if="isActive(i)" variant="spark" class="ml-auto size-3.5 text-sun" />
+          <span v-else-if="isActive(i)" class="ml-auto size-2 rounded-full bg-brand-500" aria-hidden="true" />
         </template>
       </NuxtLink>
     </template>

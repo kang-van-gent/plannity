@@ -1,334 +1,280 @@
 <script setup lang="ts">
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, EyeOff, FileDown, History, Images, Layers, ListChecks,
-  MessagesSquare, PenLine, Puzzle, Store, UserCog, Users,
+  ArrowRight, BadgeCheck, CalendarDays, Check, ChevronRight, ClipboardCheck, ClipboardList, Gift, Megaphone,
+  PenLine, Scale, ShieldCheck, Store, ThumbsUp, UserCheck, UserRound, Users,
 } from '@lucide/vue'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
+/**
+ * Public homepage — CampBoard first (plannity-landing-redesign-v2.md §4, §10), in the original
+ * landing style: parallax petals, a self-drawing underline, a 3D product preview that flattens on
+ * scroll, a scrubbed marquee, sticker cards, a pinned horizontal "how it works" track, features
+ * that light up against the sample table, and a word-by-word closing line (useScrollScenes).
+ * Every optional block (fees, chat, notifications, rewards) is gated on its own live switch.
+ */
 const { t, tm } = useLocale()
-const config = useRuntimeConfig()
-const seats = Number(config.public.teamSeats) || 5
+const mk = useMarketing()
+const live = mk.live
+const root = ref<HTMLElement | null>(null)
+useScrollScenes(root)
 
 useSeoMeta({
-  title: () => t('landing.seoTitle'),
-  description: () => t('landing.seoDescription'),
-  ogTitle: () => t('landing.seoTitle'),
-  ogDescription: () => t('landing.seoDescription'),
+  title: () => (live.value ? t('mk.home.seoTitle') : t('mk.home.seoTitleEarly')),
+  description: () => (live.value ? t('mk.home.seoDescription') : t('mk.home.seoDescriptionEarly')),
+  ogTitle: () => (live.value ? t('mk.home.seoTitle') : t('mk.home.seoTitleEarly')),
+  ogDescription: () => (live.value ? t('mk.home.seoDescription') : t('mk.home.seoDescriptionEarly')),
 })
+useHead({ titleTemplate: '%s' }) // the homepage title is the full brand line
 
-const pains = [
-  { icon: Puzzle, color: '#FFB23F', key: 'scattered' },
-  { icon: MessagesSquare, color: '#FF6FAE', key: 'approvals' },
-  { icon: Layers, color: '#62C5F4', key: 'brands' },
-  { icon: EyeOff, color: '#A7E66B', key: 'visibility' },
+// Hero micro-copy: only statements that are true right now.
+const micro = computed(() => [t('mk.fee.draftFree'), ...(mk.applyFree.value ? [t('mk.fee.applyFree')] : []), t('mk.fee.noSub'), t('mk.fee.noCommission')])
+
+const marquee = computed(() => live.value
+  ? ['CampBoard', ...['applicants', 'review', 'calendar', 'budget'].map((k) => t(`mk.home.manage.tiles.${k}.t`)), 'Creator Workspace', 'Content Planner']
+  : [...tm<string[]>('mk.home.contentWs.labels'), 'Content Planner', 'CampBoard Early Access'])
+
+const problems = computed(() => tm<{ t: string; b: string }[]>('mk.home.problem.cards').map((c, i) => ({ ...c, icon: [Users, ClipboardList, Scale][i]!, color: ['#FF6FAE', '#FFB23F', '#62C5F4'][i]! })))
+const flowIcons = [Megaphone, ClipboardList, BadgeCheck, CalendarDays]
+const STEP_META = [
+  { icon: PenLine, color: '#6C4CF5', art: 'plan' }, { icon: Megaphone, color: '#FF6FAE', art: 'goal' },
+  { icon: UserCheck, color: '#FFB23F', art: 'team' }, { icon: ClipboardCheck, color: '#62C5F4', art: 'calendar' },
 ]
-const steps = [
-  { icon: Store, color: '#6C4CF5', key: 'brand', art: 'brand' },
-  { icon: Users, color: '#FF6FAE', key: 'team', art: 'team' },
-  { icon: PenLine, color: '#FFB23F', key: 'plan', art: 'plan' },
-  { icon: CalendarDays, color: '#62C5F4', key: 'calendar', art: 'calendar' },
-]
-const features = [
-  { icon: CalendarDays, key: 'calendar' }, { icon: ListChecks, key: 'workflow' }, { icon: UserCog, key: 'roles' },
-  { icon: History, key: 'activity' }, { icon: Images, key: 'images' }, { icon: Store, key: 'brands' }, { icon: FileDown, key: 'export' },
-]
-const faqs = computed(() => tm<{ q: string; a: string }[]>('landing.faq.items'))
-const openFaq = ref<number | null>(0)
-const ctaWords = computed(() => t('landing.final.title').split(' '))
-const marquee = computed(() => features.map((d) => t(`landing.features.items.${d.key}.title`)))
+const brandSteps = computed(() => tm<{ t: string; b: string }[]>('mk.home.how.brand').map((s, i) => ({ ...s, ...STEP_META[i]! })))
+const trust = computed(() => tm<{ t: string; b: string }[]>('mk.home.trust.points').map((p, i) => ({ ...p, icon: [ClipboardList, BadgeCheck, ShieldCheck, ThumbsUp][i]!, color: ['#6C4CF5', '#A7E66B', '#FF6FAE', '#FFB23F'][i]! })))
 const team = [{ i: 'P', c: 'from-pink to-sun' }, { i: 'K', c: 'from-brand-500 to-sky' }, { i: 'M', c: 'from-lime to-sky' }]
 
-// Fictional preview data for the hero mock-up (labelled as sample).
-const previewDays = Array.from({ length: 35 }, (_, i) => i - 1)
-const previewChips: Record<number, { c: string; w: string }[]> = {
-  2: [{ c: '#6C4CF5', w: '70%' }], 4: [{ c: '#FF6FAE', w: '85%' }, { c: '#62C5F4', w: '50%' }], 8: [{ c: '#FFB23F', w: '75%' }],
-  10: [{ c: '#A7E66B', w: '60%' }], 12: [{ c: '#6C4CF5', w: '90%' }], 15: [{ c: '#FF6FAE', w: '65%' }], 17: [{ c: '#62C5F4', w: '80%' }, { c: '#FFB23F', w: '55%' }],
-  19: [{ c: '#6C4CF5', w: '70%' }], 22: [{ c: '#A7E66B', w: '85%' }], 24: [{ c: '#FF6FAE', w: '60%' }], 26: [{ c: '#FFB23F', w: '75%' }], 29: [{ c: '#6C4CF5', w: '65%' }],
-}
-
-const curtain = useCurtain()
-const onHashClick = useSmoothHash()
-const root = ref<HTMLElement | null>(null)
-let ctx: gsap.Context | null = null
-let mm: gsap.MatchMedia | null = null
-
-function toggleFaq(i: number, e: MouseEvent) {
-  const panel = (e.currentTarget as HTMLElement).nextElementSibling as HTMLElement | null
-  const prev = openFaq.value
-  openFaq.value = prev === i ? null : i
-  if (!panel || prefersReducedMotion()) return
-  nextTick(() => {
-    if (openFaq.value === i) gsap.fromTo(panel, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: 0.45, ease: 'power3.out' })
-  })
-}
-
-onMounted(() => {
-  if (!root.value) return
-  ctx = gsap.context(() => {
-    // Hero underline doodle draws itself.
-    const underline = root.value!.querySelector<SVGPathElement>('[data-underline] path')
-    if (underline && !prefersReducedMotion()) {
-      const len = underline.getTotalLength()
-      gsap.set(underline, { strokeDasharray: len, strokeDashoffset: len })
-      afterCurtain(curtain, () => gsap.to(underline, { strokeDashoffset: 0, duration: 1.1, delay: 0.6, ease: 'power2.inOut' }))
-    }
-  }, root.value)
-
-  mm = gsap.matchMedia()
-  mm.add({ motion: '(prefers-reduced-motion: no-preference)', desktop: '(min-width: 1024px)' }, (c) => {
-    const { motion, desktop } = c.conditions as { motion: boolean; desktop: boolean }
-    if (!motion) return
-    const q = gsap.utils.selector(root.value)
-
-    // Product preview flattens and grows into place as you scroll (scrub).
-    gsap.fromTo(q('[data-preview]'), { rotateX: 18, scale: 0.88, y: 40 }, {
-      rotateX: 0, scale: 1, y: 0, ease: 'none',
-      scrollTrigger: { trigger: q('[data-preview-wrap]')[0], start: 'top 85%', end: 'top 15%', scrub: true },
-    })
-
-    // Marquee rows drift in opposite directions with scroll.
-    gsap.to(q('[data-marquee="a"]'), { xPercent: -30, ease: 'none', scrollTrigger: { trigger: q('[data-marquee-wrap]')[0], start: 'top bottom', end: 'bottom top', scrub: true } })
-    gsap.fromTo(q('[data-marquee="b"]'), { xPercent: -30 }, { xPercent: 0, ease: 'none', scrollTrigger: { trigger: q('[data-marquee-wrap]')[0], start: 'top bottom', end: 'bottom top', scrub: true } })
-
-    // Pain cards settle from tilted stickers into a tidy grid.
-    q('[data-pain]').forEach((el, i) => {
-      gsap.fromTo(el, { rotate: i % 2 ? 7 : -7, y: 90 + i * 25 }, {
-        rotate: 0, y: 0, ease: 'none',
-        scrollTrigger: { trigger: q('[data-pains]')[0], start: 'top 95%', end: 'top 35%', scrub: true },
-      })
-    })
-
-    // How it works: pinned horizontal track on desktop, line fill on mobile.
-    const track = q('[data-how-track]')[0] as HTMLElement | undefined
-    const pin = q('[data-how-pin]')[0] as HTMLElement | undefined
-    if (track && pin && desktop) {
-      const distance = () => Math.max(0, track.scrollWidth - window.innerWidth)
-      // Pin as soon as the track is centred below the 72px header (not when it hits the header),
-      // so the horizontal scroll kicks in while the section heading is still on screen.
-      const st = { trigger: pin, start: 'center center+=36', end: () => `+=${distance()}`, scrub: true, pin: true, anticipatePin: 1, invalidateOnRefresh: true }
-      gsap.to(track, { x: () => -distance(), ease: 'none', scrollTrigger: st })
-      gsap.fromTo(q('[data-how-progress]'), { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { ...st, pin: false } })
-    } else {
-      gsap.fromTo(q('[data-how-line]'), { scaleY: 0 }, { scaleY: 1, ease: 'none', transformOrigin: 'top', scrollTrigger: { trigger: track, start: 'top 70%', end: 'bottom 60%', scrub: true } })
-    }
-
-    // Features light up one by one while the sample card highlights the matching field.
-    const tl = gsap.timeline({ scrollTrigger: { trigger: q('[data-deliver]')[0], start: 'top 65%', end: 'bottom 70%', scrub: true } })
-    q('[data-deliver-item]').forEach((el, i) => {
-      tl.fromTo(el, { opacity: 0.28, x: 18 }, { opacity: 1, x: 0, duration: 1 }, i)
-      const field = q(`[data-field="${(el as HTMLElement).dataset.deliverItem}"]`)
-      if (field.length) tl.fromTo(field, { backgroundColor: 'rgba(108,76,245,0)' }, { backgroundColor: 'rgba(108,76,245,0.12)', duration: 0.5, yoyo: true, repeat: 1 }, i)
-    })
-
-    // Final CTA: words fill in as you scroll.
-    gsap.fromTo(q('[data-word]'), { opacity: 0.12, y: 20 }, { opacity: 1, y: 0, stagger: 0.25, ease: 'none', scrollTrigger: { trigger: q('[data-final]')[0], start: 'clamp(top 80%)', end: 'clamp(top 30%)', scrub: true } })
-  })
-  requestAnimationFrame(() => ScrollTrigger.refresh())
-})
-
-onBeforeUnmount(() => {
-  mm?.revert()
-  ctx?.revert()
-})
+const faq = computed(() => mk.faq(live.value
+  ? ['what', 'postFee', 'applyFee', 'needPlan', 'pay', 'verified', 'chat', 'credits', 'guarantee']
+  : ['what', 'early', 'needPlan', 'credits', 'guarantee']))
+onMounted(() => mk.track('landing_view', { location: 'home' }))
 </script>
 
 <template>
   <div ref="root">
-    <!-- HERO -->
+    <!-- ============================== HERO ============================== -->
     <section class="relative px-5 pb-10 pt-10 sm:px-8 sm:pt-16" data-parallax-root>
-      <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <Doodle v-parallax="{ y: -160, rotate: 40 }" variant="petal" class="absolute -left-16 top-24 size-56 text-pink/70 sm:size-72" />
-        <Doodle v-parallax="{ y: -90, rotate: -30 }" variant="petal" class="absolute right-[-4rem] top-8 size-64 text-sun/70 sm:size-80" />
-        <Doodle v-parallax="{ y: -220, rotate: 25 }" variant="petal" class="absolute bottom-10 left-[12%] size-36 text-sky/60" />
-        <Doodle v-parallax="{ y: -120, rotate: -45 }" variant="petal" class="absolute bottom-24 right-[18%] size-28 text-lime/70" />
-      </div>
+      <MarketingPetals name="hero" :count="4" big />
+
       <div class="mx-auto max-w-5xl text-center">
-        <!-- <span v-anim="{ from: 'pop' }" class="eyebrow"><Doodle variant="spark" class="size-3.5" />{{ t('landing.hero.eyebrow') }}</span> -->
-        <h1 class="mt-6 font-display text-[2.6rem] font-bold leading-[1.08] sm:text-6xl lg:text-7xl">
-          <span v-anim="1" class="block">{{ t('landing.hero.title1') }}</span>
-          <span v-anim="2" class="relative inline-block text-gradient">
-            {{ t('landing.hero.title2') }}
-            <Doodle data-underline variant="underline" class="absolute -bottom-3 left-0 h-4 w-full text-sun sm:-bottom-4" />
-          </span>
-        </h1>
-        <p v-anim="3" class="mx-auto mt-8 max-w-2xl text-lg text-muted sm:text-xl">{{ t('landing.hero.subtitle') }}</p>
-        <div v-anim="4" class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <NuxtLink to="/register" class="btn-primary btn-lg group">{{ t('landing.hero.cta') }}<ArrowRight class="size-5 transition group-hover:translate-x-1" /></NuxtLink>
-          <NuxtLink to="/#how" class="btn-secondary btn-lg" @click.capture="onHashClick($event, '/#how')">{{ t('landing.hero.secondary') }}</NuxtLink>
-        </div>
-        <p v-anim="5" class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-muted">
-          <span v-for="k in ['free', 'team', 'noCard']" :key="k" class="inline-flex items-center gap-1.5"><Check class="size-4 text-success" />{{ t(`landing.hero.points.${k}`) }}</span>
-        </p>
+        <template v-if="live">
+          <h1 class="font-display text-[2.6rem] font-bold leading-[1.08] sm:text-6xl lg:text-7xl">
+            <span v-anim="1" class="block"><MarketingPhrases :text="t('mk.home.hero.title1')" /></span>
+            <span v-anim="2" class="relative inline-block text-gradient">
+              {{ t('mk.home.hero.title2') }}
+              <Doodle data-underline variant="underline" class="absolute -bottom-3 left-0 h-4 w-full text-sun sm:-bottom-4" />
+            </span>
+            <span v-anim="3" class="mt-2 block sm:mt-3"><MarketingPhrases :text="t('mk.home.hero.title3')" /></span>
+          </h1>
+          <p v-anim="4" class="mx-auto mt-8 max-w-2xl text-lg text-muted sm:text-xl">{{ t('mk.home.hero.sub') }}</p>
+          <div v-anim="5" class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <NuxtLink :to="mk.cta.value.brand" class="btn-primary btn-lg group" @click="mk.track('audience_cta_clicked', { audience: 'brand', location: 'hero' })">
+              {{ t('mk.cta.startCampaign') }}<ArrowRight class="size-5 transition group-hover:translate-x-1" />
+            </NuxtLink>
+            <NuxtLink :to="mk.cta.value.creator" class="btn-secondary btn-lg" @click="mk.track('audience_cta_clicked', { audience: 'creator', location: 'hero' })">
+              <UserRound class="size-5" />{{ t('mk.cta.imCreator') }}
+            </NuxtLink>
+          </div>
+          <p v-anim="6" class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-muted">
+            <span v-for="m in micro" :key="m" class="inline-flex items-center gap-1.5"><Check class="size-4 text-success" />{{ m }}</span>
+          </p>
+          <p v-if="mk.publishFee.value && !mk.publishFee.value.free" v-anim="7" class="mt-2 text-xs text-muted">
+            {{ t('mk.fee.publish', { credits: mk.publishFee.value.credits }) }}<template v-if="mk.publishFee.value.baht">, {{ t('mk.fee.approx', { baht: mk.publishFee.value.baht }) }}</template>
+          </p>
+        </template>
+
+        <template v-else>
+          <span v-anim="{ from: 'pop' }" class="eyebrow">{{ t('mk.home.early.eyebrow') }}</span>
+          <h1 v-anim="1" class="relative mt-6 text-balance font-display text-[2.4rem] font-bold leading-[1.1] sm:text-6xl">
+            <MarketingPhrases :text="t('mk.home.early.title')" />
+          </h1>
+          <Doodle data-underline variant="underline" class="mx-auto mt-2 h-4 w-48 text-sun sm:w-72" />
+          <p v-anim="2" class="mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl">{{ t('mk.home.early.sub') }}</p>
+          <div v-anim="3" class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <NuxtLink :to="mk.cta.value.brand" class="btn-primary btn-lg group" @click="mk.track('audience_cta_clicked', { audience: 'brand', location: 'hero' })">
+              {{ t('mk.cta.earlyBrand') }}<ArrowRight class="size-5 transition group-hover:translate-x-1" />
+            </NuxtLink>
+            <NuxtLink :to="mk.cta.value.creator" class="btn-secondary btn-lg" @click="mk.track('audience_cta_clicked', { audience: 'creator', location: 'hero' })">{{ t('mk.cta.earlyCreator') }}</NuxtLink>
+          </div>
+          <NuxtLink v-anim="4" to="/content-planner" class="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">{{ t('mk.cta.tryPlanner') }}<ChevronRight class="size-4" /></NuxtLink>
+          <p v-anim="5" class="mx-auto mt-3 max-w-xl text-xs text-muted">{{ t('mk.home.early.note') }}</p>
+        </template>
       </div>
 
-      <!-- Product preview (sample data) -->
-      <div data-preview-wrap class="relative mx-auto mt-14 max-w-6xl [perspective:1400px]">
-        <div data-preview class="relative rounded-[2rem] border border-line bg-surface p-3 shadow-[0_40px_120px_-40px_rgba(108,76,245,0.55)] sm:p-4 [transform-style:preserve-3d]">
-          <div class="flex items-center gap-2 px-2 pb-3">
+      <!-- Product preview (sample) — tilts flat as you scroll -->
+      <!-- data-load-stage: builds up on page load (frame → cards → rows → bars → floating cards), see useScrollScenes. -->
+      <div data-preview-wrap data-load-stage class="relative mx-auto mt-14 max-w-6xl [perspective:1400px]">
+        <div data-load="frame" class="[transform-style:preserve-3d]">
+        <div data-preview class="relative rounded-[2rem] border border-line bg-surface p-3 shadow-[0_40px_120px_-40px_rgba(108,76,245,0.55)] sm:p-5 [transform-style:preserve-3d]">
+          <div class="flex items-center gap-2 px-2 pb-4">
             <span class="size-3 rounded-full bg-pink" /><span class="size-3 rounded-full bg-sun" /><span class="size-3 rounded-full bg-lime" />
-            <span class="ml-3 rounded-full bg-sun/20 px-3 py-1 text-[0.6875rem] font-bold text-amber-700 dark:text-sun">{{ t('landing.preview.sample') }}</span>
+            <span class="ml-3 rounded-full bg-sun/20 px-3 py-1 text-[0.6875rem] font-bold text-amber-700 dark:text-sun">{{ t('mk.demo') }}</span>
           </div>
-          <div class="grid gap-4 lg:grid-cols-[1fr_320px]">
-            <div class="rounded-3xl bg-surface-2 p-4">
-              <div class="mb-3 flex items-center justify-between">
-                <p class="font-display text-lg font-bold">{{ t('landing.preview.month') }}</p>
-                <div class="flex gap-1.5"><span class="chip bg-brand-500/10 text-brand-600 dark:text-brand-300">{{ t('calendar.month') }}</span><span class="chip bg-surface text-muted">{{ t('calendar.list') }}</span></div>
-              </div>
-              <div class="grid grid-cols-7 gap-1.5 text-[0.625rem] sm:text-xs">
-                <div v-for="d in previewDays" :key="d" class="aspect-[1/0.9] rounded-xl bg-surface p-1.5" :class="d < 1 || d > 31 ? 'opacity-40' : ''">
-                  <span class="font-semibold text-muted">{{ d < 1 ? 30 + d : d > 31 ? d - 31 : d }}</span>
-                  <div class="mt-1 space-y-1">
-                    <span v-for="(c, i) in previewChips[d] ?? []" :key="i" class="block h-1.5 rounded-full sm:h-2" :style="{ background: c.c, width: c.w }" />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="rounded-3xl border border-line bg-surface p-4">
-              <div class="flex items-center gap-2"><UiPlatformBadge platform="instagram" /><span class="chip bg-pink/15 text-pink">Education</span><span data-field="workflow" class="ml-auto rounded-xl p-1"><UiStatusBadge status="approved" small /></span></div>
-              <p class="mt-3 font-display text-lg font-bold leading-snug">{{ t('landing.preview.title') }}</p>
-              <dl class="mt-3 space-y-2 text-sm">
-                <div data-field="hook" class="rounded-xl p-2 transition"><dt class="text-[0.6875rem] font-bold uppercase tracking-wider text-muted">Hook</dt><dd>{{ t('landing.preview.hook') }}</dd></div>
-                <div data-field="caption" class="rounded-xl p-2 transition"><dt class="text-[0.6875rem] font-bold uppercase tracking-wider text-muted">Caption</dt><dd class="line-clamp-2">{{ t('landing.preview.caption') }}</dd></div>
-                <div data-field="cta" class="rounded-xl p-2 transition"><dt class="text-[0.6875rem] font-bold uppercase tracking-wider text-muted">CTA</dt><dd>{{ t('landing.preview.cta') }}</dd></div>
-              </dl>
-              <div data-field="images" class="mt-1 flex gap-1.5 rounded-xl p-2">
-                <span v-for="c in ['#FFB23F', '#FF6FAE', '#62C5F4']" :key="c" class="size-10 rounded-lg" :style="{ background: `linear-gradient(135deg, ${c}, ${c}66)` }" />
-              </div>
-              <p data-field="activity" class="mt-1 flex items-center gap-2 rounded-xl p-2 text-xs text-muted">
-                <span class="grid size-6 place-items-center rounded-full bg-gradient-to-br from-pink to-sun text-[0.625rem] font-bold text-white">P</span>{{ t('landing.preview.approvedBy') }}
-              </p>
+          <div class="mx-auto max-w-4xl">
+            <MarketingCampaignMock v-if="live" framed />
+            <MarketingPlannerMock v-else />
+          </div>
+        </div>
+        </div>
+        <template v-if="live">
+          <div v-parallax="-70" class="absolute -left-4 top-1/3 hidden rotate-[-6deg] md:block">
+            <div data-load="float" class="rounded-2xl border border-line bg-surface px-4 py-3 shadow-pop">
+              <p class="text-xs text-muted">{{ t('mk.home.mock.floatStatus') }}</p>
+              <p class="font-display text-xl font-bold text-brand-500">{{ t('mk.home.mock.floatStatusValue') }}</p>
             </div>
           </div>
-        </div>
-        <div v-parallax="-70" class="absolute -left-4 top-1/3 hidden rotate-[-6deg] rounded-2xl border border-line bg-surface px-4 py-3 shadow-pop md:block">
-          <p class="text-xs text-muted">{{ t('landing.preview.floatA') }}</p>
-          <p class="font-display text-xl font-bold text-brand-500">30 / 30 ✓</p>
-        </div>
-        <div v-parallax="-130" class="absolute -right-3 bottom-10 hidden rotate-[5deg] rounded-2xl bg-ink px-4 py-3 text-white shadow-pop md:block">
-          <p class="text-xs text-white/70">{{ t('landing.preview.floatB') }}</p>
-          <div class="mt-1 flex items-center">
-            <span v-for="(m, i) in team" :key="m.i" class="grid size-8 place-items-center rounded-full bg-gradient-to-br font-display text-xs font-bold text-white ring-2 ring-ink" :class="[m.c, i ? '-ml-2' : '']">{{ m.i }}</span>
-            <span class="ml-2 font-display text-lg font-bold">+{{ seats - team.length }}</span>
+          <div v-parallax="-130" class="absolute -right-3 bottom-10 hidden rotate-[5deg] md:block">
+            <div data-load="float" class="rounded-2xl bg-ink px-4 py-3 text-white shadow-pop">
+              <p class="text-xs text-white/70">{{ t('mk.home.mock.floatTeam') }}</p>
+              <div class="mt-1 flex items-center">
+                <span v-for="(m, i) in team" :key="m.i" data-load="pop" class="grid size-8 place-items-center rounded-full bg-gradient-to-br font-display text-xs font-bold text-white ring-2 ring-ink" :class="[m.c, i ? '-ml-2' : '']">{{ m.i }}</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </template>
       </div>
     </section>
 
-    <!-- MARQUEE -->
-    <section data-marquee-wrap class="relative my-16 -rotate-2 overflow-hidden border-y border-line bg-brand-500 py-4 text-white" aria-hidden="true">
-      <div data-marquee="a" class="flex w-max gap-8 whitespace-nowrap font-display text-2xl font-bold sm:text-3xl">
-        <span v-for="n in 3" :key="n" class="flex gap-8"><span v-for="m in marquee" :key="m" class="flex items-center gap-8">{{ m }}<Doodle variant="spark" class="size-5 text-sun" /></span></span>
-      </div>
-      <div data-marquee="b" class="mt-3 flex w-max gap-8 whitespace-nowrap font-display text-2xl font-bold text-white/45 sm:text-3xl">
-        <span v-for="n in 3" :key="n" class="flex gap-8"><span v-for="m in marquee" :key="m" class="flex items-center gap-8">{{ m }}<Doodle variant="spark" class="size-5 text-pink" /></span></span>
-      </div>
-    </section>
+    <!-- ============================== MARQUEE ============================== -->
+    <MarketingMarquee :words="marquee" />
 
-    <!-- PAIN POINTS -->
-    <section class="mx-auto max-w-7xl px-5 py-16 sm:px-8">
-      <div class="max-w-2xl">
-        <span v-anim class="eyebrow">{{ t('landing.pains.eyebrow') }}</span>
-        <h2 v-anim="1" class="section-title mt-4">{{ t('landing.pains.title') }}</h2>
-      </div>
-      <div data-pains class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <article v-for="p in pains" :key="p.key" data-pain class="card card-pad relative overflow-hidden">
-          <span class="absolute -right-6 -top-6 size-24 rounded-full opacity-30" :style="{ background: p.color }" />
-          <span class="relative grid size-12 place-items-center rounded-2xl" :style="{ background: `${p.color}26`, color: p.color }"><component :is="p.icon" class="size-6" /></span>
-          <h3 class="relative mt-4 text-xl font-bold">{{ t(`landing.pains.items.${p.key}.title`) }}</h3>
-          <p class="relative mt-2 text-sm text-muted">{{ t(`landing.pains.items.${p.key}.body`) }}</p>
-        </article>
-      </div>
-    </section>
+    <template v-if="live">
+      <!-- ============================== PROBLEM → VALUE (sticker cards) ============================== -->
+      <section class="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+        <MarketingSectionHead :eyebrow="t('mk.home.problem.eyebrow')" :title="t('mk.home.problem.title')" :sub="t('mk.home.problem.sub')" />
+        <div class="mt-10"><MarketingStickers :items="problems" /></div>
+        <!-- Manual flow: you post, creators apply on CampBoard. Plain labels, no partner logos. -->
+        <ol v-anim class="mt-8 grid gap-2 rounded-3xl border border-dashed border-line p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
+          <li v-for="(f, i) in tm<string[]>('mk.home.problem.flow')" :key="f" class="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3 text-sm font-semibold">
+            <component :is="flowIcons[i]" class="size-4 shrink-0 text-brand-500" /><span class="min-w-0 flex-1"><MarketingPhrases :text="f" /></span>
+            <ChevronRight v-if="i < 3" class="size-4 shrink-0 text-muted max-sm:rotate-90" aria-hidden="true" />
+          </li>
+        </ol>
+        <p v-anim class="mt-3 text-xs text-muted">{{ t('mk.home.problem.flowNote') }}</p>
+      </section>
 
-    <!-- HOW IT WORKS -->
-    <section id="how" class="scroll-mt-24 py-16">
-      <div class="mx-auto max-w-7xl px-5 sm:px-8">
-        <span v-anim class="eyebrow">{{ t('landing.how.eyebrow') }}</span>
-        <h2 v-anim="1" class="section-title mt-4 max-w-3xl">{{ t('landing.how.title') }}</h2>
-      </div>
-      <div data-how-pin class="relative mt-8 overflow-hidden lg:h-[calc(100dvh-72px)] lg:max-h-[580px]">
-        <div data-how-track class="relative flex flex-col gap-5 px-5 sm:px-8 lg:h-full lg:w-max lg:flex-row lg:items-center lg:gap-8 lg:px-[max(2rem,calc((100vw-80rem)/2+2rem))]">
-          <span data-how-line class="absolute bottom-8 left-[2.6rem] top-8 w-1 origin-top rounded-full bg-gradient-to-b from-brand-500 via-pink to-sun sm:left-[3.35rem] lg:hidden" />
-          <article v-for="(s, i) in steps" :key="s.key" class="card relative ml-10 flex flex-col p-6 sm:ml-12 lg:ml-0 lg:h-[30rem] lg:w-[28rem] lg:p-7">
-            <div class="flex items-center gap-3">
-              <span class="absolute -left-[3.05rem] top-6 grid size-9 place-items-center rounded-full font-display font-bold text-white ring-4 ring-bg sm:-left-[3.4rem] lg:static lg:size-12 lg:text-xl" :style="{ background: s.color }">{{ i + 1 }}</span>
-              <span class="grid size-12 place-items-center rounded-2xl" :style="{ background: `${s.color}22`, color: s.color }"><component :is="s.icon" class="size-6" /></span>
+      <!-- ============================== TWO PATHS ============================== -->
+      <section class="relative mx-auto max-w-7xl px-5 py-16 sm:px-8" data-parallax-root>
+        <MarketingSectionHead :eyebrow="t('mk.home.paths.eyebrow')" :title="t('mk.home.paths.title')" center />
+        <div class="mt-10 grid gap-5 lg:grid-cols-2">
+          <article v-anim="{ from: 'left' }" class="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-brand-500 to-brand-700 p-7 text-white sm:p-10">
+            <Doodle v-parallax="{ y: -60, rotate: 40 }" variant="petal" class="pointer-events-none absolute -right-12 -top-12 size-48 text-white/10" />
+            <span class="chip bg-white/15 text-white"><Store class="size-3.5" />{{ t('mk.home.paths.brand.tag') }}</span>
+            <h3 class="mt-4 font-display text-2xl font-bold sm:text-3xl"><MarketingPhrases :text="t('mk.home.paths.brand.title')" /></h3>
+            <ul class="mt-5 space-y-2.5">
+              <li v-for="p in tm<string[]>('mk.home.paths.brand.points')" :key="p" class="flex items-start gap-2.5"><Check class="mt-1 size-4 shrink-0 text-sun" />{{ p }}</li>
+            </ul>
+            <div class="mt-8 flex flex-wrap gap-3">
+              <NuxtLink :to="mk.cta.value.brand" class="btn btn-lg bg-white font-bold text-brand-600 hover:-translate-y-0.5 hover:bg-white/90" @click="mk.track('audience_cta_clicked', { audience: 'brand', location: 'paths' })">{{ t('mk.cta.startCampaign') }}<ArrowRight class="size-5" /></NuxtLink>
+              <NuxtLink to="/brands" class="btn btn-lg text-white hover:bg-white/10">{{ t('mk.cta.learnMore') }}</NuxtLink>
             </div>
-            <div class="mt-5 grid h-40 place-items-center overflow-hidden rounded-2xl p-4 lg:h-48" :style="{ background: `color-mix(in srgb, ${s.color} 12%, white)` }">
-              <img :src="`/illustrations/how-${s.art}.svg`" alt="" aria-hidden="true" loading="lazy" decoding="async" class="h-full w-auto max-w-full object-contain">
-            </div>
-            <h3 class="mt-5 text-2xl font-bold lg:text-3xl">{{ t(`landing.how.steps.${s.key}.title`) }}</h3>
-            <p class="mt-2 text-muted lg:text-lg">{{ t(`landing.how.steps.${s.key}.body`) }}</p>
           </article>
-          <article class="ml-10 flex flex-col justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-pink p-8 text-white sm:ml-12 lg:ml-0 lg:h-[30rem] lg:w-[26rem]">
-            <div class="grid h-40 place-items-center rounded-2xl bg-white/90 p-4 lg:h-48">
-              <img src="/illustrations/how-done.svg" alt="" aria-hidden="true" loading="lazy" decoding="async" class="h-full w-auto max-w-full object-contain">
+          <article v-anim="{ from: 'right' }" class="card relative overflow-hidden rounded-[2rem] p-7 sm:p-10">
+            <Doodle v-parallax="{ y: -60, rotate: -40 }" variant="petal" class="pointer-events-none absolute -right-12 -top-12 size-48 text-pink/15" />
+            <span class="chip bg-pink/15 text-pink"><UserRound class="size-3.5" />{{ t('mk.home.paths.creator.tag') }}</span>
+            <h3 class="mt-4 font-display text-2xl font-bold sm:text-3xl"><MarketingPhrases :text="t('mk.home.paths.creator.title')" /></h3>
+            <ul class="mt-5 space-y-2.5">
+              <li v-for="p in tm<string[]>('mk.home.paths.creator.points')" :key="p" class="flex items-start gap-2.5"><Check class="mt-1 size-4 shrink-0 text-success" />{{ p }}</li>
+            </ul>
+            <p class="mt-4 text-sm text-muted">{{ t('mk.home.paths.creator.note') }}</p>
+            <div class="mt-8 flex flex-wrap gap-3">
+              <NuxtLink :to="mk.cta.value.creator" class="btn-primary btn-lg" @click="mk.track('audience_cta_clicked', { audience: 'creator', location: 'paths' })">{{ t('mk.cta.becomeCreator') }}<ArrowRight class="size-5" /></NuxtLink>
+              <NuxtLink to="/creators" class="btn-ghost btn-lg">{{ t('mk.cta.learnMore') }}</NuxtLink>
             </div>
-            <p class="mt-6 flex items-start gap-3 font-display text-3xl font-bold"><Doodle variant="spark" class="mt-1 size-8 shrink-0 text-sun" />{{ t('landing.how.done') }}</p>
-            <NuxtLink to="/register" class="mt-6 inline-flex w-fit items-center gap-2 rounded-2xl bg-white px-5 py-3 font-bold text-brand-600">{{ t('landing.hero.cta') }}<ArrowRight class="size-4" /></NuxtLink>
           </article>
         </div>
-        <div class="absolute inset-x-0 bottom-4 hidden px-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:block">
-          <div class="h-1.5 overflow-hidden rounded-full bg-line"><div data-how-progress class="h-full origin-left rounded-full bg-gradient-to-r from-brand-500 via-pink to-sun" /></div>
+      </section>
+
+      <!-- ============================== HOW IT WORKS (pinned horizontal track) ============================== -->
+      <MarketingHowTrack id="how" :eyebrow="t('mk.home.how.eyebrow')" :title="t('mk.home.how.title')" :steps="brandSteps">
+        <template #end>
+          <div class="grid h-40 place-items-center rounded-2xl bg-white/90 p-4 lg:h-48">
+            <img src="/illustrations/how-done.svg" alt="" aria-hidden="true" loading="lazy" decoding="async" class="h-full w-auto max-w-full object-contain">
+          </div>
+          <p class="mt-6 flex items-start gap-3 font-display text-2xl font-bold lg:text-3xl">{{ t('mk.home.how.done') }}</p>
+          <div class="mt-6 flex flex-wrap gap-2">
+            <NuxtLink :to="mk.cta.value.brand" class="inline-flex w-fit items-center gap-2 rounded-2xl bg-white px-5 py-3 font-bold text-brand-600">{{ t('mk.cta.startCampaign') }}<ArrowRight class="size-4" /></NuxtLink>
+            <NuxtLink to="/creators" class="inline-flex w-fit items-center gap-1 rounded-2xl px-3 py-3 text-sm font-bold text-white hover:bg-white/10">{{ t('mk.home.how.creatorLink') }}<ChevronRight class="size-4" /></NuxtLink>
+          </div>
+        </template>
+      </MarketingHowTrack>
+      <p v-anim class="mx-auto -mt-4 flex max-w-7xl items-start gap-2 px-5 text-sm text-muted sm:px-8"><Scale class="mt-0.5 size-4 shrink-0 text-brand-500" />{{ t('mk.pay') }}</p>
+
+      <!-- ============================== DISCOVERY (members only) ============================== -->
+      <MarketingDiscover />
+
+      <MarketingStatement :text="t('mk.statement.home')" />
+
+      <!-- ============================== MANAGEMENT: features light up against the sample table ============================== -->
+      <MarketingManageShowcase />
+
+      <!-- ============================== CREATOR WORKSPACE ============================== -->
+      <section class="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-2" data-parallax-root>
+        <MarketingPetals name="creator-ws" :count="2" />
+        <MarketingSectionHead :eyebrow="t('mk.home.creatorWs.eyebrow')" :title="t('mk.home.creatorWs.title')" :sub="t('mk.home.creatorWs.body')">
+          <NuxtLink v-anim="3" :to="mk.cta.value.creator" class="btn-primary btn-lg mt-7" @click="mk.track('audience_cta_clicked', { audience: 'creator', location: 'creator_workspace' })">{{ t('mk.cta.creatorWorkspace') }}<ArrowRight class="size-5" /></NuxtLink>
+        </MarketingSectionHead>
+        <div data-preview-wrap class="[perspective:1400px]">
+          <div data-preview class="[transform-style:preserve-3d]"><MarketingEarningsMock /></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============================== CONTENT WORKSPACE (live product in both modes) ============================== -->
+    <section class="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-2" data-parallax-root>
+      <MarketingPetals name="content-ws" :count="2" />
+      <div data-preview-wrap class="order-last [perspective:1400px] lg:order-first">
+        <div data-preview class="[transform-style:preserve-3d]"><MarketingPlannerMock /></div>
+      </div>
+      <MarketingSectionHead :eyebrow="t('mk.home.contentWs.eyebrow')" :title="t('mk.home.contentWs.title')" :sub="t('mk.home.contentWs.body')">
+        <ul v-anim="3" class="mt-5 flex flex-wrap gap-2">
+          <li v-for="l in tm<string[]>('mk.home.contentWs.labels')" :key="l" class="chip border border-line bg-surface px-3 py-1.5 text-fg">{{ l }}</li>
+        </ul>
+        <p v-anim="4" class="mt-3 text-xs text-muted">{{ t('mk.home.contentWs.teamNote') }}</p>
+        <div v-anim="5" class="mt-7 flex flex-wrap gap-3">
+          <NuxtLink :to="mk.cta.value.planner" class="btn-primary btn-lg" @click="mk.track('audience_cta_clicked', { audience: 'planner', location: 'content_workspace' })">{{ t('mk.cta.planFree') }}<ArrowRight class="size-5" /></NuxtLink>
+          <NuxtLink to="/content-planner" class="btn-ghost btn-lg">{{ t('mk.cta.learnMore') }}</NuxtLink>
+        </div>
+      </MarketingSectionHead>
+    </section>
+
+    <!-- ============================== REWARDS (only when the Rewards Center is on) ============================== -->
+    <section v-if="mk.features.rewards" class="mx-auto max-w-7xl px-5 py-16 sm:px-8" data-parallax-root>
+      <div v-anim class="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-sun/25 via-pink/15 to-brand-500/15 p-7 sm:p-12">
+        <Doodle v-parallax="{ y: -90, rotate: -35 }" variant="petal" class="pointer-events-none absolute -bottom-16 -left-10 size-44 text-pink/25" />
+        <div class="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
+          <MarketingSectionHead :eyebrow="t('mk.home.rewards.eyebrow')" :title="t('mk.home.rewards.title')" :sub="t('mk.home.rewards.body')">
+            <p v-if="mk.features.referrals" v-anim="3" class="mt-4 flex items-start gap-2 text-sm font-semibold"><Users class="mt-0.5 size-4 shrink-0 text-brand-500" />{{ t('mk.home.rewards.referral') }}</p>
+            <NuxtLink v-anim="4" :to="mk.cta.value.rewards" class="btn-primary btn-lg mt-7">{{ t('mk.cta.rewards') }}<Gift class="size-5" /></NuxtLink>
+          </MarketingSectionHead>
+          <p class="rounded-3xl bg-surface/80 p-5 text-sm text-muted backdrop-blur">{{ t('mk.home.rewards.terms') }}</p>
         </div>
       </div>
     </section>
 
-    <!-- FEATURES (team) -->
-    <section id="features" data-deliver class="mx-auto grid max-w-7xl scroll-mt-24 items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2">
-      <div class="lg:sticky lg:top-28">
-        <span v-anim class="eyebrow"><Users class="size-3.5" />{{ t('landing.features.eyebrow') }}</span>
-        <h2 v-anim="1" class="section-title mt-4">{{ t('landing.features.title') }}</h2>
-        <p v-anim="2" class="mt-4 text-lg text-muted">{{ t('landing.features.body') }}</p>
-      </div>
-      <ul class="space-y-3">
-        <li v-for="d in features" :key="d.key" :data-deliver-item="d.key" class="card flex items-start gap-4 p-4 sm:p-5">
-          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-500"><component :is="d.icon" class="size-5" /></span>
-          <div>
-            <p class="font-display text-lg font-bold">{{ t(`landing.features.items.${d.key}.title`) }}</p>
-            <p class="text-sm text-muted">{{ t(`landing.features.items.${d.key}.body`) }}</p>
-          </div>
-        </li>
-      </ul>
-    </section>
-
-    <!-- PRICING: Solo / Team / Studio (pricing.md) -->
+    <!-- ============================== PRICING PREVIEW (campaign fee first, plans second) ============================== -->
     <section id="pricing" class="mx-auto max-w-7xl scroll-mt-24 px-5 py-16 sm:px-8">
-      <div class="mx-auto max-w-2xl text-center">
-        <span v-anim class="eyebrow">{{ t('landing.plans.eyebrow') }}</span>
-        <h2 v-anim="1" class="section-title mt-4">{{ t('landing.plans.title') }}</h2>
-        <p v-anim="2" class="mt-4 text-lg text-muted">{{ t('landing.plans.subtitle') }}</p>
-      </div>
-      <div class="mt-12"><BillingPlanCards /></div>
-      <div v-anim class="mt-8 text-center">
-        <NuxtLink to="/pricing" class="btn-secondary">{{ t('landing.plans.details') }}<ArrowRight class="size-4" /></NuxtLink>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section id="faq" class="mx-auto max-w-3xl scroll-mt-24 px-5 py-16 sm:px-8">
-      <h2 v-anim class="section-title text-center">{{ t('landing.faq.title') }}</h2>
-      <div class="mt-10 space-y-3">
-        <div v-for="(f, i) in faqs" :key="i" v-anim="i" class="card overflow-hidden">
-          <button type="button" class="flex w-full items-center gap-4 px-5 py-4 text-left font-display text-lg font-semibold" :aria-expanded="openFaq === i" @click="toggleFaq(i, $event)">
-            <span class="flex-1">{{ f.q }}</span>
-            <ChevronDown class="size-5 shrink-0 text-muted transition-transform duration-300" :class="openFaq === i ? 'rotate-180 text-brand-500' : ''" />
-          </button>
-          <div v-show="openFaq === i" class="overflow-hidden">
-            <p class="px-5 pb-5 text-muted">{{ f.a }}</p>
-          </div>
+      <template v-if="live">
+        <div class="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
+          <MarketingSectionHead :eyebrow="t('mk.home.pricing.eyebrow')" :title="t('mk.home.pricing.title')" :sub="t('mk.home.pricing.body')">
+            <NuxtLink v-anim="3" to="/pricing" class="btn-secondary btn-lg mt-7" @click="mk.track('pricing_viewed', { location: 'home' })">{{ t('mk.cta.seePricing') }}<ArrowRight class="size-5" /></NuxtLink>
+          </MarketingSectionHead>
+          <div v-anim="{ from: 'right' }"><MarketingFeeCard /></div>
         </div>
-      </div>
+        <div class="mx-auto mt-20 max-w-2xl text-center">
+          <h3 v-anim class="section-title text-3xl sm:text-4xl"><MarketingPhrases :text="t('mk.home.pricing.plansTitle')" /></h3>
+          <p v-anim="1" class="mt-3 text-muted">{{ t('mk.home.pricing.plansBody') }}</p>
+        </div>
+      </template>
+      <MarketingSectionHead v-else :eyebrow="t('mk.home.pricing.eyebrow')" :title="t('mk.pricing.plans.title')" :sub="t('mk.home.pricing.plansBody')" center />
+      <div class="mt-12"><BillingPlanCards /></div>
     </section>
 
-    <!-- FINAL CTA -->
-    <section data-final class="relative mx-auto max-w-6xl px-5 py-20 text-center sm:px-8">
-      <p class="font-display text-5xl font-bold leading-tight sm:text-7xl">
-        <span v-for="(w, i) in ctaWords" :key="i" data-word class="inline-block pr-[0.25em]" :class="i >= 2 ? 'text-brand-500' : ''">{{ w }}</span>
-      </p>
-      <p v-anim class="mx-auto mt-6 max-w-xl text-lg text-muted">{{ t('landing.final.body') }}</p>
-      <NuxtLink v-anim="1" to="/register" class="btn-primary btn-lg mt-8">{{ t('landing.hero.cta') }}<ArrowRight class="size-5" /></NuxtLink>
+    <!-- ============================== TRUST (sticker cards) ============================== -->
+    <section v-if="live" class="mx-auto max-w-7xl px-5 py-16 sm:px-8">
+      <MarketingSectionHead :eyebrow="t('mk.home.trust.eyebrow')" :title="t('mk.home.trust.title')" :sub="t('mk.home.trust.body')" />
+      <div class="mt-10"><MarketingStickers :items="trust" :cols="4" /></div>
     </section>
+
+    <MarketingFaq :items="faq" />
+    <MarketingFinalCta />
   </div>
 </template>

@@ -15,7 +15,7 @@ const rw: typeof rwTh = {
     CREDIT: '{n} reward credits', SUBSCRIPTION_TRIAL: '{plan} plan free for {n} days', couponPercent: '{n}% off', couponFixed: '{amount} off', maxDiscount: 'Up to {amount} off',
     firstOnly: 'First purchase only', activateWithin: 'Activate within {n} days of claiming', BADGE: 'Badge', CAMPAIGN_CAPACITY: 'More creator slots',
   },
-  sku: { campaign_publish: 'Publishing on CampBoard', ai_generation: 'AI content', 'plan:team': 'Team plan', 'plan:studio': 'Studio plan', renewal: 'Renewals', credits: 'Credit top-ups', brand_addon: 'Extra brands', storage_addon: 'Extra storage' },
+  sku: { campaign_publish: 'Publishing on CampBoard', ai_generation: 'AI content', plan: '{plan} plan', 'plan:team': 'Team plan', 'plan:studio': 'Studio plan', renewal: 'Renewals', credits: 'Credit top-ups', brand_addon: 'Extra brands', storage_addon: 'Extra storage' },
   req: {
     open: 'Open to everyone', email_verified: 'Email verified', account_created_after_start: 'Signed up after the event started', account_age_max_days: 'Account no older than {days} days',
     plan_is_solo: 'On the Solo plan', has_fulfilled_purchase: 'A completed purchase of at least {amount}', creator_identity_verified: 'Creator identity verified', brand_verified: 'A verified brand',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Building2, Sparkles, Store } from '@lucide/vue'
+import { Building2, Store, UserRound } from '@lucide/vue'
 import { ACCOUNT_TYPES, type AccountType } from '~/types/campboard'
 
 // Asked once, never forced (spec §2.1). Skipping keeps the current dashboard as is.
@@ -7,7 +7,7 @@ const { t } = useLocale()
 const cb = useCampboard()
 const notify = useNotify()
 onMounted(() => cb.load())
-const ICONS = { brand: Store, agency: Building2, creator: Sparkles } as const
+const ICONS = { brand: Store, agency: Building2, creator: UserRound } as const
 const picked = ref<AccountType[]>(['brand'])
 const busy = ref(false)
 const open = computed(() => cb.needsOnboarding.value)

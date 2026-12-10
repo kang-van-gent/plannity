@@ -102,3 +102,19 @@ export interface AuditRow { id: string; actorUserId: string; staffRole: string |
 
 export interface StaffRow { id: string; userId: number; name: string; emailMasked: string | null; avatarUrl: string | null; roleKey: StaffRole; status: 'ACTIVE' | 'REVOKED'; mfa: boolean; provisionedBy: string | null; version: number; createdAt: string; revokedAt: string | null }
 
+
+/** A plan tier as staff see it in /admin/pricing (all statuses), with how many accounts it touches. */
+export interface AdminPlanTier {
+  id: string; key: string; base: boolean; version: number; sortOrder: number; status: 'active' | 'hidden' | 'archived'; highlight: boolean
+  monthlySatang: number; discountSatang: number | null; discountEndsAt: string | null; includedBrands: number | null; maxMembers: number; collaboration: boolean; storageMb: number | null
+  nameTh: string; nameEn: string; taglineTh: string; taglineEn: string; ctaTh: string; ctaEn: string; featuresTh: string[]; featuresEn: string[]
+  usage: { running: number; subscriptions: number; orders: number; pendingOrders: number }
+}
+export interface AdminPricingSettings { additionalBrandMonthlySatang: number; aiContentCreditSatang: number; aiBriefCreditSatang: number; version: number }
+export interface AdminPricing {
+  plans: AdminPlanTier[]
+  settings: AdminPricingSettings | null
+  limits: { maxTiers: number; maxListed: number; maxFeatures: number; featureLength: number; minPaidSatang: number; maxSortOrder: number }
+  basePlan: string
+  source: 'database' | 'defaults' | 'test'
+}

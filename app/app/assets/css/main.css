@@ -130,6 +130,10 @@ html.anim-fallback .landing-intro { display: none; }
 .js-anim:not(.anim-fallback) [data-anim] {
   opacity: 0;
 }
+/* Hero mock-ups that build up on page load (useScrollScenes [data-load-stage]): hidden until GSAP reveals them. */
+.js-anim:not(.anim-fallback) [data-load-stage] [data-load] {
+  opacity: 0;
+}
 
 /* Smooth colour swap when toggling theme without a View Transition. */
 .theme-fade, .theme-fade * {

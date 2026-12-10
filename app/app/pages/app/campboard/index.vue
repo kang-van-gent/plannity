@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Info, Sparkles, Store, UserRound } from '@lucide/vue'
+import { Info, Megaphone, Store, UserRound } from '@lucide/vue'
 import { CAMPAIGN_TYPES, CB_PLATFORMS, CREATOR_CATEGORIES, THAI_REGIONS, type BoardQuery, type CbPlatform, type CampaignType, type CreatorCategory, type MarketCampaign, type Region } from '~/types/campboard'
 
 // CampBoard: open campaigns from verified brands (spec §3, §4.2). Browsing needs only
@@ -71,7 +71,7 @@ const sortOpts = computed(() => (['newest', 'closing', 'cash'] as const).map((v)
     </UiPageHeader>
 
     <div v-if="profile.loaded.value && !verified" v-anim class="card mb-4 flex flex-col gap-3 border-brand-300/60 bg-brand-500/5 p-4 sm:flex-row sm:items-center">
-      <Sparkles class="size-5 shrink-0 text-brand-500" />
+      <Megaphone class="size-5 shrink-0 text-brand-500" />
       <p class="flex-1 text-sm">{{ profile.data.value ? t('cb.eligibility.browseNote') : t('cb.campaigns.noCreatorProfileBody') }}</p>
       <NuxtLink to="/app/creator/profile" class="btn-primary btn-sm">{{ profile.data.value ? t('cb.eligibility.fix') : t('cb.campaigns.createProfile') }}</NuxtLink>
     </div>

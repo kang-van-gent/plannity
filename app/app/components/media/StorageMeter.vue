@@ -9,12 +9,13 @@ import type { MediaUsage } from '~/types'
  */
 const props = defineProps<{ usage: MediaUsage; brandBytes?: number }>()
 const { t } = useLocale()
+const planLabel = usePlans().name
 const pct = (n: number) => (props.usage.limitBytes ? Math.min(100, (n / props.usage.limitBytes) * 100) : 100)
 const usedPct = computed(() => pct(props.usage.usedBytes))
 const reservedPct = computed(() => Math.min(100 - usedPct.value, pct(props.usage.reservedBytes)))
 const totalPct = computed(() => Math.round(pct(props.usage.usedBytes + props.usage.reservedBytes)))
 const tone = computed(() => ({ ok: 'bg-brand-500', warning: 'bg-warning', critical: 'bg-danger', full: 'bg-danger' })[props.usage.level])
-const plan = computed(() => t(`plan.names.${props.usage.planKey}`))
+const plan = computed(() => planLabel(props.usage.planKey))
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, LogIn, Sparkles } from '@lucide/vue'
+import { Eye, EyeOff, LogIn, UserRound } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '~/services/api/mock/demo'
 
@@ -86,7 +86,7 @@ async function sendReset() {
     <p v-anim="2" class="mt-2 text-muted">{{ t('auth.loginSubtitle') }}</p>
 
     <button v-if="isMock" v-anim="3" type="button" class="mt-6 flex w-full items-center gap-3 rounded-2xl border border-dashed border-brand-300 bg-brand-500/5 p-3 text-left text-sm transition hover:bg-brand-500/10" @click="fillDemo">
-      <span class="grid size-9 place-items-center rounded-xl bg-brand-500 text-white"><Sparkles class="size-4" /></span>
+      <span class="grid size-9 place-items-center rounded-xl bg-brand-500 text-white"><UserRound class="size-4" /></span>
       <span class="flex-1"><span class="block font-semibold">{{ t('auth.useDemo') }}</span><span class="text-xs text-muted">{{ DEMO_EMAIL }} · {{ DEMO_PASSWORD }}</span></span>
     </button>
 

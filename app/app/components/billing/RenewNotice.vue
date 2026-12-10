@@ -7,16 +7,17 @@ import { Lock, RefreshCw, TimerReset } from '@lucide/vue'
  */
 const props = withDefaults(defineProps<{ onPlanPage?: boolean }>(), { onPlanPage: false })
 const { t } = useLocale()
+const planLabel = usePlans().name
 const { ent, load } = useEntitlements()
 onMounted(() => { load(props.onPlanPage) })
 
 const days = (iso: string | null) => (iso ? Math.ceil((Date.parse(iso) - Date.now()) / 864e5) : Infinity)
 const locked = computed(() => ent.value?.brands.filter((b) => b.locked) ?? [])
-const soonBrands = computed(() => ent.value?.planKey === 'studio' ? [] : (ent.value?.brands.filter((b) => b.kind === 'slot' && days(b.until) <= RENEW_SOON_DAYS) ?? []))
+const soonBrands = computed(() => ent.value && isUnlimitedPlan(ent.value.pricing, ent.value.planKey) ? [] : (ent.value?.brands.filter((b) => b.kind === 'slot' && days(b.until) <= RENEW_SOON_DAYS) ?? []))
 const planSoon = computed(() => !!ent.value && ent.value.planKey !== 'solo' && days(ent.value.periodEnd) <= RENEW_SOON_DAYS && !ent.value.upcoming.length)
 const soonest = computed(() => Math.max(0, Math.min(planSoon.value ? days(ent.value!.periodEnd) : Infinity, ...soonBrands.value.map((b) => days(b.until)))))
 const what = computed(() => [
-  planSoon.value ? t('plan.noticePlan', { plan: t(`plan.names.${ent.value!.planKey}`) }) : '',
+  planSoon.value ? t('plan.noticePlan', { plan: planLabel(ent.value!.planKey) }) : '',
   soonBrands.value.length ? t('plan.noticeBrands', { n: soonBrands.value.length }) : '',
 ].filter(Boolean).join(' + '))
 const href = computed(() => (props.onPlanPage ? '#renew' : '/app/plan#renew'))

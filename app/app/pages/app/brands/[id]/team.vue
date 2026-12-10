@@ -7,6 +7,7 @@ import { POSITION_KEYS } from '~/types'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale } = useLocale()
+const planLabel = usePlans().name
 const opt = useSelectOptions()
 const api = useApi()
 const notify = useNotify()
@@ -22,7 +23,7 @@ const myRole = computed<BrandRole | null>(() => brandQ.data.value?.myRole ?? nul
 const team = computed(() => q.data.value)
 const owners = computed(() => team.value?.members.filter((m) => m.role === 'owner').length ?? 0)
 const seatsLeft = computed(() => (team.value ? team.value.seatLimit - team.value.seatsUsed : 0))
-const planName = computed(() => t(`plan.names.${team.value?.planKey ?? 'solo'}`))
+const planName = computed(() => planLabel(team.value?.planKey ?? 'solo'))
 /** Collaboration is an account-level entitlement of the brand's owner (pricing.md). */
 const collab = computed(() => !!team.value?.features.collaboration)
 const canManage = computed(() => roleCan(myRole.value, 'member.invite'))

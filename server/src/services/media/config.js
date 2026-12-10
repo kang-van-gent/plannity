@@ -268,9 +268,15 @@ function problemsOf(c) {
   return out;
 }
 
-/** Storage limit of a plan (pooled per billing owner). */
+/**
+ * Storage limit of a plan (pooled per billing owner): the tier's own size when staff set one in
+ * /admin/pricing, else the App-settings quota of Solo/Team/Studio; other paid tiers get the Team quota.
+ */
 function quotaFor(c, planKey) {
-  return c.quotas[planKey] ?? c.quotas.solo;
+  const tier = require('../plan-catalog').snapshot().byKey.get(planKey);
+  if (tier?.storageMb) return tier.storageMb * MB;
+  if (c.quotas[planKey] !== undefined) return c.quotas[planKey];
+  return tier && planKey !== 'solo' ? c.quotas.team : c.quotas.solo;
 }
 
 module.exports = { mediaConfig, quotaFor, globalCap, globalThresholds, packs, MB, GB, FREE_TIER_BYTES, FREE_GUARD_BYTES, PROVIDERS };

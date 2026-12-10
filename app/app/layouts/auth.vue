@@ -13,7 +13,6 @@ const { t } = useLocale()
           <AppLogo variant="lockup" surface="light" class="h-9" eager />
         </NuxtLink>
         <div>
-          <Doodle variant="spark" class="size-12 text-sun" />
           <p v-anim class="mt-4 max-w-md font-display text-5xl font-bold leading-tight">{{ t('auth.sideTitle') }}</p>
           <p v-anim="1" class="mt-4 max-w-md text-lg text-white/80">{{ t('auth.sideBody') }}</p>
         </div>

@@ -44,11 +44,13 @@ export function useL10n() {
 /** Human labels for a reward definition and its requirements (shared by the Rewards page and checkout). */
 export function useRewardText() {
   const { t, locale } = useLocale()
+  const planLabel = usePlans().name
+  const skuLabel = (s: string) => (s.startsWith('plan:') ? t('rw.sku.plan', { plan: planLabel(s.slice(5)) }) : t(`rw.sku.${s}`))
   const money = (satang: number) => formatTHB(satang, locale.value)
   function reward(r: RewardDefinition | undefined | null): string {
     if (!r) return ''
     if (r.kind === 'CREDIT') return t('rw.reward.CREDIT', { n: r.amount ?? 0 })
-    if (r.kind === 'SUBSCRIPTION_TRIAL') return t('rw.reward.SUBSCRIPTION_TRIAL', { plan: t(`plan.names.${r.planKey ?? 'team'}`), n: r.trialDays ?? 0 })
+    if (r.kind === 'SUBSCRIPTION_TRIAL') return t('rw.reward.SUBSCRIPTION_TRIAL', { plan: planLabel(r.planKey ?? 'team'), n: r.trialDays ?? 0 })
     if (r.kind === 'COUPON' && r.coupon) return r.coupon.type === 'percent' ? t('rw.reward.couponPercent', { n: r.coupon.percent ?? 0 }) : t('rw.reward.couponFixed', { amount: money(r.coupon.amountSatang ?? 0) })
     return t(`rw.reward.${r.kind}`)
   }
@@ -57,12 +59,12 @@ export function useRewardText() {
     if (!r) return []
     const out: string[] = []
     if (r.kind === 'CREDIT') {
-      if (r.skus?.length) out.push(t('rw.card.usableFor', { list: r.skus.map((s) => t(`rw.sku.${s}`)).join(', ') }))
+      if (r.skus?.length) out.push(t('rw.card.usableFor', { list: r.skus.map(skuLabel).join(', ') }))
       if (r.expiresInDays) out.push(t('rw.card.expiresAfter', { n: r.expiresInDays }))
     }
     if (r.kind === 'SUBSCRIPTION_TRIAL' && r.activateWithinDays) out.push(t('rw.reward.activateWithin', { n: r.activateWithinDays }))
     if (r.kind === 'COUPON' && r.coupon) {
-      out.push(t('rw.card.usableFor', { list: r.coupon.skus.map((s) => t(`rw.sku.${s}`)).join(', ') }))
+      out.push(t('rw.card.usableFor', { list: r.coupon.skus.map(skuLabel).join(', ') }))
       if (r.coupon.type === 'percent' && r.coupon.maxDiscountSatang) out.push(t('rw.reward.maxDiscount', { amount: money(r.coupon.maxDiscountSatang) }))
       if (r.coupon.firstPurchaseOnly) out.push(t('rw.reward.firstOnly'))
     }

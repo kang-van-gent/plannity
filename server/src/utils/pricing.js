@@ -12,30 +12,49 @@
  * membership stays brand-scoped.
  */
 
-const num = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Number(v));
+const catalog = require('../services/plan-catalog');
 
-function pricing(env = process.env) {
+/**
+ * The price list in the shape every caller uses:
+ *   { currency, plans: { [key]: { key, monthlySatang, includedBrands, maxMembers, collaboration, status, sortOrder } },
+ *     order: [keys by sortOrder], additionalBrandMonthlySatang, aiContentCreditSatang, aiBriefCreditSatang }
+ * Plans come from the staff-managed catalog (src/services/plan-catalog.js). Passing `env` builds the
+ * built-in list instead (tests, and the seed).
+ */
+function pricing(env) {
+  const c = env === undefined ? catalog.snapshot() : (() => { const d = catalog.defaults(env); return { tiers: d.tiers.map(catalog.normalizeTier), settings: d.settings }; })();
+  const plans = {};
+  const now = Date.now();
+  // monthlySatang is what a new order pays now (the sale price while a discount runs); the list price stays alongside.
+  for (const t of c.tiers) plans[t.key] = { key: t.key, monthlySatang: catalog.effectivePrice(t, now), listMonthlySatang: t.monthlySatang, discountEndsAt: catalog.activeDiscount(t, now) !== null ? t.discountEndsAt : null, includedBrands: t.includedBrands, maxMembers: t.maxMembers, collaboration: t.collaboration, status: t.status, sortOrder: t.sortOrder };
   return {
-    currency: 'THB',
-    plans: {
-      solo: { key: 'solo', monthlySatang: 0, includedBrands: 2, maxMembers: 1, collaboration: false },
-      team: { key: 'team', monthlySatang: num(env.PLAN_TEAM_PRICE_SATANG, 34900), includedBrands: 2, maxMembers: 5, collaboration: true },
-      // includedBrands null = commercially unlimited (not zero).
-      studio: { key: 'studio', monthlySatang: num(env.PLAN_STUDIO_PRICE_SATANG, 99900), includedBrands: null, maxMembers: 10, collaboration: true },
-    },
-    additionalBrandMonthlySatang: num(env.BRAND_ADDON_PRICE_SATANG, 9900),
-    aiContentCreditSatang: num(env.CREDIT_PRICE_SATANG, 1000),
-    aiBriefCreditSatang: num(env.CREDIT_PRICE_SATANG, 1000),
+    currency: 'THB', plans, order: c.tiers.map((t) => t.key),
+    additionalBrandMonthlySatang: c.settings.additionalBrandMonthlySatang,
+    aiContentCreditSatang: c.settings.aiContentCreditSatang,
+    aiBriefCreditSatang: c.settings.aiBriefCreditSatang,
   };
 }
 
-const PLAN_KEYS = ['solo', 'team', 'studio'];
-const PAID_PLANS = ['team', 'studio'];
-const rank = (k) => PLAN_KEYS.indexOf(k);
+const BASE_PLAN = catalog.BASE_PLAN;
+/** Every known plan, lowest first (archived ones too: running periods still count). */
+const planKeys = () => catalog.snapshot().tiers.map((t) => t.key);
+/** Plans that are paid for (everything but the free base plan). */
+const paidPlanKeys = () => planKeys().filter((k) => k !== BASE_PLAN);
+const tierOf = (k) => catalog.snapshot().byKey.get(k) ?? null;
+/** For sale to anyone (listed). */
+const purchasable = (k) => k !== BASE_PLAN && tierOf(k)?.status === 'active';
+/** Current subscribers may buy another month (listed or hidden, not archived). */
+const renewable = (k) => k !== BASE_PLAN && ['active', 'hidden'].includes(tierOf(k)?.status);
+/** The plan covers every owned brand while it runs (no included-brand cap). */
+const unlimitedBrands = (k) => k !== BASE_PLAN && tierOf(k)?.includedBrands === null;
+/** Owned brands that are free on this plan (the base plan's allowance once a plan lapses). */
+const includedBrandsOf = (k) => { const t = tierOf(k) ?? tierOf(BASE_PLAN); return t?.includedBrands ?? null; };
 
-/** Centralised entitlement flags (pricing.md §6). Post preview + manual briefs are on every plan. */
+const rank = (k) => catalog.snapshot().tiers.findIndex((t) => t.key === k);
+
+/** Centralised entitlement flags (pricing.md §6), from the plan's collaboration switch. Post preview + manual briefs are on every plan. */
 function featureFlags(planKey) {
-  const collab = planKey === 'team' || planKey === 'studio';
+  const collab = Boolean(tierOf(planKey)?.collaboration);
   return { collaboration: collab, memberPositions: collab, taskAssignment: collab, taskReview: collab, postPreview: true, creativeBrief: true, socialConnections: collab };
 }
 
@@ -45,7 +64,7 @@ const isActiveAt = (row, now) => row && row.status === 'active' && row.periodSta
 function activePlan(subscriptions, now = new Date().toISOString()) {
   let best = { planKey: 'solo', periodEnd: null };
   for (const s of subscriptions || []) {
-    if (!isActiveAt(s, now) || !PAID_PLANS.includes(s.planKey)) continue;
+    if (!isActiveAt(s, now) || s.planKey === BASE_PLAN || rank(s.planKey) < 0) continue;
     if (rank(s.planKey) > rank(best.planKey) || (s.planKey === best.planKey && s.periodEnd > best.periodEnd)) best = { planKey: s.planKey, periodEnd: s.periodEnd };
   }
   // A paid plan's coverage continues through back-to-back periods of the same plan.
@@ -69,7 +88,7 @@ function activeAddonUnits(addons, now = new Date().toISOString()) {
 
 /** Owned-brand capacity: null = unlimited (Studio). Solo/Team = 2 + active add-on units. */
 function brandCapacity(planKey, addonUnits, cfg = pricing()) {
-  const plan = cfg.plans[planKey] || cfg.plans.solo;
+  const plan = cfg.plans[planKey] || cfg.plans[BASE_PLAN];
   return plan.includedBrands === null ? null : plan.includedBrands + Number(addonUnits || 0);
 }
 
@@ -105,7 +124,7 @@ function seatCount({ members = [], pendingEmails = [] }) {
  * (a member of another owned brand, or already invited elsewhere) uses no new seat.
  */
 function seatError(planKey, usage, email, cfg = pricing()) {
-  const plan = cfg.plans[planKey] || cfg.plans.solo;
+  const plan = cfg.plans[planKey] || cfg.plans[BASE_PLAN];
   if (!plan.collaboration) return 'plan_required';
   const k = String(email || '').toLowerCase();
   const alreadyCounted = usage.members.some((m) => String(m.email || '').toLowerCase() === k) || usage.pendingEmails.some((e) => String(e).toLowerCase() === k);
@@ -138,12 +157,15 @@ function nextPeriod(planKey, subscriptions, now = new Date().toISOString()) {
 }
 
 // ---- Per-brand coverage --------------------------------------------------------
-// Every account's 2 oldest brands are free forever. Each brand after that needs
-// cover: the Studio plan (while it runs) or its own monthly brand slot, which has
-// an expiry date and is renewed from that date. Uncovered brands are locked
-// (read-only) — never deleted — until renewed.
+// Every account's oldest brands up to the base plan's allowance (2) are free forever. A running
+// paid plan covers more: up to its includedBrands, or every brand when it has no cap (Studio).
+// Any other brand needs its own monthly brand slot, which has an expiry date and is renewed from
+// that date. Uncovered brands are locked (read-only), never deleted, until renewed.
 
-const FREE_BRANDS = 2;
+/** Brands free forever on every account (the base plan's allowance). */
+const freeBrands = () => includedBrandsOf(BASE_PLAN) ?? 2;
+/** Brands the running plan covers without slots (null = all of them). */
+const planBrands = (planKey) => (unlimitedBrands(planKey) ? null : Math.max(freeBrands(), includedBrandsOf(planKey) ?? 0));
 const covering = (r, now) => r && r.status === 'active' && r.periodStart <= now && now < r.periodEnd;
 
 /** End of continuous cover from `now` (back-to-back renewals chained), or null when nothing covers now. */
@@ -162,15 +184,16 @@ const byAge = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) |
 
 /**
  * Cover of each owned brand.
- * kind: included (free) · plan (Studio) · slot (own paid month) · none (locked)
- * `paidUntil` is the brand's own slot cover, which keeps counting after Studio ends.
+ * kind: included (free forever) · plan (covered by the running plan) · slot (own paid month) · none (locked)
+ * `paidUntil` is the brand's own slot cover, which keeps counting after the plan ends.
  */
 function brandCoverage({ brands, planKey, planEnd, slots, now = new Date().toISOString() }) {
-  const studio = planKey === 'studio';
+  const free = freeBrands();
+  const cap = planEnd ? planBrands(planKey) : free; // null = the plan covers every brand
   const list = [...(brands || [])].sort(byAge).map((b, i) => {
-    if (i < FREE_BRANDS) return { id: b.id, kind: 'included', until: null, paidUntil: null, locked: false };
+    if (i < free) return { id: b.id, kind: 'included', until: null, paidUntil: null, locked: false };
     const paidUntil = coveredUntil((slots || []).filter((s) => s.brandId === b.id), now);
-    if (studio) return { id: b.id, kind: 'plan', until: paidUntil && paidUntil > planEnd ? paidUntil : planEnd, paidUntil, locked: false };
+    if (cap === null || i < cap) return { id: b.id, kind: 'plan', until: paidUntil && paidUntil > planEnd ? paidUntil : planEnd, paidUntil, locked: false };
     if (paidUntil) return { id: b.id, kind: 'slot', until: paidUntil, paidUntil, locked: false };
     return { id: b.id, kind: 'none', until: null, paidUntil: null, locked: true };
   });
@@ -185,10 +208,11 @@ function slotAssignments(coverage, slots, now = new Date().toISOString()) {
   return coverage.brands.filter((b) => b.locked).slice(0, free.length).map((b, i) => ({ slotId: free[i], brandId: b.id }));
 }
 
-/** Why another brand can't be created now (null = allowed): Studio, under 2 brands, or a free slot. */
+/** Why another brand can't be created now (null = allowed): an uncapped plan, room in the allowance, or a free slot. */
 function brandCreateErrorFor(coverage, planKey) {
-  if (planKey === 'studio') return null;
-  if (coverage.brands.length < FREE_BRANDS) return null;
+  // `planKey` is the running plan (activePlan); the base plan when nothing paid runs.
+  const cap = planKey === BASE_PLAN ? freeBrands() : planBrands(planKey);
+  if (cap === null || coverage.brands.length < cap) return null;
   return coverage.freeSlots > 0 ? null : 'brand_limit';
 }
 
@@ -197,13 +221,13 @@ const renewalStart = (until, now) => (until && until > now ? until : now);
 
 /** Order amount from server config — never from the client. */
 function orderAmount(input, cfg = pricing()) {
-  if (input.kind === 'plan') return PAID_PLANS.includes(input.planKey) ? cfg.plans[input.planKey].monthlySatang : null;
+  if (input.kind === 'plan') return purchasable(input.planKey) && cfg.plans[input.planKey] ? cfg.plans[input.planKey].monthlySatang : null;
   if (input.kind === 'brand_addon') return Number.isInteger(input.quantity) && input.quantity >= 1 && input.quantity <= 20 ? cfg.additionalBrandMonthlySatang * input.quantity : null;
   if (input.kind === 'renewal') {
     // One payment for everything: an optional plan month + one month for each listed brand.
     const ids = Array.isArray(input.brandIds) ? input.brandIds : [];
-    if (input.planKey && !PAID_PLANS.includes(input.planKey)) return null;
-    if (input.planKey === 'studio' && ids.length) return null; // Studio already covers every brand
+    if (input.planKey && (!renewable(input.planKey) || !cfg.plans[input.planKey])) return null;
+    if (input.planKey && unlimitedBrands(input.planKey) && ids.length) return null; // an uncapped plan already covers every brand
     if (!input.planKey && !ids.length) return null;
     if (ids.length > 200 || new Set(ids).size !== ids.length) return null;
     return (input.planKey ? cfg.plans[input.planKey].monthlySatang : 0) + ids.length * cfg.additionalBrandMonthlySatang;
@@ -219,7 +243,10 @@ function orderAmount(input, cfg = pricing()) {
 }
 
 module.exports = {
-  pricing, PLAN_KEYS, PAID_PLANS, featureFlags, activePlan, activeAddonUnits, brandCapacity, brandLimitError,
+  pricing, BASE_PLAN, planKeys, paidPlanKeys, tierOf, purchasable, renewable, unlimitedBrands, includedBrandsOf, rank, freeBrands, planBrands,
+  // Compatibility: the plan lists as of now (they follow the catalog, so read them at call time).
+  get PLAN_KEYS() { return planKeys(); }, get PAID_PLANS() { return paidPlanKeys(); }, get FREE_BRANDS() { return freeBrands(); },
+  featureFlags, activePlan, activeAddonUnits, brandCapacity, brandLimitError,
   seatCount, seatError, addMonths, nextPeriod, orderAmount,
-  FREE_BRANDS, coveredUntil, brandCoverage, slotAssignments, brandCreateErrorFor, renewalStart,
+  coveredUntil, brandCoverage, slotAssignments, brandCreateErrorFor, renewalStart,
 };

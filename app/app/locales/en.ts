@@ -4,6 +4,7 @@ import adm from './admin.en'
 import rw from './rewards.en'
 import nt from './notifications.en'
 import ch from './chat.en'
+import mk from './marketing.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
@@ -12,6 +13,7 @@ const en: Messages = {
   rw,
   nt,
   ch,
+  mk,
   filters: { title: 'Filters', open: 'Filters ({n} active)', clearAll: 'Clear all', clearN: 'Clear filters ({n})', removeOne: 'Remove filter {label}', done: 'Done', showResults: 'Show {n} results', sort: 'Sort by', platform: 'Platform', status: 'Status', dates: 'Date range' },
   brand: { tagline: 'Less planning. More creating.' },
 
@@ -136,10 +138,10 @@ const en: Messages = {
     renewAll: 'Renew everything', renewAllBody: 'One payment keeps your plan and every extra brand going for another month. Each continues from its own end date, so renewing early loses nothing.',
     renewPlanLine: '{plan} plan · 1 month', renewBrandLine: '{name} · 1 month', newEnd: 'until {date}', includePlan: 'Include {plan}',
     nothingToRenew: 'Nothing to renew — your 2 free brands never expire.', payAmount: 'Pay {amount}', lapsedPlan: 'Ended {date}',
-    brandsTitle: 'Your brands', brandsBody: 'Your 2 oldest brands are free forever. Every other brand needs Studio or its own monthly slot ({price}), renewed from its end date. Brands without cover lock (read-only) — nothing is deleted.',
-    cover: { included: 'Free forever', plan: 'Covered by Studio until {date}', slot: 'Paid until {date}', none: 'Locked' },
+    brandsTitle: 'Your brands', brandsBody: 'Your 2 oldest brands are free forever. Every other brand needs a plan that covers it or its own monthly slot ({price}), renewed from its end date. Brands without cover lock (read-only) — nothing is deleted.',
+    cover: { included: 'Free forever', plan: 'Covered by your plan until {date}', slot: 'Paid until {date}', none: 'Locked' },
     expiresSoon: 'Ends in {n} days', renewOne: 'Renew · {price}', unlock: 'Unlock · {price}',
-    studioNote: 'Studio covers every brand until {date}. When Studio ends, brands added during it lock unless you renew Studio or give them their own slot.',
+    studioNote: '{plan} covers every brand until {date}. When {plan} ends, brands added during it lock unless you renew {plan} or give them their own slot.',
     newSlotsTitle: 'Slots for new brands', newSlotsBody: 'Need another brand? Each slot is {price}/month. Unused slots go to locked brands first.', freeSlots: '{n} unused slot(s) ready for a new brand',
     noticeLocked: '{n} brand(s) locked', noticeLockedBody: 'Renew to edit them again. Nothing was deleted.', noticeSoon: 'Renewal due soon',
     noticeSoonBody: '{what} ends in {n} days.', noticeAction: 'Renew now', noticePlan: 'Your {plan} plan', noticeBrands: '{n} brand(s)',
@@ -148,23 +150,26 @@ const en: Messages = {
     then: 'Then {plan} from {date}', brands: 'Owned brands', seats: 'Team members', unlimited: 'Unlimited', of: '{used} of {max}',
     addonsActive: '+{n} extra brand slots until {date}', perMonth: '/month',
     names: { solo: 'Solo', team: 'Team', studio: 'Studio' },
+    choose: 'Choose {plan}',
+    discount: { off: '{n}% off', until: 'until {date}' },
+    f: { brands: '{n} owned brands (+{addon}/month each extra)', brandsUnlimited: 'Unlimited owned brands', seats: 'Up to {n} people, owner included', solo: 'Just you, no collaborators' },
     taglines: {
-      solo: 'Plan content on your own — free on 2 brands. Pay only for the AI you use.',
+      solo: 'Plan content on your own, free on 2 brands. Pay only for the AI you use.',
       team: 'Bring your content and graphic team into one workspace. Up to 5 people, owner included.',
       studio: 'For agencies and studios running many brands. Unlimited brands, up to 10 people.',
     },
     ctas: { solo: 'Start free', team: 'Start working as a team', studio: 'Grow your workspace' },
     features: {
-      solo: ['2 owned brands (+{addon}/month each extra)', 'Just you — no collaborators', 'Calendar, content and post images', 'Post preview and copy caption', 'AI credits only when you need them'],
+      solo: ['2 owned brands (+{addon}/month each extra)', 'Just you, no collaborators', 'Calendar, content and post images', 'Post preview and copy caption', 'AI credits only when you need them'],
       team: ['2 owned brands (+{addon}/month each extra)', 'Up to 5 people, owner included', 'Invite people to any brand you own', 'Roles, position tags and activity log', 'Task assignment, My Tasks and review'],
       studio: ['Unlimited owned brands', 'Up to 10 people, owner included', 'Collaboration across all your brands', 'Everything in Team', 'AI stays pay-as-you-go'],
     },
     popular: 'Most teams', buy: 'Pay for 1 month', renew: 'Add another month', upgrade: 'Upgrade to {plan}', downgrade: 'Switch to {plan}',
-    downgradeNote: 'Starts when your current {plan} month ends.', soloNote: 'You’re back on Solo automatically when a paid month ends.',
-    sharedNote: 'AI content {price}/piece and AI brief {price}/brief on every plan · Solo and Team add brands at {addon}/month each · No automatic posting.',
-    addonTitle: 'Extra brand slots', addonBody: 'Own more brands on Solo or Team for {price} per brand per month. Studio already includes unlimited brands.',
-    addonQty: 'Brands to add', addonBuy: 'Pay {amount} for 1 month', addonStudio: 'Not needed on Studio — your brands are unlimited.',
-    billingNote: 'Paid monthly with PromptPay — nothing renews automatically. Pay again before the end date to keep your plan. If a plan lapses, nothing is deleted: you keep full access to your brands, and collaborators become read-only until you renew.',
+    downgradeNote: 'Starts when your current {plan} month ends.', soloNote: 'You\'re back on Solo automatically when a paid month ends.',
+    sharedNote: 'AI content {price}/piece and AI brief {price}/brief on every plan, Solo and Team add brands at {addon}/month each, No automatic posting.',
+    addonTitle: 'Extra brand slots', addonBody: 'Own more brands for {price} per brand per month. Plans with unlimited brands don\'t need slots.',
+    addonQty: 'Brands to add', addonBuy: 'Pay {amount} for 1 month', addonStudio: 'Not needed on {plan}: your brands are unlimited.',
+    billingNote: 'Paid monthly with PromptPay, nothing renews automatically. Pay again before the end date to keep your plan. If a plan lapses, nothing is deleted: you keep full access to your brands, and collaborators become read-only until you renew.',
     proration: 'Upgrades start as soon as the payment is confirmed. There’s no proration in this version.',
     payments: 'Payments', noPayments: 'No plan payments yet',
     item: { plan: '{plan} · 1 month', brand_addon: '{n} extra brand slot(s) · 1 month', credits: '{n} AI credits', renewal: 'Renewal · {what}' },
@@ -576,7 +581,7 @@ const en: Messages = {
   },
 
   footer: {
-    about: 'Content planning for creators, marketers, freelancers, agencies and SMEs — one shared calendar for every brand and the team behind it.',
+    about: 'Content planning for creators, marketers, freelancers, agencies and SMEs, one shared calendar for every brand and the team behind it.',
     product: 'Product', company: 'Contact & policies', privacy: 'Privacy policy', terms: 'Terms of use',
   },
 
@@ -657,20 +662,20 @@ const en: Messages = {
   },
 
   pricing: {
-    seoTitle: 'Plannity pricing — Solo free, Team ฿349, Studio ฿999', seoDescription: 'Plan content free on 2 brands. Team and Studio add collaboration across every brand you own. AI is pay-as-you-go: 10 THB per piece or brief.',
-    title: 'Simple plans. AI only when you use it.', subtitle: 'Plan content free on Solo. Pay monthly to work as a team — and per piece for AI.',
-    aiTitle: 'AI credits — on every plan', aiBody: '1 credit = 1 successfully generated content item or detailed Creative Brief. No subscription needed to buy credits; failed items are never charged.',
+    seoTitle: 'Plannity pricing: Solo free, Team ฿349, Studio ฿999', seoDescription: 'Plan content free on 2 brands. Team and Studio add collaboration across every brand you own. AI is pay-as-you-go: 10 THB per piece or brief.',
+    title: 'Simple plans. AI only when you use it.', subtitle: 'Plan content free on Solo. Pay monthly to work as a team, and per piece for AI.',
+    aiTitle: 'AI credits, on every plan', aiBody: '1 credit = 1 successfully generated content item or detailed Creative Brief. No subscription needed to buy credits; failed items are never charged.',
     aiContent: 'AI content', aiBrief: 'AI creative brief', perPiece: '/ piece', perBrief: '/ brief', aiSoon: 'AI generation is coming soon.',
     calcTitle: 'Estimate your month', calcBrands: 'Brands you own', calcAi: 'AI content pieces', calcBriefs: 'AI briefs', calcTeam: 'I need to work with a team',
-    calcTotal: 'Estimated per month', calcBest: 'Best fit: {plan}', calcBreakdown: '{plan} {planPrice} · {n} extra brands {addons} · AI {ai}', beforeTax: 'Before applicable taxes.',
-    compareTitle: 'Compare plans', yes: 'Yes', no: '—', ownerOnly: 'Owner only', perItem: '{price} / item', perMonthEach: '{price} / month',
+    calcTotal: 'Estimated per month', calcBest: 'Best fit: {plan}', calcBreakdown: '{plan} {planPrice}, {n} extra brands {addons}, AI {ai}', beforeTax: 'Before applicable taxes.',
+    compareTitle: 'Compare plans', yes: 'Yes', no: 'No', ownerOnly: 'Owner only', perItem: '{price} / item', perMonthEach: '{price} / month',
     rows: {
       price: 'Monthly subscription', brands: 'Owned brands included', addBrand: 'Extra brand', members: 'People, owner included', invite: 'Invite collaborators',
       roles: 'Brand roles & permissions', calendar: 'Content calendar & editing', images: 'Post images', preview: 'Post preview', brief: 'Manual creative brief',
       positions: 'Member position tags', tasks: 'Task assignment, My Tasks & review', aiContent: 'AI content generation', aiBrief: 'AI creative brief', autopost: 'Automatic social posting',
     },
     unlimited: 'Unlimited', notNeeded: 'Not needed', free: 'Free',
-    notes: ['Prices in THB, before applicable taxes', 'Paid monthly with PromptPay — nothing renews automatically', 'Downgrading never deletes content or images', 'Plannity never posts to your social accounts'],
+    notes: ['Prices in THB, before applicable taxes', 'Paid monthly with PromptPay, nothing renews automatically', 'Downgrading never deletes content or images', 'Plannity never posts to your social accounts'],
   },
 
   legal: {

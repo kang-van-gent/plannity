@@ -3,8 +3,9 @@ import type { PaymentOrder } from '~/types'
 /** What an order buys, in words: "Team · 1 month", "Renewal · Team + 2 brands", "20 AI credits". */
 export function useOrderLabel() {
   const { t } = useLocale()
+  const planLabel = usePlans().name
   return (o: PaymentOrder): string => {
-    const plan = o.planKey ? t(`plan.names.${o.planKey}`) : ''
+    const plan = o.planKey ? planLabel(o.planKey) : ''
     if (o.kind === 'plan' && o.planKey) return t('plan.item.plan', { plan })
     if (o.kind === 'brand_addon') return t('plan.item.brand_addon', { n: o.quantity ?? 1 })
     if (o.kind === 'renewal') {

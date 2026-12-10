@@ -19,7 +19,7 @@ export interface MockMembership {
 }
 
 /** One paid month of a plan / brand add-ons for an account (pricing.md). */
-export interface MockSubscription { id: string; ownerId: string; planKey: Exclude<PlanKey, 'solo'>; status: 'active' | 'cancelled'; periodStart: string; periodEnd: string; orderKey: string | null }
+export interface MockSubscription { id: string; ownerId: string; planKey: PlanKey; status: 'active' | 'cancelled'; periodStart: string; periodEnd: string; orderKey: string | null }
 /** A brand slot: one month of cover for `brandId`, or unused slots (brandId null) waiting for a brand. */
 export interface MockAddon { id: string; ownerId: string; brandId: string | null; quantity: number; status: 'active' | 'cancelled'; periodStart: string; periodEnd: string; orderKey: string | null }
 

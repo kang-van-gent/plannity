@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Building2, Briefcase, Sparkles, Store } from '@lucide/vue'
+import { Briefcase, Building2, Store, UserRound } from '@lucide/vue'
 import { ACCOUNT_TYPES, type AccountType } from '~/types/campboard'
 
 // Settings → Account types (spec §2.1). Preferences only; never a plan, role or permission.
@@ -7,7 +7,7 @@ const { t } = useLocale()
 const cb = useCampboard()
 const notify = useNotify()
 onMounted(() => cb.load())
-const ICONS = { brand: Store, agency: Building2, creator: Sparkles } as const
+const ICONS = { brand: Store, agency: Building2, creator: UserRound } as const
 const types = computed(() => cb.prefs.value?.accountTypes ?? [])
 const busy = ref(false)
 async function toggle(x: AccountType) {

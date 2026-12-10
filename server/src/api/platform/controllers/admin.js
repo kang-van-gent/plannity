@@ -18,6 +18,7 @@ const body = (ctx) => ctx.request.body?.data ?? ctx.request.body ?? {};
 const reviews = () => createReviews(strapi);
 const feedback = () => createFeedback(strapi);
 const admin = () => createAdmin(strapi);
+const pricing = () => require('../../../platform/pricing').createPricingAdmin(strapi);
 const KNOWN = [ReviewError, FeedbackError, AdminError];
 
 async function respond(ctx, fn) {
@@ -200,6 +201,13 @@ module.exports = {
   // ---------------------------------------------------------------- billing
   billingExceptions: staff('platform.billing.review', (ctx) => admin().billingExceptions(ctx.query ?? {}), { stepUp: false }),
   reconcileBilling: command('platform.billing.review', 'billing.reconcile', (ctx, who, meta) => admin().reconcile(who, ctx.params.id, body(ctx), meta)),
+
+  // ---------------------------------------------------------------- pricing (plan tiers, add-on and credit prices)
+  pricingOverview: staff('platform.pricing.manage', () => pricing().overview(), { stepUp: false }),
+  createPlanTier: command('platform.pricing.manage', 'pricing.plan.create', (ctx, who, meta) => pricing().createPlan(who, body(ctx), meta)),
+  updatePlanTier: command('platform.pricing.manage', 'pricing.plan.update', (ctx, who, meta) => pricing().updatePlan(who, ctx.params.key, body(ctx), meta)),
+  deletePlanTier: command('platform.pricing.manage', 'pricing.plan.delete', (ctx, who, meta) => pricing().deletePlan(who, ctx.params.key, body(ctx), meta)),
+  updatePricingSettings: command('platform.pricing.manage', 'pricing.settings.update', (ctx, who, meta) => pricing().updateSettings(who, body(ctx), meta)),
 
   // ---------------------------------------------------------------- audit / staff / events
   listAudit: staff('platform.audit.read', (ctx) => admin().listAudit(ctx.query ?? {})),
