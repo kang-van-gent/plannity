@@ -79,6 +79,9 @@ const RESOLVERS = {
     if (o?.user?.id !== actor.id) return null;
     return !o.kind || o.kind === 'credits' ? '/app/credits' : '/app/plan';
   },
+  async conversation(strapi, actor, id) {
+    return (await require('../chat/service').createChat(strapi).canRead(actor, id)) ? `/app/messages/${id}` : null;
+  },
   async reward(strapi, actor, id) {
     const g = await strapi.documents(UID.grant).findOne({ documentId: id, fields: ['beneficiaryId'] });
     return g && String(g.beneficiaryId) === String(actor.id) ? '/app/rewards?tab=my-rewards' : null;

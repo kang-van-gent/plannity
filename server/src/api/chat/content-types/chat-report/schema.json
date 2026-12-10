@@ -1,0 +1,62 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_reports",
+  "info": {
+    "singularName": "chat-report",
+    "pluralName": "chat-reports",
+    "displayName": "Chat Report",
+    "description": "A user report about one message. Opens (or adds to) a CHAT_REPORT review case."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "conversationId": {
+      "type": "integer",
+      "required": true
+    },
+    "messageId": {
+      "type": "integer",
+      "required": true
+    },
+    "reporterId": {
+      "type": "integer",
+      "required": true
+    },
+    "reasonCode": {
+      "type": "enumeration",
+      "enum": [
+        "SPAM",
+        "HARASSMENT",
+        "SCAM",
+        "INAPPROPRIATE",
+        "PERSONAL_DATA",
+        "OTHER"
+      ],
+      "required": true
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "OPEN",
+        "ACTIONED",
+        "DISMISSED"
+      ],
+      "default": "OPEN",
+      "required": true
+    },
+    "activeKey": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "caseId": {
+      "type": "string",
+      "maxLength": 80
+    }
+  }
+}

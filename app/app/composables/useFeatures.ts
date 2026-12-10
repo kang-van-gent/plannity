@@ -5,9 +5,9 @@
  * CampBoard is switched in Strapi (App settings → campboardEnabled), see campboard below.
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
-export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean }
+export interface RemoteFeatures { campboard: boolean; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean }
 
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' }[] = [
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
@@ -18,6 +18,7 @@ export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 
   { prefix: '/app/rewards', flag: 'rewards' },
   { prefix: '/app/notifications', flag: 'notifications' },
   { prefix: '/app/settings/notifications', flag: 'notifications' },
+  { prefix: '/app/messages', flag: 'chat' },
 ]
 
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1'
@@ -39,6 +40,8 @@ export function useFeatures() {
     // Notification Center and its realtime socket: App settings → notificationsEnabled / realtimeEnabled.
     notifications: remote?.notifications === true,
     realtime: remote?.realtime === true,
+    // Workroom chat between a brand team and its assigned creators: App settings → chatEnabled.
+    chat: remote?.chat === true,
   }
 }
 

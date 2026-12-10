@@ -190,6 +190,22 @@ const EVENT_CASES = {
   'billing.purchase.review_requested': (e) => ({ caseType: 'PAYMENT_EXCEPTION', subjectId: e.data.orderId }),
 };
 
+/** Event types the review-queue consumer listens to (extended by registerCaseType). */
+const QUEUE_TYPES = Object.keys(EVENT_CASES);
+/**
+ * A feature module (chat) adds its own case type: adapter + the event that opens a case.
+ * Called from the module's bootstrap; the permission must already be in PERMISSION_FOR.
+ */
+function registerCaseType(caseType, adapter, events = {}) {
+  if (!PERMISSION_FOR[caseType]) throw new Error(`No permission for case type ${caseType}`);
+  ADAPTERS[caseType] = adapter;
+  if (!CASE_TYPES.includes(caseType)) CASE_TYPES.push(caseType);
+  for (const [type, map] of Object.entries(events)) {
+    EVENT_CASES[type] = map;
+    if (!QUEUE_TYPES.includes(type)) QUEUE_TYPES.push(type);
+  }
+}
+
 function createReviews(strapi) {
   const docs = (uid) => strapi.documents(uid);
   const isPg = () => strapi.db.config.connection.client === 'postgres';
@@ -361,7 +377,7 @@ function createReviews(strapi) {
         else {
           event = await ad.apply(strapi, subject, action, { reasonCode, publicReason, actorUserId: who.user.id, caseId: c.documentId });
           if (!event) err(400, 'INVALID_INPUT', 'This action is not available for this case');
-          caseStatus = { APPROVE: 'RESOLVED', REJECT: 'REJECTED', REQUEST_CHANGES: 'NEEDS_INFORMATION', HIDE_LISTING: 'RESOLVED', RESTORE_LISTING: 'RESOLVED', RECORD_OUTCOME: 'RESOLVED', CLOSE: 'CLOSED' }[action];
+          caseStatus = ad.statusFor?.[action] ?? { APPROVE: 'RESOLVED', REJECT: 'REJECTED', REQUEST_CHANGES: 'NEEDS_INFORMATION', HIDE_LISTING: 'RESOLVED', RESTORE_LISTING: 'RESOLVED', RECORD_OUTCOME: 'RESOLVED', CLOSE: 'CLOSED' }[action];
           if (c.caseType === 'IDENTITY' && action === 'REQUEST_CHANGES') caseStatus = 'NEEDS_INFORMATION';
         }
       }
@@ -406,7 +422,7 @@ function createReviews(strapi) {
 function queueConsumer() {
   return {
     key: 'admin.review-queue',
-    types: Object.keys(EVENT_CASES),
+    types: QUEUE_TYPES,
     async handle(event, { strapi }) {
       const target = EVENT_CASES[event.type]?.(event);
       if (!target) return;
@@ -415,4 +431,4 @@ function queueConsumer() {
   };
 }
 
-module.exports = { createReviews, queueConsumer, ADAPTERS, CASE_TYPES, PERMISSION_FOR, OPEN_STATES, TERMINAL, ReviewError, EVENT_CASES };
+module.exports = { createReviews, queueConsumer, registerCaseType, ADAPTERS, CASE_TYPES, PERMISSION_FOR, OPEN_STATES, TERMINAL, ReviewError, EVENT_CASES };

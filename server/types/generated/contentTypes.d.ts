@@ -543,6 +543,7 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   attributes: {
     brevoApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
     campboardEnabled: Schema.Attribute.Boolean;
+    chatEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1615,6 +1616,291 @@ export interface ApiCampboardCreatorSocialAccount
     verifiedKey: Schema.Attribute.String &
       Schema.Attribute.Private &
       Schema.Attribute.Unique;
+  };
+}
+
+export interface ApiChatChatConversation extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_conversations';
+  info: {
+    description: 'Workroom conversation (04-realtime-chat.md). One per accepted assignment; access is always re-derived from the assignment and brand membership.';
+    displayName: 'Chat Conversation';
+    pluralName: 'chat-conversations';
+    singularName: 'chat-conversation';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    archivedAt: Schema.Attribute.DateTime;
+    assignmentId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    assignmentRef: Schema.Attribute.Integer & Schema.Attribute.Required;
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    campaignId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    contextId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    contextType: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    conversationKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    creatorUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    lastActivityAt: Schema.Attribute.DateTime;
+    lastMessageSeq: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-conversation'
+    > &
+      Schema.Attribute.Private;
+    nextSequence: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    publishedAt: Schema.Attribute.DateTime;
+    state: Schema.Attribute.Enumeration<['OPEN', 'READ_ONLY', 'ARCHIVED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    type: Schema.Attribute.Enumeration<['ASSIGNMENT']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ASSIGNMENT'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiChatChatMessage extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_messages';
+  info: {
+    description: 'Workroom message. Plain text only; never edited or deleted by users. Moderation hides text behind a tombstone.';
+    displayName: 'Chat Message';
+    pluralName: 'chat-messages';
+    singularName: 'chat-message';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bodyHash: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    bodyText: Schema.Attribute.Text;
+    clientMessageId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-message'
+    > &
+      Schema.Attribute.Private;
+    moderatedAt: Schema.Attribute.DateTime;
+    moderationState: Schema.Attribute.Enumeration<['VISIBLE', 'HIDDEN']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'VISIBLE'>;
+    publishedAt: Schema.Attribute.DateTime;
+    senderSide: Schema.Attribute.Enumeration<
+      ['CREATOR', 'HIRING', 'SUPPORT', 'SYSTEM']
+    > &
+      Schema.Attribute.Required;
+    senderUserId: Schema.Attribute.Integer;
+    seq: Schema.Attribute.Integer & Schema.Attribute.Required;
+    systemEventId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    type: Schema.Attribute.Enumeration<['TEXT', 'SYSTEM']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'TEXT'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiChatChatMute extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_mutes';
+  info: {
+    description: 'Per-user mute of message alerts for one conversation (null until = until switched back on).';
+    displayName: 'Chat Mute';
+    pluralName: 'chat-mutes';
+    singularName: 'chat-mute';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-mute'
+    > &
+      Schema.Attribute.Private;
+    mutedUntil: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiChatChatReadCursor extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_read_cursors';
+  info: {
+    description: 'Highest sequence a user has seen in a conversation. Only ever moves forward.';
+    displayName: 'Chat Read Cursor';
+    pluralName: 'chat-read-cursors';
+    singularName: 'chat-read-cursor';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    lastReadSeq: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<0>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-read-cursor'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiChatChatReport extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_reports';
+  info: {
+    description: 'A user report about one message. Opens (or adds to) a CHAT_REPORT review case.';
+    displayName: 'Chat Report';
+    pluralName: 'chat-reports';
+    singularName: 'chat-report';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activeKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    caseId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-report'
+    > &
+      Schema.Attribute.Private;
+    messageId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    reasonCode: Schema.Attribute.Enumeration<
+      ['SPAM', 'HARASSMENT', 'SCAM', 'INAPPROPRIATE', 'PERSONAL_DATA', 'OTHER']
+    > &
+      Schema.Attribute.Required;
+    reporterId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<['OPEN', 'ACTIONED', 'DISMISSED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'OPEN'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiChatChatRestriction extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_restrictions';
+  info: {
+    description: 'Moderation: a user may not send in one conversation. Dispute and support routes stay open.';
+    displayName: 'Chat Restriction';
+    pluralName: 'chat-restrictions';
+    singularName: 'chat-restriction';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    active: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    caseId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-restriction'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    reasonCode: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
   };
 }
 
@@ -2792,6 +3078,7 @@ export interface ApiNotificationNotification
         'TEAM',
         'CONTENT',
         'CAMPBOARD',
+        'MESSAGES',
         'BILLING',
         'REWARDS',
         'FEEDBACK',
@@ -3590,6 +3877,9 @@ export interface ApiPlatformReviewDecision extends Struct.CollectionTypeSchema {
         'HIDE_LISTING',
         'RESTORE_LISTING',
         'RECORD_OUTCOME',
+        'HIDE_MESSAGE',
+        'RESTRICT_SENDER',
+        'DISMISS',
       ]
     > &
       Schema.Attribute.Required;
@@ -5467,6 +5757,12 @@ declare module '@strapi/strapi' {
       'api::campboard.creator-external-job': ApiCampboardCreatorExternalJob;
       'api::campboard.creator-profile': ApiCampboardCreatorProfile;
       'api::campboard.creator-social-account': ApiCampboardCreatorSocialAccount;
+      'api::chat.chat-conversation': ApiChatChatConversation;
+      'api::chat.chat-message': ApiChatChatMessage;
+      'api::chat.chat-mute': ApiChatChatMute;
+      'api::chat.chat-read-cursor': ApiChatChatReadCursor;
+      'api::chat.chat-report': ApiChatChatReport;
+      'api::chat.chat-restriction': ApiChatChatRestriction;
       'api::content-revision.content-revision': ApiContentRevisionContentRevision;
       'api::content.content': ApiContentContent;
       'api::credit-ledger.credit-ledger': ApiCreditLedgerCreditLedger;

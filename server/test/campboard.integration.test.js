@@ -59,6 +59,8 @@ test('CampBoard end to end', { skip, timeout: 300_000 }, async (t) => {
 
   // ---- fresh state
   await fetch(`${API}/auth/local/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'creator2@plannity.test', email: 'creator2@plannity.test', password: PW }) });
+  // Workroom chat rooms belong to assignments: wipe them too (the tables exist once chat is installed).
+  await sql(`delete from chat_messages; delete from chat_read_cursors; delete from chat_mutes; delete from chat_reports; delete from chat_restrictions; delete from chat_conversations;`).catch(() => {});
   await sql(`delete from cb_campaign_payments; delete from cb_campaign_disputes; delete from cb_campaign_assignments; delete from cb_campaign_applications; delete from cb_campaigns;
     delete from cb_creator_social_accounts; delete from cb_creator_profiles; delete from cb_creator_external_jobs;
     update up_users set campboard_prefs = null, confirmed = true where email like '%plannity.test';

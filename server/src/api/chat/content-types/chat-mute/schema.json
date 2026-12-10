@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_mutes",
+  "info": {
+    "singularName": "chat-mute",
+    "pluralName": "chat-mutes",
+    "displayName": "Chat Mute",
+    "description": "Per-user mute of message alerts for one conversation (null until = until switched back on)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "conversationId": {
+      "type": "integer",
+      "required": true
+    },
+    "userId": {
+      "type": "integer",
+      "required": true
+    },
+    "mutedUntil": {
+      "type": "datetime"
+    }
+  }
+}

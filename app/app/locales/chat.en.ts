@@ -1,0 +1,41 @@
+// Workroom chat (04-realtime-chat.md). Namespace `ch`.
+const ch = {
+  title: 'Messages', subtitle: 'Talk with your brand teams and creators about the work — one chat per job',
+  thread: 'Conversation', messages: 'Messages', workroomChat: 'Chat',
+  side: { creator: 'Creator', hiring: 'Brand team', support: 'Plannity support', system: 'Update' },
+  work: { ACTIVE: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled' },
+  modes: { label: 'Show', all: 'All chats', hiring: 'As a brand team', creator: 'As a creator' },
+  unreadOnly: 'Unread', archived: 'Finished work', archivedHint: 'Chats for completed or cancelled work. They stay readable; new messages close 30 days after the work ends.',
+  empty: 'No chats yet', emptyUnread: 'You’re all caught up', emptyBody: 'A chat opens for every accepted offer, between the creator and the brand team.',
+  pick: 'Pick a chat', pickBody: 'Choose a conversation on the left to read it.', more: 'Load more',
+  noMessagesYet: 'No messages yet', you: 'You', unreadN: '{n} unread', mutedShort: 'Muted', someone: 'Someone',
+  historyHiring: 'Everyone on your brand team with chat access sees this whole conversation, including people who join later. The creator sees it too.',
+  historyCreator: 'You’re talking with the brand’s team: members with chat access can read this conversation, including people who join later.',
+  older: 'Show earlier messages', emptyThread: 'Say hello', emptyThreadBody: 'Ask about the brief, deadlines, shipping or anything about this job.',
+  newMessages: 'New', sending: 'Sending…', retry: 'Retry', discard: 'Discard', report: 'Report',
+  hiddenMessage: 'This message was removed by Plannity moderation',
+  placeholder: 'Write a message… (Shift+Enter for a new line)', send: 'Send',
+  guidance: 'Never share passwords, bank details or ID numbers. Fee, brief, delivery and payment changes use the buttons in the workroom — a chat message doesn’t change them.',
+  openWorkroom: 'Open work', mute: 'Mute alerts for this chat', unmute: 'Turn alerts back on', muted: 'Alerts muted for this chat', unmuted: 'Alerts are on',
+  connection: { live: 'Live: new messages appear instantly', reconnecting: 'Reconnecting — new messages still arrive every few seconds', polling: 'New messages are checked every few seconds' },
+  connectionShort: { live: 'Live', reconnecting: 'Reconnecting', polling: 'Auto-refresh' },
+  cannotSend: {
+    READ_ONLY: 'This chat is read-only now that the work has finished. Use Help & feedback if something still needs sorting out.',
+    VIEWER: 'Your role on this brand can read this chat but not send messages. Ask a brand admin if you need to.',
+    RESTRICTED: 'You can’t send messages in this chat after a moderation review. Disputes and support stay available.',
+    SUSPENDED: 'Your account can’t send messages right now.',
+    DISABLED: 'Messaging is switched off right now. Your history stays here.',
+  },
+  contactSupport: 'Contact support',
+  errors: {
+    NETWORK: 'Not sent — check your connection', CHAT_READ_ONLY: 'This chat is read-only now', CHAT_RESTRICTED: 'You can’t send messages in this chat',
+    MESSAGE_TOO_LONG: 'Too long — shorten the message', IDEMPOTENCY_CONFLICT: 'Couldn’t send this copy — write it again', RATE_LIMITED: 'Slow down a little, then try again',
+    FORBIDDEN: 'Your role can’t send messages here', ACCOUNT_SUSPENDED: 'Your account can’t send messages right now',
+  },
+  reportTitle: 'Report message', reportReason: 'What’s wrong?', reportNote: 'Anything else we should know? (optional)',
+  reportPrivacy: 'Plannity’s moderation team sees the reported message and a few messages around it. The sender isn’t told who reported it.',
+  reportSubmit: 'Send report', reportSent: 'Thanks — we got your report', reportSentBody: 'Our team reviews reports and acts on them. If you feel unsafe or the work is stuck, contact support too.',
+  reasons: { SPAM: 'Spam or scam link', HARASSMENT: 'Harassment or threats', SCAM: 'Asking for money or details off-platform', INAPPROPRIATE: 'Inappropriate content', PERSONAL_DATA: 'Shares someone’s private data', OTHER: 'Something else' },
+}
+
+export default ch

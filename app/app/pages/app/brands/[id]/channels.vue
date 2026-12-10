@@ -249,7 +249,7 @@ const igMissing = computed(() => !!connOf('facebook') && !connOf('instagram'))
           <!-- Not connected -->
           <template v-else>
             <p class="mt-3 text-sm text-muted">{{ t(`channels.what.${c.platform}`) }}</p>
-            <p v-if="included" class="mt-3 text-xs text-muted"><span class="font-semibold text-ink">{{ t('channels.needTitle') }}:</span> {{ t(`channels.need.${c.platform}`) }}</p>
+            <p v-if="included" class="mt-3 text-xs text-muted"><span class="font-semibold text-fg">{{ t('channels.needTitle') }}:</span> {{ t(`channels.need.${c.platform}`) }}</p>
             <p v-if="included && c.platform === 'instagram' && igMissing" class="mt-2 flex items-start gap-1.5 rounded-xl bg-warning/15 p-2 text-xs"><CircleAlert class="mt-0.5 size-3.5 shrink-0 text-warning" />{{ t('channels.igNotLinked') }}</p>
             <div class="mt-auto pt-4">
               <button v-if="!included" type="button" class="btn-secondary w-full" disabled :title="t('channels.lockedTitle')">
@@ -279,7 +279,7 @@ const igMissing = computed(() => !!connOf('facebook') && !connOf('instagram'))
           <span v-else class="grid size-10 place-items-center rounded-full bg-surface-2 font-display font-bold text-muted">{{ p.name.slice(0, 1).toUpperCase() }}</span>
           <span class="min-w-0 flex-1">
             <span class="block truncate font-semibold">{{ p.name }}</span>
-            <span class="flex items-center gap-1 text-xs" :class="p.instagram ? 'text-ink' : 'text-muted'">
+            <span class="flex items-center gap-1 text-xs" :class="p.instagram ? 'text-fg' : 'text-muted'">
               <UiPlatformBadge v-if="p.instagram" platform="instagram" size="xs" />{{ p.instagram ? t('channels.choose.withIg', { u: p.instagram.username ?? p.instagram.name ?? '' }) : t('channels.choose.noIg') }}
             </span>
           </span>

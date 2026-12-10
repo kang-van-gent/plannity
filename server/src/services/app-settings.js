@@ -75,6 +75,7 @@ const MAP = {
   rewardReferralsEnabled: 'REWARD_REFERRALS_ENABLED',
   notificationsEnabled: 'NOTIFICATIONS_ENABLED',
   realtimeEnabled: 'REALTIME_ENABLED',
+  chatEnabled: 'CHAT_ENABLED',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

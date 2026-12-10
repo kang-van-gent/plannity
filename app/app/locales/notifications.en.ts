@@ -12,8 +12,9 @@ const nt = {
   noAccess: 'You can no longer open this, or it was removed.', untitled: 'Untitled', someone: 'Someone',
   grouped: '{n} items', expand: 'Show all {n}', collapse: 'Collapse', markGroup: 'Mark group as read',
   essential: 'Important',
-  category: { ACCOUNT: 'Account & verification', TEAM: 'Team', CONTENT: 'Content & tasks', CAMPBOARD: 'CampBoard', BILLING: 'Billing', REWARDS: 'Rewards', FEEDBACK: 'Help requests', REMINDERS: 'Deadlines' },
+  category: { ACCOUNT: 'Account & verification', TEAM: 'Team', CONTENT: 'Content & tasks', CAMPBOARD: 'CampBoard', MESSAGES: 'Messages', BILLING: 'Billing', REWARDS: 'Rewards', FEEDBACK: 'Help requests', REMINDERS: 'Deadlines' },
   categoryHint: {
+    MESSAGES: 'New workroom messages (one alert until you open the chat)',
     ACCOUNT: 'Verification results and security — always on', TEAM: 'Invitations, new members and roles', CONTENT: 'Tasks assigned to you and review results',
     CAMPBOARD: 'Applications, offers, work and payments (contract steps always notify)', BILLING: 'Receipts and payment results — always on',
     REWARDS: 'Rewards you got and ones about to expire', FEEDBACK: 'Replies to your requests', REMINDERS: 'Delivery and payment deadlines',
@@ -21,6 +22,9 @@ const nt = {
   generic: { title: 'An update you can no longer view', body: 'It was removed or your access changed.' },
   fallback: { title: 'New update in {category}', body: 'Open to see the details' },
   tpl: {
+    chat_message_from_brand: { title: 'New message from {brand}', body: '{campaign} — open the chat to reply' },
+    chat_message_from_creator: { title: 'New message from {creator}', body: '{campaign} — open the chat to reply' },
+    chat_message_from_team: { title: 'New message in {campaign}', body: 'A teammate wrote to {creator}' },
     team_invited: { title: 'You’re invited to join {brand}', body: 'Accept or decline on the Brands page' },
     team_joined: { title: '{member} joined {brand}', body: 'Manage roles and positions on the Team page' },
     team_removed: { title: 'You’re no longer a member of {brand}', body: 'Content you worked on stays with the brand' },

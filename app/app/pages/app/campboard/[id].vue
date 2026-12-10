@@ -136,8 +136,8 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
               <p class="text-xs text-muted">{{ t('cb.listing.fee') }}: {{ el.data.value.feeCredits ? t('cb.common.credits', { n: el.data.value.feeCredits }) : t('cb.listing.feeFree') }}</p>
             </template>
           </section>
-          <p class="px-1 text-xs text-muted">{{ t('cb.board.disclaimer') }}</p>
-          <button v-if="!c.isOwnBrand" type="button" class="btn-ghost btn-sm w-full text-muted" @click="reportOpen = true"><Flag class="size-4" />{{ t('feedback.report') }}</button>
+          <p v-anim class="px-1 text-xs text-muted">{{ t('cb.board.disclaimer') }}</p>
+          <button v-if="!c.isOwnBrand" v-anim type="button" class="btn-ghost btn-sm w-full text-muted" @click="reportOpen = true"><Flag class="size-4" />{{ t('feedback.report') }}</button>
         </aside>
       </div>
 

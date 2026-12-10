@@ -5,10 +5,21 @@ const adm = {
     billing: 'การชำระเงิน', rewards: 'รางวัล', notifications: 'การแจ้งเตือน', 'chat-reports': 'รายงานแชท', audit: 'บันทึกการทำงาน', staff: 'ทีมงาน',
   },
   shell: {
+    waitingN: 'รอ {n} รายการ',
     title: 'คอนโซลทีมงาน', lock: 'ล็อก', backToApp: 'กลับไปที่แอป', locksAt: 'ล็อกอัตโนมัติ {time}', menu: 'เมนูคอนโซล',
     unavailable: 'ยังไม่เปิดใช้งาน', unavailableBody: 'โมดูลนี้ยังไม่ได้ติดตั้งหรือปิดอยู่บนเซิร์ฟเวอร์นี้ เมื่อเปิดใช้งานจะปรากฏที่นี่โดยอัตโนมัติ',
     mockNotice: 'คอนโซลทีมงานใช้ได้กับเซิร์ฟเวอร์จริงเท่านั้น (NUXT_PUBLIC_DATA_SOURCE=strapi)', staffLink: 'คอนโซลทีมงาน', loadMore: 'โหลดเพิ่ม',
     refresh: 'รีเฟรช', search: 'ค้นหา', all: 'ทั้งหมด', none: 'ไม่มี', yes: 'ใช่', no: 'ไม่', userId: 'ผู้ใช้ #{id}', hours: '{n} ชม.', saved: 'บันทึกแล้ว',
+  },
+  chat: {
+    subtitle: 'เฉพาะข้อความในห้องงานที่ถูกรายงานเท่านั้น ทีมงานค้นหาหรือเปิดดูบทสนทนาอื่นไม่ได้',
+    openReports: 'รายงานที่เปิดอยู่', messages24h: 'ข้อความ (24 ชม.)', hidden: 'ข้อความที่ซ่อน', restrictions: 'ผู้ส่งที่ถูกระงับ',
+    queue: 'รายงาน', status: { open: 'เปิดอยู่', closed: 'ปิดแล้ว' }, empty: 'ไม่มีรายงาน', reportsN: '{n} รายงาน',
+    campaign: 'แคมเปญ', brand: 'แบรนด์', creator: 'ครีเอเตอร์', sender: 'ผู้ส่ง', state: 'ข้อความ', isHidden: 'ซ่อนแล้ว', isVisible: 'แสดงอยู่', isRestricted: 'ระงับผู้ส่งแล้ว',
+    reports: 'รายงาน', message: 'ข้อความที่ถูกรายงาน', why: 'ทำไมต้องอ่านข้อความนี้?', whyPlaceholder: 'เช่น ตรวจสอบรายงานการคุกคาม',
+    auditNote: 'เหตุผลและการเข้าถึงนี้จะถูกบันทึกใน audit log (ไม่บันทึกตัวข้อความ)', show: 'แสดงข้อความและบริบทใกล้เคียง',
+    restrictTitle: 'ระงับผู้ส่งในแชทนี้?', restrictBody: 'ข้อความจะถูกซ่อนและผู้ส่งจะส่งข้อความเพิ่มในบทสนทนานี้ไม่ได้ แต่ยังเปิดข้อพิพาทและติดต่อซัพพอร์ตได้',
+    decided: 'บันทึกการตัดสินแล้ว', decisionNote: 'ข้อความต้นฉบับถูกเก็บเป็นหลักฐานแบบจำกัดสิทธิ์ ทั้งสองฝ่ายจะเห็นข้อความว่า “ถูกซ่อน”',
   },
   role: { SUPER_ADMIN: 'ผู้ดูแลสูงสุด', MODERATOR: 'ผู้ตรวจสอบ', SUPPORT: 'ซัพพอร์ต', FINANCE_REVIEWER: 'ตรวจสอบการเงิน', GROWTH_MANAGER: 'ฝ่ายการเติบโต' },
   mfa: {
@@ -37,7 +48,7 @@ const adm = {
   case: {
     back: 'คิวตรวจสอบ', subject: 'รายละเอียด', history: 'ประวัติการตัดสิน', noHistory: 'ยังไม่มีการตัดสิน', take: 'รับเคสนี้', release: 'ปล่อยเคส',
     assignedYou: 'คุณกำลังดูแลเคสนี้', assignedOther: 'ผู้ใช้ #{id} กำลังดูแลเคสนี้', decision: 'การตัดสิน',
-    action: { APPROVE: 'อนุมัติ', REJECT: 'ปฏิเสธ', REQUEST_CHANGES: 'ขอข้อมูลเพิ่ม', ESCALATE: 'ส่งต่อ', CLOSE: 'ปิดโดยไม่ดำเนินการ', REOPEN: 'เปิดเคสอีกครั้ง', HIDE_LISTING: 'ซ่อนประกาศ', RESTORE_LISTING: 'คืนประกาศ', RECORD_OUTCOME: 'บันทึกผล' },
+    action: { APPROVE: 'อนุมัติ', REJECT: 'ปฏิเสธ', REQUEST_CHANGES: 'ขอข้อมูลเพิ่ม', ESCALATE: 'ส่งต่อ', CLOSE: 'ปิดโดยไม่ดำเนินการ', REOPEN: 'เปิดเคสอีกครั้ง', HIDE_LISTING: 'ซ่อนประกาศ', RESTORE_LISTING: 'คืนประกาศ', RECORD_OUTCOME: 'บันทึกผล', HIDE_MESSAGE: 'ซ่อนข้อความ', RESTRICT_SENDER: 'ซ่อน + ห้ามผู้ส่งส่งต่อ', DISMISS: 'ปิดรายงาน (ไม่พบปัญหา)' },
     reason: 'เหตุผล', reasonPick: 'เลือกเหตุผล',
     reasons: { DOCS_OK: 'เอกสารถูกต้อง', DOCS_MISMATCH: 'ข้อมูลไม่ตรงกัน', DOCS_UNREADABLE: 'เอกสารอ่านไม่ได้', NEEDS_MORE_INFO: 'ต้องการข้อมูลเพิ่ม', POLICY_VIOLATION: 'ผิดนโยบาย', MISLEADING: 'ทำให้เข้าใจผิด', DUPLICATE: 'ซ้ำ', NO_ISSUE: 'ไม่พบปัญหา', OTHER: 'อื่น ๆ' },
     publicReason: 'ข้อความถึงผู้ใช้', publicReasonHint: 'ผู้ใช้จะเห็นข้อความนี้ บอกสิ่งที่ต้องทำต่อ', privateNote: 'บันทึกภายใน', privateNoteHint: 'เห็นเฉพาะทีมงาน',

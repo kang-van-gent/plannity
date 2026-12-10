@@ -56,7 +56,8 @@ module.exports = {
   updatePreferences: handle((ctx, user) => svc().updatePreferences(user, body(ctx)), { write: true }),
   /** Short-lived, single-use socket ticket. 404 when the gateway is off: the app polls instead. */
   ticket: handle((ctx, user) => {
-    if (!flag('realtime_enabled') || !flag('notifications_enabled')) {
+    // Shared gateway: used by the inbox and by workroom chat; either one being on is enough.
+    if (!flag('realtime_enabled') || !(flag('notifications_enabled') || flag('chat_enabled'))) {
       fail(ctx, 404, 'MODULE_UNAVAILABLE', 'Realtime is switched off');
       return undefined;
     }

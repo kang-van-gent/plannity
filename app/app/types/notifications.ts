@@ -1,6 +1,6 @@
 /** Notification Center (03-notifications.md). Mirrors server/src/notifications. */
-export type NotificationCategory = 'ACCOUNT' | 'TEAM' | 'CONTENT' | 'CAMPBOARD' | 'BILLING' | 'REWARDS' | 'FEEDBACK' | 'REMINDERS'
-export const NOTIFICATION_CATEGORIES: NotificationCategory[] = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS']
+export type NotificationCategory = 'ACCOUNT' | 'TEAM' | 'CONTENT' | 'CAMPBOARD' | 'MESSAGES' | 'BILLING' | 'REWARDS' | 'FEEDBACK' | 'REMINDERS'
+export const NOTIFICATION_CATEGORIES: NotificationCategory[] = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS']
 
 export interface AppNotification {
   id: string

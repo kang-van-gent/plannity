@@ -35,7 +35,10 @@
         "REOPEN",
         "HIDE_LISTING",
         "RESTORE_LISTING",
-        "RECORD_OUTCOME"
+        "RECORD_OUTCOME",
+        "HIDE_MESSAGE",
+        "RESTRICT_SENDER",
+        "DISMISS"
       ],
       "required": true
     },

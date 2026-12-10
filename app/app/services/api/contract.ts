@@ -300,6 +300,8 @@ export type ApiErrorCode =
   | 'STAFF_LOCKED' | 'STEP_UP_REQUIRED' | 'MFA_ENROLLMENT_REQUIRED' | 'ALREADY_ENROLLED' | 'INVALID_CODE' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED'
   | 'STALE' | 'STALE_CASE' | 'STALE_SOURCE' | 'SOURCE_GONE' | 'SELF_REVIEW' | 'ASSIGNED_TO_OTHER' | 'MODULE_UNAVAILABLE' | 'STAFF_ACCOUNT'
   | 'LAST_SUPER_ADMIN' | 'TRANSFER_ALREADY_USED' | 'AMOUNT_MISMATCH' | 'NOT_CONFIGURED'
+  // Workroom chat (04-realtime-chat.md)
+  | 'CHAT_READ_ONLY' | 'CHAT_RESTRICTED' | 'MESSAGE_TOO_LONG' | 'IDEMPOTENCY_CONFLICT' | 'ACCOUNT_SUSPENDED'
 
 /** Mirrors the error envelope in spec §17: {error:{code,message,fieldErrors,requestId}}. */
 export class ApiError extends Error {

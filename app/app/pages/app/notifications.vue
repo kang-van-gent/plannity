@@ -93,7 +93,7 @@ const unreadIn = (r: Row) => [r.first, ...r.rest].filter((n) => !n.readAt).lengt
 </script>
 
 <template>
-  <div class="w-full max-w-4xl">
+  <div class="w-full">
     <UiPageHeader :title="t('nt.title')" :subtitle="t('nt.subtitle')">
       <div class="flex flex-wrap items-center gap-2">
         <span class="hidden items-center gap-1.5 text-xs font-semibold text-muted sm:flex" :title="ntf.live.value ? t('nt.live') : t('nt.polling')">
@@ -106,8 +106,8 @@ const unreadIn = (r: Row) => [r.first, ...r.rest].filter((n) => !n.readAt).lengt
 
     <div v-anim class="mb-4 flex flex-wrap items-center gap-2">
       <div role="tablist" class="inline-flex gap-1 rounded-2xl bg-surface-2 p-1">
-        <button type="button" role="tab" :aria-selected="!unreadOnly" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="!unreadOnly ? 'bg-surface shadow-soft' : 'text-muted hover:text-ink'" @click="setQuery({ view: undefined })">{{ t('nt.tabs.all') }}</button>
-        <button type="button" role="tab" :aria-selected="unreadOnly" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="unreadOnly ? 'bg-surface shadow-soft' : 'text-muted hover:text-ink'" @click="setQuery({ view: 'unread' })">
+        <button type="button" role="tab" :aria-selected="!unreadOnly" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="!unreadOnly ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="setQuery({ view: undefined })">{{ t('nt.tabs.all') }}</button>
+        <button type="button" role="tab" :aria-selected="unreadOnly" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="unreadOnly ? 'bg-surface text-fg shadow-soft' : 'text-muted hover:bg-surface/60 hover:text-fg'" @click="setQuery({ view: 'unread' })">
           {{ t('nt.tabs.unread') }}<span v-if="ntf.unread.value" class="ml-1.5 rounded-full bg-brand-500 px-1.5 py-0.5 text-[0.625rem] font-bold text-white">{{ badgeText(ntf.unread.value, ntf.capped.value) }}</span>
         </button>
       </div>

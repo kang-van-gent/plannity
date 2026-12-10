@@ -54,7 +54,10 @@ test('Super admin console end to end', { skip, timeout: 300_000 }, async (t) => 
     if (!j.jwt) return { failed: status, error: j.error };
     let staffSession = null;
     const call = async (method, p, data, headers = {}) => {
-      const res = await fetch(`${API}${p}`, { method, headers: { authorization: `Bearer ${j.jwt}`, 'content-type': 'application/json', ...(staffSession ? { 'x-staff-session': staffSession } : {}), ...headers }, body: data === undefined ? undefined : JSON.stringify({ data }) });
+      // The staff CLI blocks this process for several seconds (execFileSync), so a pooled keep-alive socket can be
+      // closed by the server meanwhile; the first reuse then fails with ECONNRESET before the request is sent. Retry once.
+      const send = () => fetch(`${API}${p}`, { method, headers: { authorization: `Bearer ${j.jwt}`, 'content-type': 'application/json', ...(staffSession ? { 'x-staff-session': staffSession } : {}), ...headers }, body: data === undefined ? undefined : JSON.stringify({ data }) });
+      const res = await send().catch((e) => { if (e?.cause?.code === 'ECONNRESET') return send(); throw e; });
       const text = await res.text();
       let body = {}; try { body = JSON.parse(text); } catch { /* empty */ }
       return { status: res.status, data: body.data, error: body.error, raw: text };

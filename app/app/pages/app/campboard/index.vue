@@ -103,6 +103,6 @@ const sortOpts = computed(() => (['newest', 'closing', 'cash'] as const).map((v)
         <button type="button" class="btn-secondary" :disabled="q.pending.value" @click="page++">{{ t('common.showMore') }}</button>
       </div>
     </template>
-    <p class="mt-6 flex items-start gap-2 text-xs text-muted"><Info class="mt-0.5 size-3.5 shrink-0" />{{ t('cb.board.disclaimer') }}</p>
+    <p v-anim class="mt-6 flex items-start gap-2 text-xs text-muted"><Info class="mt-0.5 size-3.5 shrink-0" />{{ t('cb.board.disclaimer') }}</p>
   </div>
 </template>

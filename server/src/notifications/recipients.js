@@ -36,6 +36,8 @@ const s = (v) => (v === null || v === undefined ? null : String(v));
 function createLookups(strapi) {
   const docs = (uid) => strapi.documents(uid);
   return {
+    /** Chat owns who may read a room; it answers with readers (minus sender, muted, already-read). */
+    chatAlert: (conversationId, messageId) => require('../chat/service').createChat(strapi).alertRecipients(conversationId, messageId),
     async members(brandId) {
       if (!brandId) return [];
       const rows = await docs(UID.MEMBERSHIP).findMany({ filters: { brand: { documentId: brandId }, status: 'active' }, fields: ['role'], populate: { user: { fields: ['id', 'blocked'] } }, limit: 500 });
@@ -292,6 +294,22 @@ async function offerAnswer(e, L, templateKey) {
     brandId: a.campaign.brand.documentId, essential: true, semanticKey: `offer:${e.data.offerId}:${accepted ? 'accepted' : 'declined'}`,
   }));
 }
+
+/**
+ * Workroom message (04-realtime-chat.md §5): ONE grouped alert per unread burst. The semantic key
+ * includes the reader's read position, so further messages before they open the thread collapse
+ * into the same notice, and a replayed event never duplicates. No message text, ever.
+ */
+RULES['chat.message.created'] = async (e, L) => {
+  const r = await L.chatAlert(e.data.conversationId, e.data.messageId);
+  if (!r) return [];
+  return r.recipients.map((x) => ({
+    userId: String(x.userId), category: 'MESSAGES', templateKey: x.role === 'creator' ? 'chat.message_from_brand' : r.senderSide === 'creator' ? 'chat.message_from_creator' : 'chat.message_from_team',
+    params: { campaign: r.campaignTitle, brand: r.brandName, creator: r.creatorName },
+    resource: { type: 'conversation', id: String(r.conv.id) }, brandId: r.conv.brand_id,
+    groupKey: `chat:${r.conv.id}`, semanticKey: `chat:${r.conv.id}:after:${x.lastReadSeq}`,
+  }));
+};
 
 const TYPES = Object.keys(RULES);
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowRightLeft, BadgeCheck, CheckCircle2, CircleDollarSign, FileText, Flag, Gift, MessageCircle, Package, PartyPopper, Send, ShieldCheck, Truck, XCircle } from '@lucide/vue'
+import { AlertTriangle, ArrowRightLeft, BadgeCheck, CheckCircle2, CircleDollarSign, FileText, Flag, Gift, MessageCircle, MessagesSquare, Package, PartyPopper, Send, ShieldCheck, Truck, XCircle } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import type { AmendmentKind, Assignment, AssignmentEvent, DisputeReason } from '~/types/campboard'
 
@@ -107,6 +107,28 @@ function eventText(e: AssignmentEvent) {
   return t(`cb.events.${e.type}`, p)
 }
 const fieldErr = (k: string) => (errors.value[k] ? t(`cb.fieldErrors.${errors.value[k]}`) : null)
+
+// ---- workroom chat (04-realtime-chat.md): the room opens with the assignment; ensure covers older ones.
+const chat = useChat()
+const chatId = ref<string | null>(null)
+const chatUnread = ref(0)
+const chatOpen = computed({
+  get: () => route.query.chat === '1' && Boolean(chatId.value),
+  set: (v: boolean) => { navigateTo({ query: { ...route.query, chat: v ? '1' : undefined } }, { replace: true }) },
+})
+async function loadChat() {
+  if (!chat.enabled.value) return
+  try {
+    const c = await chat.ensure(id.value)
+    chatId.value = c.id
+    chatUnread.value = c.unread
+  } catch { chatId.value = null }
+}
+watch(id, loadChat)
+onMounted(loadChat)
+// Unread changes (new message here or read in another tab) refresh the badge.
+watch([chat.version, chat.unread], () => { if (chatId.value && !chatOpen.value) loadChat() })
+watch(chatOpen, (open) => { if (!open) loadChat() })
 const termsOpen = ref(false)
 </script>
 
@@ -124,6 +146,10 @@ const termsOpen = ref(false)
             <CbBadge v-if="a.overdue" tone="danger" :label="t('cb.common.overdue')" />
           </div>
         </template>
+        <button v-if="chatId" type="button" class="btn-primary relative" @click="chatOpen = true">
+          <MessagesSquare class="size-4" />{{ t('ch.workroomChat') }}
+          <span v-if="chatUnread" class="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-pink px-1.5 text-[0.6875rem] font-bold text-white ring-2 ring-bg" :aria-label="t('ch.unreadN', { n: chatUnread })">{{ badgeText(chatUnread) }}</span>
+        </button>
         <NuxtLink v-if="!isCreator" :to="`/app/campaigns/${a.campaignId}`" class="btn-secondary"><FileText class="size-4" />{{ t('cb.campaign.tabs.overview') }}</NuxtLink>
       </UiPageHeader>
 
@@ -324,5 +350,10 @@ const termsOpen = ref(false)
         <CbBriefDetails :brief="a.terms" compact />
       </SidePanel>
     </template>
+    <SidePanel :open="chatOpen" size="lg" :title="t('ch.workroomChat')" :subtitle="a?.campaignTitle" :guard="false" @close="chatOpen = false">
+      <div class="-mx-5 -my-5 h-[calc(100dvh-7.5rem)] sm:-mx-7 sm:h-[calc(100dvh-8.5rem)]">
+        <ChatThread :conversation-id="chatId" :show-assignment-link="false" />
+      </div>
+    </SidePanel>
   </div>
 </template>

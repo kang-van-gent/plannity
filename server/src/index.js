@@ -60,6 +60,10 @@ const AUTHENTICATED_ACTIONS = {
   'api::notification.notification': Object.keys(require('./api/notification/controllers/notification')).filter((a) => a !== 'status'),
   // Notification health for staff: same console guard (staff + MFA session + platform.audit.read / events.replay).
   'api::notification.admin-notifications': Object.keys(require('./api/notification/controllers/admin-notifications')),
+  // Workroom chat (04-realtime-chat.md): every handler re-derives access from the assignment + brand role.
+  'api::chat.chat': Object.keys(require('./api/chat/controllers/chat')).filter((a) => a !== 'status'),
+  // Chat moderation: same console guard (staff + MFA session + platform.chat.report.review).
+  'api::chat.admin-chat': Object.keys(require('./api/chat/controllers/admin-chat')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -71,6 +75,8 @@ const PUBLIC_ACTIONS = {
   'api::campboard.campboard': ['status'],
   // Whether the Notification Center / realtime gateway are on, so the app can show the bell.
   'api::notification.notification': ['status'],
+  // Whether workroom chat is on, so the app can show Messages.
+  'api::chat.chat': ['status'],
 };
 
 async function grantPermissions(strapi, roleType, map) {
@@ -152,6 +158,8 @@ module.exports = {
     await require('./rewards').bootstrap(strapi);
     // Notification Center & realtime gateway (03-notifications.md): inbox consumer, reminders, /realtime.
     await require('./notifications').bootstrap(strapi);
+    // Workroom chat: after notifications (it registers rooms on that module's realtime gateway).
+    await require('./chat').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);
