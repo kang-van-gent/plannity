@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FlaskConical, MessageSquareHeart, PanelLeftClose, PanelLeftOpen } from '@lucide/vue'
+import { FlaskConical, Menu, MessageSquareHeart, PanelLeftClose, PanelLeftOpen } from '@lucide/vue'
 
 const { t } = useLocale()
 const brands = useBrands()
@@ -13,6 +13,11 @@ const feedbackOpen = ref(false)
 const collapsed = useCookie<boolean>('sidebar-collapsed', { default: () => false, maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
 const route = useRoute()
 watch(() => route.fullPath, () => { navOpen.value = false })
+// Creator view on phones: the tab bar has no "More" tab, so the header carries the menu button.
+const features = useFeatures()
+const cb = useCampboard()
+const creatorView = computed(() => features.campboard && cb.view.value === 'creator')
+const menuUnread = computed(() => (features.notifications && notifications.unread.value > 0) || (features.chat && chat.unread.value > 0))
 
 useSeoMeta({ robots: 'noindex, nofollow' })
 // The person's text size (Settings → Appearance), only inside the app panel.
@@ -72,14 +77,19 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
     <div class="min-w-0">
       <header class="sticky top-0 z-40 border-b border-line/70 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 sm:border-line sm:bg-bg/85">
         <div class="flex h-14 items-center gap-2 px-3 sm:h-auto sm:gap-3 sm:px-6 sm:py-3 lg:px-10">
-          <NuxtLink to="/app" class="hidden shrink-0 sm:flex lg:hidden" aria-label="Plannity"><AppLogo variant="mark" eager class="h-8" /></NuxtLink>
-          <AppBrandSwitcher class="min-w-0 flex-1 sm:flex-none" />
+          <NuxtLink v-if="!creatorView" to="/app" class="hidden shrink-0 sm:flex lg:hidden" aria-label="Plannity"><AppLogo variant="mark" eager class="h-8" /></NuxtLink>
+          <!-- Creator view on phones: brand scope and platform credits aren't part of creator work. -->
+          <NuxtLink v-if="creatorView" to="/app" class="flex min-h-11 flex-1 items-center lg:hidden" aria-label="Plannity"><AppLogo variant="lockup" eager class="h-8" /></NuxtLink>
+          <AppBrandSwitcher class="min-w-0 flex-1 sm:flex-none" :class="creatorView && 'max-lg:hidden'" />
           <div class="ml-auto flex shrink-0 items-center gap-2">
             <AppNotificationBell />
-            <AppCreditPill />
+            <AppCreditPill :class="creatorView && 'max-lg:hidden'" />
             <div class="hidden sm:block"><LocaleSwitch /></div>
             <div class="hidden sm:block"><ThemeToggle /></div>
             <AppProfileMenu />
+            <button v-if="creatorView" type="button" class="btn-icon lg:hidden relative" :aria-label="menuUnread ? `${t('nav.more')} (${t('nav.hasUnread')})` : t('nav.more')" :aria-expanded="navOpen" @click="navOpen = true">
+              <Menu class="size-5" /><span v-if="menuUnread" class="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-pink ring-2 ring-surface" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
@@ -92,6 +102,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
     <AppTabBar @more="navOpen = true" />
 
     <SidePanel :open="navOpen" size="sm" title="Plannity" :subtitle="t('brand.tagline')" @close="navOpen = false">
+      <CbViewSwitch v-if="features.campboard" class="w-full [&>button]:flex-1" />
       <AppNav @navigate="navOpen = false" />
       <div class="grid gap-2 rounded-2xl bg-surface-2 p-3">
         <div class="flex items-center justify-between gap-3">
@@ -103,6 +114,7 @@ onBeforeUnmount(() => { clearInterval(coverTimer); window.removeEventListener('f
           <ThemeToggle />
         </div>
       </div>
+      <AppInstallApp />
       <button type="button" class="btn-secondary w-full" @click="navOpen = false; feedbackOpen = true"><MessageSquareHeart class="size-4" />{{ t('feedback.title') }}</button>
       <p v-if="isMock" class="rounded-xl bg-sun/15 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-sun">{{ t('common.mockBadge') }}</p>
     </SidePanel>

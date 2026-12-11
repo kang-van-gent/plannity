@@ -20,7 +20,9 @@ const loading = ref(false)
 const forgotOpen = ref(false)
 const forgotEmail = ref('')
 const forgotSending = ref(false)
-const next = computed(() => safeNextPath(route.query.next))
+// No ?next= (e.g. back from the sign-up confirmation email): use the destination saved at sign-up.
+const pending = usePendingNext()
+const next = computed(() => (typeof route.query.next === 'string' ? safeNextPath(route.query.next) : pending.peek()))
 
 // Back from a failed/cancelled social sign-in (/auth/callback → /login?oauth=…).
 onMounted(() => {
@@ -52,8 +54,9 @@ async function submit() {
   try {
     const user = await session.login(form.email, form.password)
     notify.success(t('auth.welcomeBack', { name: user.name }), t('auth.welcomeBackBody'))
-    const next = safeNextPath(route.query.next)
-    await navigateTo(next)
+    const to = next.value
+    pending.clear()
+    await navigateTo(to)
   } catch (e) {
     if (isApiError(e) && e.status === 401) {
       errors.password = t('auth.invalidCredentials')

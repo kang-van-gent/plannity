@@ -23,7 +23,8 @@ const overview = useQuery(() => api.campboard.overview(brandId.value), { watch: 
 const showOverview = ref(false)
 type HTab = CampaignLifecycle
 const H_TABS: HTab[] = ['RECRUITING', 'ACTIVE', 'DRAFT', 'COMPLETED', 'CANCELLED']
-const hTab = ref<HTab>((route.query.tab as HTab) || 'RECRUITING')
+const tabQuery = typeof route.query.tab === 'string' ? route.query.tab : ''
+const hTab = ref<HTab>((H_TABS as string[]).includes(tabQuery) ? (tabQuery as HTab) : 'RECRUITING')
 const tabOf = (c: Campaign): HTab => (c.lifecycle === 'PAUSED' ? 'RECRUITING' : c.lifecycle === 'ACTIVE' && c.recruitmentState === 'OPEN' ? 'RECRUITING' : c.lifecycle)
 const hCount = (tab: HTab) => (campaigns.data.value ?? []).filter((c) => tabOf(c) === tab).length
 const hShown = computed(() => (campaigns.data.value ?? []).filter((c) => tabOf(c) === hTab.value))
@@ -38,7 +39,7 @@ watch(() => campaigns.data.value, (list) => {
 // ---------------------------------------------------------------- creator
 type CTab = 'applied' | 'offers' | 'active' | 'awaitingPayment' | 'completed' | 'external'
 const C_TABS: CTab[] = ['applied', 'offers', 'active', 'awaitingPayment', 'completed', 'external']
-const cTab = ref<CTab>('active')
+const cTab = ref<CTab>((C_TABS as string[]).includes(tabQuery) ? (tabQuery as CTab) : 'active')
 const myApps = useQuery(() => api.campboard.myApplications(), { immediate: false })
 const myAsg = useQuery(() => api.campboard.assignments('creator'), { immediate: false })
 const jobs = useQuery(() => api.campboard.externalJobs(), { immediate: false })
@@ -51,7 +52,14 @@ const appsIn = (tab: CTab): Application[] => (myApps.data.value ?? []).filter((a
 const asgIn = (tab: CTab) => (myAsg.data.value ?? []).filter((a) => cTabOfAsg(a) === tab)
 const cCount = (tab: CTab) => (tab === 'external' ? jobs.data.value?.length ?? 0 : appsIn(tab).length + asgIn(tab).length)
 const creatorLoading = computed(() => !myApps.loaded.value || !myAsg.loaded.value)
-watch(creatorLoading, (l) => { if (!l && !cCount(cTab.value)) cTab.value = C_TABS.find((x) => cCount(x)) ?? cTab.value })
+watch(creatorLoading, (l) => { if (!l && !cCount(cTab.value) && !route.query.tab) cTab.value = C_TABS.find((x) => cCount(x)) ?? cTab.value })
+// The open tab lives in the URL, so Back from a workroom or campaign lands on the same tab.
+// Picking a tab writes it; the automatic "first tab with something" choice does not.
+function pickTab(tab: HTab | CTab) {
+  if (view.value === 'hiring') hTab.value = tab as HTab
+  else cTab.value = tab as CTab
+  navigateTo({ query: { ...route.query, tab } }, { replace: true })
+}
 </script>
 
 <template>
@@ -66,9 +74,9 @@ watch(creatorLoading, (l) => { if (!l && !cCount(cTab.value)) cTab.value = C_TAB
     <!-- ============================ HIRING ============================ -->
     <template v-if="view === 'hiring'">
       <div v-anim class="mb-4 flex flex-wrap items-center gap-2">
-        <div class="h-scroll min-w-0 flex-1 max-sm:basis-full" role="tablist" :aria-label="t('cb.campaigns.title')">
+        <div class="flex min-w-0 flex-1 flex-wrap gap-2 max-sm:basis-full sm:flex-nowrap sm:overflow-x-auto sm:overscroll-x-contain [scrollbar-width:none]" role="tablist" :aria-label="t('cb.campaigns.title')">
           <button v-for="x in H_TABS" :key="x" type="button" role="tab" :aria-selected="hTab === x" class="chip shrink-0 gap-1.5 px-3.5 py-2 text-sm"
-            :class="hTab === x ? 'bg-brand-500 text-white shadow-pop' : 'bg-surface text-muted hover:text-fg'" @click="hTab = x">
+            :class="hTab === x ? 'bg-brand-500 text-white shadow-pop' : 'bg-surface text-muted hover:text-fg'" @click="pickTab(x)">
             {{ t(`cb.campaigns.tabs.${x}`) }}<span class="rounded-full px-1.5 text-[0.6875rem]" :class="hTab === x ? 'bg-white/25' : 'bg-surface-2'">{{ hCount(x) }}</span>
           </button>
         </div>
@@ -123,9 +131,9 @@ watch(creatorLoading, (l) => { if (!l && !cCount(cTab.value)) cTab.value = C_TAB
         <NuxtLink to="/app/creator/profile" class="btn-primary">{{ t('cb.campaigns.createProfile') }}</NuxtLink>
       </UiEmptyState>
       <template v-else>
-        <div v-anim class="h-scroll mb-4" role="tablist" :aria-label="t('cb.campaigns.title')">
+        <div v-anim class="mb-4 flex flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto sm:overscroll-x-contain [scrollbar-width:none]" role="tablist" :aria-label="t('cb.campaigns.title')">
           <button v-for="x in C_TABS" :key="x" type="button" role="tab" :aria-selected="cTab === x" class="chip shrink-0 gap-1.5 px-3.5 py-2 text-sm"
-            :class="cTab === x ? 'bg-brand-500 text-white shadow-pop' : 'bg-surface text-muted hover:text-fg'" @click="cTab = x">
+            :class="cTab === x ? 'bg-brand-500 text-white shadow-pop' : 'bg-surface text-muted hover:text-fg'" @click="pickTab(x)">
             {{ t(`cb.campaigns.creatorTabs.${x}`) }}<span class="rounded-full px-1.5 text-[0.6875rem]" :class="cTab === x ? 'bg-white/25' : 'bg-surface-2'">{{ cCount(x) }}</span>
           </button>
         </div>

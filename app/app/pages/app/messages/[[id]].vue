@@ -12,9 +12,16 @@ const router = useRouter()
 const chat = useChat()
 const activeId = computed(() => (typeof route.params.id === 'string' && route.params.id ? route.params.id : null))
 
-const unreadOnly = ref(false)
-const archived = ref(false)
-const mode = ref<'' | 'creator' | 'hiring'>('')
+// Filters persist for the session: the list and a room are separate page instances, so
+// Back from a room would otherwise reset them.
+const filters = useState('ch-inbox-filters', () => ({ unreadOnly: false, archived: false, mode: '' as '' | 'creator' | 'hiring' }))
+const unreadOnly = computed({ get: () => filters.value.unreadOnly, set: (v) => { filters.value.unreadOnly = v } })
+const archived = computed({ get: () => filters.value.archived, set: (v) => { filters.value.archived = v } })
+const mode = computed({ get: () => filters.value.mode, set: (v) => { filters.value.mode = v } })
+// Phones: an open room is a full-screen layer sized to the visual viewport (composer stays
+// above the keyboard); the tab bar steps aside.
+useHideTabBar(() => !!activeId.value)
+useVisualViewport()
 const items = ref<ChatConversationSummary[]>([])
 const nextCursor = ref<string | null>(null)
 const loading = ref(false)
@@ -51,7 +58,7 @@ const modeOptions = computed(() => [
   <div class="w-full">
     <UiPageHeader :title="t('ch.title')" :subtitle="t('ch.subtitle')" :class="activeId ? 'max-lg:hidden' : ''" />
     <div v-anim class="card grid h-[calc(100dvh-13rem)] min-h-[28rem] overflow-hidden lg:h-[calc(100dvh-14rem)] lg:grid-cols-[22rem_minmax(0,1fr)]"
-      :class="activeId ? 'max-lg:h-[calc(100dvh-var(--tabbar-h,5rem)-6rem)]' : ''">
+      :class="activeId ? 'max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--vvt,0px)] max-lg:z-[60] max-lg:h-[var(--vvh,100dvh)] max-lg:min-h-0 max-lg:rounded-none max-lg:border-0 max-lg:pt-[env(safe-area-inset-top)]' : ''">
       <!-- list -->
       <aside class="flex min-h-0 flex-col border-line lg:border-r" :class="activeId ? 'max-lg:hidden' : ''">
         <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-4 py-3">

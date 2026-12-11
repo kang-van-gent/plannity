@@ -553,6 +553,7 @@ const en: Messages = {
     consideration: 'Consideration', considerationHint: 'Help people decide', conversion: 'Conversion', conversionHint: 'Drive sales or bookings',
   },
 
+  pwa: { install: 'Install the Plannity app', hint: 'Open it from your home screen like an app. No app store needed.', ios1: 'Tap the Share button at the bottom of Safari', ios2: 'Choose “Add to Home Screen”, then tap “Add”' },
   auth: {
     continueWith: 'Continue with {provider}', orEmail: 'or use your email', redirecting: 'Redirecting…',
     socialTerms: 'By continuing with Google you agree to our',
@@ -571,6 +572,13 @@ const en: Messages = {
     resetLinkBadBody: 'Reset links work once. Ask for a new one from the sign-in page.', resetRequestNew: 'Request a new link', backToLogin: 'Back to sign in',
     emailConfirmed: 'Email confirmed', emailConfirmedBody: 'Sign in to start planning',
     resetSent: 'Request sent', resetSentBody: "If this email has an account, you'll get a link in a few minutes",
+    intent: {
+      title: 'How will you use Plannity?', body: 'Pick one to start in the right place. You can add the other later on the same account.',
+      creator: 'I’m a creator', creatorHint: 'KOC, KOL or influencer: build a profile and find brand jobs',
+      brand: 'I’m a brand or agency', brandHint: 'Plan content and find creators for your brands',
+      creatorTitle: 'Create your creator profile', creatorBody: 'Sign up first, then set up your profile right away. The name you enter becomes your profile name.',
+      creatorSubmit: 'Sign up and create profile', switchToBrand: 'Sign up as a brand or agency instead', switchToCreator: 'Sign up as a creator instead',
+    },
     registerTitle: 'Start for free', registerSubtitle: 'Sign up and verify your email to get {n} trial credits. No card needed.',
     name: 'Name', passwordHint: 'At least 8 characters; mixing numbers and symbols is safer', acceptPrefix: 'I accept the',
     register: 'Create account', checkInbox: 'Check your inbox', checkInboxBody: 'We sent a verification link to {email}',

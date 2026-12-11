@@ -1,4 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
+import { OFFLINE_HTML } from './server/offline-page'
+
+/** FNV-1a: a short content hash for the offline page's precache revision. */
+const revisionOf = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) }
 
 // Applied before first paint so there is no flash of the wrong theme or of
 // not-yet-animated content. Kept tiny and dependency free on purpose.
@@ -15,6 +19,68 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   css: ['~/assets/css/main.css'],
+  modules: ['@vite-pwa/nuxt'],
+
+  // Installable app (PWA). The service worker only caches the app's own build files, icons and
+  // fonts. Pages and every /api call always go to the network (they carry account data and
+  // payment links), with the /offline page shown when there is no connection.
+  pwa: {
+    registerType: 'autoUpdate',
+    manifest: {
+      id: '/app',
+      name: 'Plannity',
+      short_name: 'Plannity',
+      description: 'วางแผนคอนเทนต์ หางานครีเอเตอร์ และจัดการแคมเปญในที่เดียว',
+      lang: 'th',
+      start_url: '/app?source=pwa',
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait',
+      theme_color: '#6C4CF5',
+      background_color: '#FBFAFF',
+      categories: ['business', 'productivity', 'social'],
+      icons: [
+        { src: '/brand/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/brand/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/brand/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+      shortcuts: [
+        { name: 'หางาน', short_name: 'หางาน', url: '/app/campboard', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
+        { name: 'งานของฉัน', short_name: 'งานของฉัน', url: '/app/campaigns', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
+        { name: 'ปฏิทิน', short_name: 'ปฏิทิน', url: '/app/calendar', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
+      ],
+    },
+    generateSW: {
+      // SSR pages are never served from cache: no app-shell fallback for navigations.
+      navigateFallback: null,
+      // Precache only what the offline page needs; app files are cached as they're used (light on mobile data).
+      globPatterns: ['brand/pwa-192.png'],
+      // /offline is a server route (server/routes/offline.get.ts), added here with a content-based revision.
+      // Nuxt's build-metadata JSON isn't needed offline, so it isn't precached.
+      manifestTransforms: [async (entries) => ({
+        manifest: [
+          ...entries.filter((e) => !e.url.startsWith('_nuxt/builds/')),
+          { url: '/offline', revision: revisionOf(OFFLINE_HTML), size: OFFLINE_HTML.length },
+        ],
+        warnings: [],
+      })],
+      cleanupOutdatedCaches: true,
+      // New versions take over at once (registerType autoUpdate), so the offline page works from the first visit.
+      clientsClaim: true,
+      skipWaiting: true,
+      runtimeCaching: [
+        // Pages: network only; offline → the precached offline page.
+        { urlPattern: ({ request }) => request.mode === 'navigate', handler: 'NetworkOnly', options: { precacheFallback: { fallbackURL: '/offline' } } },
+        // Build files have content hashes in their names: safe to serve from cache.
+        { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/_nuxt/'), handler: 'CacheFirst', options: { cacheName: 'app-build', expiration: { maxEntries: 250, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [200] } } },
+        { urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i, handler: 'StaleWhileRevalidate', options: { cacheName: 'google-fonts-css' } },
+        { urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i, handler: 'CacheFirst', options: { cacheName: 'google-fonts', expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } } },
+      ],
+    },
+    client: { installPrompt: true },
+    // Off in `nuxt dev` so hot reload never fights a service worker; test with a production build.
+    devOptions: { enabled: false },
+  },
   vite: {
     plugins: [tailwindcss()],
   },
@@ -64,12 +130,20 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'th' },
       titleTemplate: '%s | Plannity',
       meta: [
-        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
         { name: 'theme-color', content: '#6C4CF5' },
+        // Home-screen app on iOS (it ignores most of the web manifest).
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'Plannity' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       ],
       link: [
+        // Static so client-rendered pages (/app, /admin) have it in their first HTML too.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/png', href: '/brand/favicon-64.png' },
-        { rel: 'apple-touch-icon', href: '/brand/apple-touch-icon.png' },
+        // Solid background: iOS fills transparent icon areas with black.
+        { rel: 'apple-touch-icon', href: '/brand/apple-touch-icon-pwa.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         {

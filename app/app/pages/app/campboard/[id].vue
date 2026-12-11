@@ -54,6 +54,13 @@ async function answer(action: 'accept' | 'decline') {
   } catch (e) { notify.fromError(e); refreshAll() } finally { busy.value = false }
 }
 const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expiresAt, locale.value) : ''))
+
+// Phones: the main action for this listing's state sits in a bottom bar (tab bar steps aside).
+useHideTabBar()
+const isOpen = computed(() => !!el.data.value?.checks.find((x) => x.key === 'open')?.ok)
+const scrollTo = (anchor: string) => document.getElementById(anchor)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+const returnTo = computed(() => route.fullPath)
+const closesIn = computed(() => (c.value ? diffDays(c.value.dates.applicationClosesAt, todayISO()) : 0))
 </script>
 
 <template>
@@ -71,6 +78,19 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
           <CbPlatform v-for="p in c.platforms" :key="p" :platform="p" with-label class="chip bg-surface-2" />
           <span class="chip bg-surface-2 text-muted">{{ t('cb.campaign.briefRevision', { n: c.briefRevision }) }}</span>
         </div>
+        <!-- phones: what it pays, how many places are left and when it closes, before the brief -->
+        <dl class="mt-4 grid grid-cols-3 gap-2 lg:hidden">
+          <div class="col-span-3 rounded-2xl bg-surface px-4 py-3 shadow-soft">
+            <dt class="text-xs text-muted">{{ t('cb.common.perCreator') }}</dt>
+            <dd v-if="c.cashPerCreatorSatang" class="font-display text-2xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}</dd>
+            <dd v-else class="font-display text-lg font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</dd>
+            <dd v-if="c.giftValueSatang" class="text-sm text-muted">{{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}</dd>
+          </div>
+          <div class="col-span-3 grid grid-cols-2 gap-2 text-sm">
+            <p class="flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-2"><Users class="size-4 shrink-0 text-muted" />{{ t('cb.common.slots', { open: c.slotsOpen, total: c.slotLimit }) }}</p>
+            <p class="flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-2" :class="closesIn <= 3 && 'font-semibold text-danger'"><Clock class="size-4 shrink-0" :class="closesIn > 3 && 'text-muted'" />{{ t('cb.common.closes', { date: formatDate(c.dates.applicationClosesAt, locale, { day: 'numeric', month: 'short' }) }) }}</p>
+          </div>
+        </dl>
       </header>
 
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
@@ -78,9 +98,9 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
           <CbBriefDetails :brief="c" />
         </section>
 
-        <aside class="space-y-4 max-lg:order-first lg:sticky lg:top-24">
-          <!-- pay & capacity -->
-          <section v-anim class="card card-pad">
+        <aside class="space-y-4 lg:sticky lg:top-24">
+          <!-- pay & capacity (phones show it in the header) -->
+          <section v-anim class="card card-pad max-lg:hidden">
             <p v-if="c.cashPerCreatorSatang" class="font-display text-3xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}</p>
             <p v-else class="font-display text-xl font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
             <p class="text-xs text-muted">{{ t('cb.common.perCreator') }}<template v-if="c.giftValueSatang"> · {{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}</template></p>
@@ -97,7 +117,7 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
           </section>
 
           <!-- my application / offer -->
-          <section v-else-if="mine" v-anim class="card card-pad space-y-3">
+          <section v-else-if="mine" id="my-application" v-anim class="card card-pad scroll-mt-20 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h2 class="font-display text-lg font-bold">{{ t('cb.listing.yourApplication') }}</h2>
               <CbBadge :tone="APPLICATION_TONE[mine.status]" :label="t(`cb.appStatus.${mine.status}`)" />
@@ -125,12 +145,12 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
           </section>
 
           <!-- eligibility + apply -->
-          <section v-else v-anim class="card card-pad space-y-3">
+          <section v-else id="eligibility" v-anim class="card card-pad scroll-mt-20 space-y-3">
             <h2 class="font-display text-lg font-bold">{{ t('cb.eligibility.title') }}</h2>
             <div v-if="!el.data.value" class="skeleton h-40" />
             <template v-else>
-              <CbEligibility :value="el.data.value" />
-              <button v-if="el.data.value.eligible" type="button" class="btn-primary w-full" @click="applyOpen = true"><Send class="size-4" />{{ t('cb.listing.applyTitle') }}</button>
+              <CbEligibility :value="el.data.value" :return-to="returnTo" />
+              <button v-if="el.data.value.eligible" type="button" class="btn-primary w-full max-lg:hidden" @click="applyOpen = true"><Send class="size-4" />{{ t('cb.listing.applyTitle') }}</button>
               <NuxtLink v-else-if="el.data.value.checks.find((x) => x.key === 'open')?.ok" to="/app/creator/profile" class="btn-secondary w-full">{{ t('cb.eligibility.fix') }}<ArrowRight class="size-4" /></NuxtLink>
               <p v-else class="rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">{{ t('cb.listing.notOpen') }}</p>
               <p class="text-xs text-muted">{{ t('cb.listing.fee') }}: {{ el.data.value.feeCredits ? t('cb.common.credits', { n: el.data.value.feeCredits }) : t('cb.listing.feeFree') }}</p>
@@ -140,6 +160,20 @@ const expiresIn = computed(() => (offer.value ? relativeTime(offer.value.expires
           <button v-if="!c.isOwnBrand" v-anim type="button" class="btn-ghost btn-sm w-full text-muted" @click="reportOpen = true"><Flag class="size-4" />{{ t('feedback.report') }}</button>
         </aside>
       </div>
+
+      <!-- phones: one action for the listing's state -->
+      <CbStickyActions mobile-only>
+        <NuxtLink v-if="c.isOwnBrand" :to="`/app/campaigns/${c.id}`" class="btn-primary h-[3.25rem] w-full text-base"><Settings2 class="size-5" />{{ t('cb.listing.manageOwn') }}</NuxtLink>
+        <NuxtLink v-else-if="mine?.assignmentId" :to="`/app/assignments/${mine.assignmentId}`" class="btn-primary h-[3.25rem] w-full text-base">{{ t('cb.listing.goAssignment') }}<ArrowRight class="size-5" /></NuxtLink>
+        <button v-else-if="offer" type="button" class="btn-primary h-[3.25rem] w-full text-base" @click="scrollTo('my-application')">{{ t('cb.listing.viewOffer') }}</button>
+        <button v-else-if="mine" type="button" class="btn-secondary h-[3.25rem] w-full text-base" @click="scrollTo('my-application')">{{ t('cb.listing.viewApplication', { status: t(`cb.appStatus.${mine.status}`) }) }}</button>
+        <template v-else-if="el.data.value">
+          <button v-if="el.data.value.eligible" type="button" class="btn-primary h-[3.25rem] w-full text-base" @click="applyOpen = true"><Send class="size-5" />{{ t('cb.listing.applyTitle') }}</button>
+          <button v-else-if="isOpen" type="button" class="btn-secondary h-[3.25rem] w-full text-base" @click="scrollTo('eligibility')">{{ t('cb.listing.seeMissing', { n: el.data.value.checks.filter((x) => !x.ok).length }) }}</button>
+          <p v-else class="flex h-[3.25rem] items-center justify-center rounded-2xl bg-surface-2 text-sm font-semibold text-muted">{{ t('cb.listing.notOpen') }}</p>
+          <p class="text-center text-xs text-muted">{{ t('cb.listing.fee') }}: {{ el.data.value.feeCredits ? t('cb.common.credits', { n: el.data.value.feeCredits }) : t('cb.listing.feeFree') }}</p>
+        </template>
+      </CbStickyActions>
 
       <AppFeedbackPanel :open="reportOpen" :campaign-id="c.id" initial-type="CAMPAIGN_ISSUE" @close="reportOpen = false" />
       <CbApplyPanel v-if="el.data.value" :open="applyOpen" :campaign="c" :eligibility="el.data.value" :profile="profile.data.value ?? null" @close="applyOpen = false" @applied="applyOpen = false; refreshAll()" />

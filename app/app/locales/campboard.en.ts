@@ -2,7 +2,7 @@ import type cbTh from './campboard.th'
 
 // CampBoard & Creator Workspace — English. Typed against the Thai source so a missing key fails type-checking.
 const cb: typeof cbTh = {
-  nav: { section: 'CampBoard', board: 'CampBoard', tabPlanner: 'Planner', tabCampaigns: 'Campaigns', campaigns: 'My campaigns', earnings: 'Earnings', profile: 'Creator profile' },
+  nav: { section: 'CampBoard', board: 'CampBoard', tabPlanner: 'Planner', tabCampaigns: 'Campaigns', tabFindJobs: 'Find jobs', tabMyWork: 'My work', tabProfile: 'Profile', campaigns: 'My campaigns', earnings: 'Earnings', profile: 'Creator profile' },
   common: {
     demoBadge: 'Demo data', perCreator: 'per creator', noCash: 'No cash payment', gift: 'Gift/product', giftValue: 'Product worth {amount}',
     credits: '{n} credits', na: 'N/A', selfReported: 'Self-reported', confirmedByCreator: 'Confirmed by creator', userReported: 'User-reported',
@@ -52,7 +52,7 @@ const cb: typeof cbTh = {
   amendmentStatus: { PROPOSED: 'Waiting for the other side', ACCEPTED: 'Agreed', DECLINED: 'Declined', WITHDRAWN: 'Withdrawn' },
 
   eligibility: {
-    title: 'Can you apply?', allGood: 'Ready to apply', fix: 'Go to creator profile',
+    title: 'Can you apply?', fixOne: 'Fix', allGood: 'Ready to apply', fix: 'Go to creator profile',
     open: 'Campaign is accepting applications', email: 'Email verified', profile: 'Creator profile is active', age: '18 or older',
     identity: 'Identity verified', terms: 'CampBoard terms accepted', socials: 'Posting accounts verified', socialsMissing: 'Missing: {list}',
     ownBrand: 'Not a brand you work in', applied: 'Not applied yet', suspended: 'Account not suspended',
@@ -62,11 +62,12 @@ const cb: typeof cbTh = {
     title: 'CampBoard', subtitle: 'Campaigns from verified brands. Brands pay creators directly; Plannity takes no commission.',
     search: 'Search campaigns or brands', platform: 'Platform', type: 'Type', objective: 'Objective', category: 'Category', region: 'Region', minCash: 'Minimum pay',
     anyCash: 'Any pay', sort: 'Sort', sortNewest: 'Newest', sortClosing: 'Closing soon', sortCash: 'Highest pay',
-    empty: 'No campaigns match these filters', emptyBody: 'Clear the filters or check back later.', clear: 'Clear filters',
+    boardEmpty: 'No open campaigns right now', boardEmptyBody: 'Brands post new campaigns often. Get your profile ready and check back soon.', boardEmptyCta: 'Get your profile ready', empty: 'No campaigns match these filters', emptyBody: 'Clear the filters or check back later.', clear: 'Clear filters',
     apply: 'View & apply', ownBrand: 'Your brand’s campaign', minFollowers: '{n}+ followers (self-reported)', results: '{n} campaigns',
     disclaimer: 'Plannity doesn’t guarantee payment, views or sales. Read the terms before accepting any work.',
   },
   listing: {
+    viewOffer: 'View offer', viewApplication: 'Application: {status}', seeMissing: 'See what’s missing ({n})',
     about: 'About the work', deliverables: 'Deliverables', compensation: 'Pay', timeline: 'Timeline', eligibility: 'Who can apply', rights: 'Usage rights',
     disclosure: 'Sponsorship disclosure', permittedClaims: 'What you may say', shipping: 'The brand ships the product (address asked only after you are hired)',
     paymentTerms: 'Paid within {n} days of accepted delivery, directly by the brand', withholding: 'Withholding tax (stated by brand)', draftDue: 'Draft due', publishDue: 'Post/deliver by',
@@ -186,6 +187,38 @@ const cb: typeof cbTh = {
     challengeSubmit: 'Done, send for review', challengeSent: 'Sent. Staff will check your bio.', copyCode: 'Copy code', copied: 'Copied',
     ownershipNotMetrics: 'This verifies ownership, not follower numbers.',
     ready: 'Ready to apply', notReady: 'Finish these steps to apply',
+    handleFor: '{platform} username', noSocials: 'No channels added yet', removeConfirm: 'Remove @{handle} from your profile?',
+    ob: {
+      progress: 'Creator profile · {n}/{total}',
+      title1: 'What kind of content', title1b: 'do you make?', body1: 'This name and your categories show on the profile brands see.',
+      nameLabel: 'Name brands will see', nameHint: 'Your channel name or nickname is fine. It doesn’t have to be your legal name.',
+      catLabel: 'Content categories', allCats: 'See all categories', catLimit: 'Pick up to {n}. Remove one first to change it.', catRequired: 'Pick at least 1 category',
+      visLabel: 'Who can see this profile',
+      vis: { MARKETPLACE: 'Shown to brands in CampBoard', HIDDEN: 'Hidden for now' },
+      visHint: { MARKETPLACE: 'Brands see your profile when you apply', HIDDEN: 'Nobody sees it, and you can’t apply yet' },
+      ageHint: 'You must be 18 or older to apply in CampBoard', next: 'Next',
+      title2: 'Your main', title2b: 'channel', body2: 'Pick the platform you post on most. You can add more later.',
+      handleRequired: 'Enter a username, or tap “Skip, add later”', noPassword: 'We only need your username. Never your social media password.',
+      skip: 'Skip, add later', profileSaved: 'Your profile is saved. Fix the username and try again, or skip for now.',
+      channelFailed: 'Profile saved, but the channel couldn’t be added',
+      doneTitle: 'Profile created', doneBody: 'Browse CampBoard now, and finish the remaining steps before you apply.',
+      preview: 'See what brands see', previewHint: 'Brands never see your legal name, email, phone or address.',
+      change: 'Change', mine: 'My profile', rowInfo: 'Creator details', rowWork: 'Work and rates', rowApply: 'Get ready to apply',
+      rowSocials: '{n} channels · {v} verified', links: '{n} portfolio links', left: '{n} steps left', rateFrom: 'From {amount}',
+      noRegion: 'Not specified', portfolio: 'Portfolio', portfolioHint: 'One https link per line · {n}/6',
+      status: { DRAFT: 'Draft', ACTIVE: 'Active', SUSPENDED: 'Suspended' },
+      suspended: 'This profile is suspended. You can’t apply to new jobs until our team reviews it. Contact us through Help.',
+      check: { age: 'Confirm you are 18 or older', terms: 'Accept the CampBoard agreement', identity: 'Verify your identity', social: 'Prove ownership of at least 1 channel' },
+      checking: 'checking', backToCampaign: 'Back to the campaign to check again', continue: 'Continue', ageMissing: 'You haven’t confirmed you are 18 or older. Change it in', findCampaigns: 'Find campaigns',
+    },
+  },
+  home: {
+    subtitle: 'Start with your profile, then pick jobs that fit your style', subtitleWork: '{n} jobs in progress',
+    setupTitle: 'Create your creator profile', setupBody: 'Takes under 2 minutes. Brands see it when you apply.',
+    finishTitle: 'Get your profile ready to apply', finishBody: 'See what’s left and finish it',
+    next: 'Up next', all: 'See all', overdue: 'Overdue', noDue: 'No due date',
+    emptyTitle: 'No jobs yet', emptyBody: 'Browse campaigns in CampBoard now, and get your profile ready to apply meanwhile.',
+    moreTitle: 'Find more work', moreBody: 'New campaigns open every day', logExternal: 'Log an outside job',
   },
   earnings: {
     title: 'Earnings', subtitle: 'CampBoard work and the external jobs you record, with every source labelled.',

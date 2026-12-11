@@ -14,7 +14,7 @@ const ch = {
   older: 'Show earlier messages', emptyThread: 'Say hello', emptyThreadBody: 'Ask about the brief, deadlines, shipping or anything about this job.',
   newMessages: 'New', sending: 'Sending…', retry: 'Retry', discard: 'Discard', report: 'Report',
   hiddenMessage: 'This message was removed by Plannity moderation',
-  placeholder: 'Write a message… (Shift+Enter for a new line)', send: 'Send',
+  placeholder: 'Write a message… (Shift+Enter for a new line)', placeholderTouch: 'Write a message…', send: 'Send',
   guidance: 'Never share passwords, bank details or ID numbers. Fee, brief, delivery and payment changes use the buttons in the workroom — a chat message doesn’t change them.',
   openWorkroom: 'Open work', mute: 'Mute alerts for this chat', unmute: 'Turn alerts back on', muted: 'Alerts muted for this chat', unmuted: 'Alerts are on',
   connection: { live: 'Live: new messages appear instantly', reconnecting: 'Reconnecting — new messages still arrive every few seconds', polling: 'New messages are checked every few seconds' },

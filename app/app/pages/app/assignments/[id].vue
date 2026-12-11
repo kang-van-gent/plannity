@@ -10,6 +10,7 @@ const route = useRoute()
 const id = computed(() => String(route.params.id))
 const api = useApi()
 const notify = useNotify()
+useHideTabBar()
 
 const q = useQuery(() => api.campboard.assignment(id.value), { watch: [id] })
 const a = computed(() => q.data.value)
@@ -44,6 +45,16 @@ const next = computed<{ key: string; mine: boolean }>(() => {
   if ((x.deliveryAcceptedAt || x.cancelledAt) && headroom.value > 0 && !x.payments.some((p) => p.status === 'SUBMITTED')) return { key: 'PAY', mine: true }
   return { key: 'WAIT', mine: false }
 })
+
+// Phones: the pending shipping step comes before the work; one sticky button jumps to my next step.
+const shipFirst = computed(() => !!a.value && ['AWAITING_ADDRESS', 'ADDRESS_SHARED', 'SHIPPED'].includes(a.value.shipping.state))
+const NEXT_ANCHOR: Record<string, string> = { AWAITING_ADDRESS: 'wr-shipping', SHIPPED: 'wr-shipping', ADDRESS_SHARED: 'wr-shipping', SUBMIT: 'wr-deliverables', POST: 'wr-deliverables', REVIEW: 'wr-deliverables', ACCEPT: 'wr-deliverables', CONFIRM_PAYMENT: 'wr-payments', PAY: 'wr-payments' }
+const scrollTo = (anchor: string) => document.getElementById(anchor)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+function goNext() {
+  if (next.value.key === 'PAY' && a.value?.caps.payment && !payOpen.value) openPay()
+  const anchor = NEXT_ANCHOR[next.value.key]
+  if (anchor) nextTick(() => scrollTo(anchor))
+}
 
 const busy = ref(false)
 const errors = ref<Record<string, string>>({})
@@ -146,7 +157,7 @@ const termsOpen = ref(false)
             <CbBadge v-if="a.overdue" tone="danger" :label="t('cb.common.overdue')" />
           </div>
         </template>
-        <button v-if="chatId" type="button" class="btn-primary relative" @click="chatOpen = true">
+        <button v-if="chatId" type="button" class="btn-primary relative max-lg:hidden" @click="chatOpen = true">
           <MessagesSquare class="size-4" />{{ t('ch.workroomChat') }}
           <span v-if="chatUnread" class="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-pink px-1.5 text-[0.6875rem] font-bold text-white ring-2 ring-bg" :aria-label="t('ch.unreadN', { n: chatUnread })">{{ badgeText(chatUnread) }}</span>
         </button>
@@ -154,7 +165,7 @@ const termsOpen = ref(false)
       </UiPageHeader>
 
       <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div class="min-w-0 space-y-4">
+        <div class="flex min-w-0 flex-col gap-4">
           <!-- status banners -->
           <section v-if="a.completedAt" v-anim class="card card-pad flex items-center gap-3 border-success/40 bg-success/5">
             <PartyPopper class="size-6 text-success" /><div><p class="font-bold">{{ t('cb.assignment.completed') }}</p><p class="text-sm text-muted">{{ t('cb.assignment.completedBody') }}</p></div>
@@ -170,7 +181,7 @@ const termsOpen = ref(false)
           <p v-if="openDispute" class="flex items-start gap-2 rounded-2xl bg-danger/10 px-4 py-3 text-sm"><AlertTriangle class="mt-0.5 size-4 shrink-0 text-danger" />{{ t('cb.assignment.disputeNote') }}</p>
 
           <!-- shipping -->
-          <section v-if="a.shipping.state !== 'NOT_REQUIRED'" v-anim class="card card-pad space-y-3">
+          <section v-if="a.shipping.state !== 'NOT_REQUIRED'" id="wr-shipping" v-anim class="card card-pad scroll-mt-24 space-y-3" :class="shipFirst ? 'order-1' : 'order-4'">
             <div class="flex items-center justify-between gap-2">
               <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Package class="size-5 text-sun" />{{ t('cb.assignment.shipping') }}</h2>
               <CbBadge :tone="a.shipping.state === 'RECEIVED' ? 'success' : 'sun'" :label="t(`cb.shippingState.${a.shipping.state}`)" />
@@ -192,13 +203,31 @@ const termsOpen = ref(false)
           </section>
 
           <!-- deliverables -->
-          <section v-anim class="card card-pad space-y-3">
+          <section id="wr-deliverables" v-anim class="card card-pad order-2 scroll-mt-24 space-y-3">
             <h2 class="font-display text-lg font-bold">{{ t('cb.assignment.deliverables') }} <span class="text-sm font-medium text-muted">{{ t('cb.campaign.deliveryLine', { done: a.deliverablesDone, total: a.deliverablesTotal }) }}</span></h2>
             <CbDeliverableCard v-for="d in a.deliverables" :key="d.id" :d="d" :role="a.role" :can-review="a.caps.review" :disclosure="a.terms.disclosure" :ready="ready" :closed="closed" @changed="set" />
           </section>
 
+          <!-- terms, compact (phones/tablets; the aside shows them from xl) -->
+          <section v-anim class="card card-pad order-3 space-y-3 xl:hidden">
+            <div class="flex items-center gap-3">
+              <UiAvatar v-if="!isCreator" :name="a.creatorName" :url="a.creatorAvatarUrl" :size="36" />
+              <UiBrandDot v-else :name="a.brandName" :color="a.brandColor" :logo="a.brandLogoUrl" :size="36" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-semibold">{{ isCreator ? a.brandName : a.creatorName }}</p>
+                <p class="text-xs text-muted">{{ t('cb.listing.publishDue') }}: <b class="text-fg">{{ formatDate(a.terms.dates.publishDueDate, locale) }}</b></p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-muted">{{ t('cb.assignment.net') }}</p>
+                <p class="font-display text-lg font-bold tabular-nums">{{ formatTHB(a.netDueSatang, locale) }}</p>
+              </div>
+            </div>
+            <p v-if="a.giftValueSatang" class="flex items-center gap-1.5 text-xs text-muted"><Gift class="size-3.5 shrink-0 text-pink" />{{ a.terms.giftDescription }} · {{ t('cb.common.giftValue', { amount: formatTHB(a.giftValueSatang, locale) }) }}</p>
+            <button type="button" class="btn-secondary btn-sm w-full" @click="termsOpen = true"><FileText class="size-4" />{{ t('cb.assignment.termsBrief', { n: a.terms.revisionNumber }) }}</button>
+          </section>
+
           <!-- payments -->
-          <section v-anim class="card card-pad space-y-3">
+          <section id="wr-payments" v-anim class="card card-pad order-5 scroll-mt-24 space-y-3">
             <h2 class="flex items-center gap-2 font-display text-lg font-bold"><CircleDollarSign class="size-5 text-success" />{{ t('cb.assignment.payments') }}</h2>
             <p class="text-xs text-muted">{{ t('cb.assignment.directPayment') }}</p>
             <p v-if="!a.netDueSatang && !a.cancelledAt" class="rounded-xl bg-surface-2 px-3 py-2 text-sm">{{ t('cb.assignment.giftOnly') }}</p>
@@ -242,7 +271,7 @@ const termsOpen = ref(false)
           </section>
 
           <!-- change requests & disputes -->
-          <section v-anim class="card card-pad space-y-3">
+          <section v-anim class="card card-pad order-6 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="flex items-center gap-2 font-display text-lg font-bold"><ArrowRightLeft class="size-5 text-brand-500" />{{ t('cb.assignment.changes') }}</h2>
               <div v-if="!closed && (isCreator || a.caps.review)" class="flex gap-2">
@@ -298,7 +327,7 @@ const termsOpen = ref(false)
           </section>
 
           <!-- timeline -->
-          <section v-anim class="card card-pad space-y-3">
+          <section v-anim class="card card-pad order-7 space-y-3">
             <h2 class="flex items-center gap-2 font-display text-lg font-bold"><MessageCircle class="size-5 text-sky" />{{ t('cb.assignment.timeline') }}</h2>
             <form class="flex flex-col gap-2 sm:flex-row" novalidate @submit.prevent="sendComment">
               <label class="sr-only" for="cm-text">{{ t('cb.assignment.comment') }}</label>
@@ -322,7 +351,7 @@ const termsOpen = ref(false)
         </div>
 
         <!-- terms aside -->
-        <aside class="space-y-4 xl:sticky xl:top-24">
+        <aside class="space-y-4 max-xl:hidden xl:sticky xl:top-24">
           <section v-anim class="card card-pad space-y-3">
             <h2 class="flex items-center gap-2 font-display text-lg font-bold"><ShieldCheck class="size-5 text-success" />{{ t('cb.assignment.terms') }}</h2>
             <div class="flex items-center gap-3">
@@ -349,6 +378,16 @@ const termsOpen = ref(false)
       <SidePanel :open="termsOpen" :title="t('cb.assignment.terms')" :subtitle="t('cb.assignment.termsBrief', { n: a.terms.revisionNumber })" size="lg" @close="termsOpen = false">
         <CbBriefDetails :brief="a.terms" compact />
       </SidePanel>
+
+      <CbStickyActions v-if="next.mine || chatId" mobile-only>
+        <div class="flex gap-2">
+          <button v-if="next.mine" type="button" class="btn-primary h-[3.25rem] min-w-0 flex-1 text-base" @click="goNext"><span class="truncate">{{ t(`cb.assignment.next.${a.role}.${next.key}`) }}</span></button>
+          <button v-if="chatId" type="button" class="relative h-[3.25rem] shrink-0" :class="next.mine ? 'btn-secondary w-[3.25rem] px-0' : 'btn-primary flex-1 text-base'" :aria-label="t('ch.workroomChat')" @click="chatOpen = true">
+            <MessagesSquare class="size-5" /><span v-if="!next.mine">{{ t('ch.workroomChat') }}</span>
+            <span v-if="chatUnread" class="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-pink px-1.5 text-[0.6875rem] font-bold text-white ring-2 ring-surface" :aria-label="t('ch.unreadN', { n: chatUnread })">{{ badgeText(chatUnread) }}</span>
+          </button>
+        </div>
+      </CbStickyActions>
     </template>
     <SidePanel :open="chatOpen" size="lg" :title="t('ch.workroomChat')" :subtitle="a?.campaignTitle" :guard="false" @close="chatOpen = false">
       <div class="-mx-5 -my-5 h-[calc(100dvh-7.5rem)] sm:-mx-7 sm:h-[calc(100dvh-8.5rem)]">
