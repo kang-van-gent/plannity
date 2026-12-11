@@ -6,6 +6,7 @@ import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'app', middleware: 'auth' })
 const { t, locale } = useLocale()
+useHideTabBar()
 useSeoMeta({ title: () => t('nav.generate') })
 const api = useApi()
 const notify = useNotify()
@@ -282,8 +283,8 @@ async function submit() {
           </template>
         </div>
 
-        <!-- Phones/tablets: sticky action bar floating above the tab bar. -->
-        <div v-anim class="sticky bottom-[calc(var(--tabbar-h,0px)+0.75rem)] z-30 mt-6 flex items-center gap-2 max-lg:rounded-[1.5rem] max-lg:border max-lg:border-line max-lg:bg-surface/90 max-lg:p-2 max-lg:shadow-panel max-lg:backdrop-blur-xl lg:static lg:bottom-auto">
+        <!-- Phones/tablets: sticky action bar on the safe area (the tab bar steps aside on this form). -->
+        <div v-anim class="sticky bottom-[calc(max(var(--tabbar-h,0px),env(safe-area-inset-bottom))+0.75rem)] z-30 mt-6 flex items-center gap-2 max-lg:rounded-[1.5rem] max-lg:border max-lg:border-line max-lg:bg-surface/90 max-lg:p-2 max-lg:shadow-panel max-lg:backdrop-blur-xl lg:static lg:bottom-auto">
           <button v-if="step > 0" type="button" class="btn-secondary max-sm:px-3.5" :aria-label="t('common.back')" @click="go(step - 1)"><ArrowLeft class="size-4" /><span class="max-sm:hidden">{{ t('common.back') }}</span></button>
           <button v-if="step < 2" type="button" class="btn-primary ml-auto max-lg:flex-1" @click="go(step + 1)">{{ t('common.next') }}<ArrowRight class="size-4" /></button>
           <button v-else type="button" class="btn-primary btn-lg ml-auto max-lg:flex-1 max-sm:px-4" :disabled="submitting || !enough" @click="submit">

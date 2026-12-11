@@ -196,7 +196,7 @@ const initials = (s: string) => s.split(/[\s@._()\[\]-]+/).filter(Boolean).slice
             </p>
             <p class="text-xs text-muted">{{ t('team.seatsHint') }}</p>
           </div>
-          <button v-if="canInvite" type="button" class="btn-primary max-sm:w-full" :disabled="seatsLeft <= 0" @click="openInvite"><UserPlus class="size-4" />{{ t('team.invite') }}</button>
+          <button v-if="canInvite && !solo" type="button" class="btn-primary max-sm:w-full" :disabled="seatsLeft <= 0" @click="openInvite"><UserPlus class="size-4" />{{ t('team.invite') }}</button>
         </div>
         <div class="mt-4 flex h-2 overflow-hidden rounded-full bg-surface-2" role="meter" :aria-valuenow="team.seatsUsed" :aria-valuemax="team.seatLimit">
           <span class="h-full rounded-full bg-gradient-to-r from-brand-500 to-pink transition-all" :style="{ width: `${Math.min(100, (team.seatsUsed / team.seatLimit) * 100)}%` }" />
@@ -238,15 +238,15 @@ const initials = (s: string) => s.split(/[\s@._()\[\]-]+/).filter(Boolean).slice
           <li v-for="m in shownMembers" :key="m.id" class="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:flex-nowrap sm:px-5">
             <UiAvatar :name="m.name || m.email" :url="m.avatarUrl" :size="40" />
             <div class="min-w-0 flex-1">
-              <p class="flex items-center gap-2 truncate font-semibold">
-                {{ m.name }}
+              <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                <span class="min-w-0 truncate">{{ m.name }}</span>
                 <span v-if="m.isYou" class="chip bg-brand-500/10 py-0.5 text-brand-600 dark:text-brand-300">{{ t('team.you') }}</span>
                 <span v-if="m.role === 'owner' && owners === 1" class="chip bg-sun/15 py-0.5 text-amber-700 dark:text-sun"><Crown class="size-3" />{{ t('team.lastOwner') }}</span>
               </p>
               <p class="truncate text-xs text-muted">{{ m.email }} · {{ t('team.joined', { date: formatDate(m.joinedAt.slice(0, 10), locale, { day: 'numeric', month: 'short', year: 'numeric' }) }) }}</p>
               <TeamPositionChips :keys="m.positionKeys" class="mt-1.5" />
             </div>
-            <div class="flex w-full items-center gap-2 sm:w-auto">
+            <div class="flex w-full items-center gap-2 max-sm:pl-[3.25rem] sm:w-auto">
               <button v-if="canTag && (myRole === 'owner' || m.role !== 'owner')" type="button" class="btn-icon btn-ghost" :aria-label="`${t('team.editPositions')}: ${m.name}`" v-tip="t('team.editPositions')" @click="openTags(m)">
                 <Tags class="size-4" />
               </button>
@@ -272,7 +272,7 @@ const initials = (s: string) => s.split(/[\s@._()\[\]-]+/).filter(Boolean).slice
               <p class="truncate text-xs text-muted">{{ t('team.invitedBy', { name: i.invitedByName }) }} · {{ t('team.expires', { date: formatDate(i.expiresAt.slice(0, 10), locale, { day: 'numeric', month: 'short' }) }) }}</p>
               <TeamPositionChips :keys="i.positionKeys" class="mt-1.5" />
             </div>
-            <div class="flex w-full items-center gap-2 sm:w-auto">
+            <div class="flex w-full items-center gap-2 max-sm:pl-[3.25rem] sm:w-auto">
               <span class="chip bg-surface-2 text-muted">{{ t(`roles.${i.role}`) }}</span>
               <template v-if="canManage">
                 <button type="button" class="btn-secondary btn-sm ml-auto sm:ml-0" :disabled="busy === `rs:${i.id}`" @click="resend(i)"><RefreshCw class="size-3.5" :class="busy === `rs:${i.id}` && 'animate-spin'" />{{ t('team.resend') }}</button>

@@ -19,6 +19,9 @@ const brands = useBrands()
 
 type View = 'month' | 'week' | 'list'
 const view = ref<View>('month')
+// Touch screens reschedule by tapping a post (quick panel), so the subtitle says that, not "drag".
+const touch = ref(false)
+onMounted(() => { touch.value = window.matchMedia('(pointer: coarse)').matches })
 const today = todayISO()
 const cursor = ref(today)
 const filters = reactive({ platform: '', status: '' })
@@ -366,7 +369,7 @@ const weekdayNames = computed(() => weekdayLabels(locale.value))
 
 <template>
   <div>
-    <UiPageHeader :title="t('nav.calendar')" :subtitle="t('calendar.subtitle')">
+    <UiPageHeader :title="t('nav.calendar')" :subtitle="t(touch ? 'calendar.subtitleTouch' : 'calendar.subtitle')">
       <button type="button" class="btn-secondary" @click="keyOpen = true"><Star class="size-4" />{{ t('calendar.keyDates') }}</button>
       <button v-if="canCreateAny" type="button" class="btn-primary" @click="openCreate(today)"><Plus class="size-4" />{{ t('content.newManual') }}</button>
     </UiPageHeader>
