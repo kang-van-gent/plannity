@@ -21,6 +21,9 @@ const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: 
 const greeting = computed(() => t(hour < 12 ? 'dashboard.morning' : hour < 18 ? 'dashboard.afternoon' : 'dashboard.evening'))
 const total = computed(() => CONTENT_STATUSES.reduce((a, s) => a + (q.data.value?.statusCounts[s] ?? 0), 0))
 const noBrands = computed(() => brands.loaded.value && brands.active.value.length === 0)
+// Creator view gets its own home (next work, due dates, profile readiness); never "create a brand".
+const cb = useCampboard()
+const creatorView = computed(() => features.campboard && cb.view.value === 'creator')
 
 const bar = ref<HTMLElement | null>(null)
 watch(() => q.data.value, async () => {
@@ -32,7 +35,8 @@ const brandOf = (id: string) => brands.byId(id)
 </script>
 
 <template>
-  <div>
+  <CbCreatorHome v-if="creatorView" :greeting="`${greeting}, ${user?.name?.split(' ')[0] ?? ''}`" />
+  <div v-else>
     <UiPageHeader :title="`${greeting}, ${user?.name?.split(' ')[0] ?? ''}`" :subtitle="t('dashboard.subtitle', { date: formatDate(today, locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) })">
       <NuxtLink to="/app/calendar" class="btn-secondary"><Plus class="size-4" />{{ t('content.newManual') }}</NuxtLink>
       <NuxtLink v-if="features.aiGenerate" to="/app/generate" class="btn-primary"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>

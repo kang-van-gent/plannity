@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Gift, MailCheck, UserPlus } from '@lucide/vue'
+import { ChevronRight, Eye, EyeOff, Gift, MailCheck, Store, UserPlus, UserRound } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
@@ -13,12 +13,21 @@ const config = useRuntimeConfig()
 const step = ref<'form' | 'verify'>('form')
 const route = useRoute()
 // From an invitation link: pre-fill the invited email and return to the invitation afterwards.
-const next = computed(() => safeNextPath(route.query.next, '/app/brands/new?onboarding=1'))
+// Opened directly (no `next`): ask creator vs brand first (mobile spec §1). The choice lives in
+// ?as= so reload and Back keep it; creators land on their profile, never on the brand form.
+const features = useFeatures()
+const CREATOR_HOME = '/app/creator/profile'
+const given = typeof route.query.next === 'string' && route.query.next.length > 0
+const as = computed(() => (route.query.as === 'creator' || route.query.as === 'brand' ? route.query.as : null))
+const askIntent = computed(() => !given && features.campboard && !as.value)
+const next = computed(() => given ? safeNextPath(route.query.next, '/app') : as.value === 'creator' && features.campboard ? CREATOR_HOME : '/app/brands/new?onboarding=1')
+const creatorFlow = computed(() => features.campboard && next.value.startsWith('/app/creator'))
+const pending = usePendingNext()
+const pickIntent = (v: 'creator' | 'brand') => navigateTo({ query: { ...route.query, as: v } })
 const form = reactive({ name: '', email: typeof route.query.email === 'string' ? route.query.email : '', password: '', acceptTerms: false })
 const errors = reactive<Record<string, string>>({})
 
 // Invite & Earn: optional code (pre-filled from ?ref=). Recognised before submitting; never blocks sign-up.
-const features = useFeatures()
 const showReferral = computed(() => features.referrals && !isMock)
 const refFromLink = typeof route.query.ref === 'string' ? route.query.ref.slice(0, 24) : ''
 const referral = reactive({ code: refFromLink, source: (refFromLink ? 'LINK' : 'CODE') as 'LINK' | 'CODE', state: '' as '' | 'checking' | 'ok' | 'bad' })
@@ -66,6 +75,7 @@ async function submit() {
   try {
     await session.register({ ...form, ...(showReferral.value && referral.code.trim() ? { referralCode: referral.code.trim(), referralSource: referral.source } : {}) })
     refCookie.value = null
+    pending.remember(next.value) // survives the confirmation-email round trip (login.vue)
     step.value = 'verify'
     notify.info(t('auth.checkInbox'), t('auth.checkInboxBody', { email: form.email }))
   } catch (e) {
@@ -81,6 +91,7 @@ async function verify() {
   try {
     const granted = await session.verifyEmail()
     notify.success(t('auth.verified'), granted ? t('auth.trialGranted', { n: granted }) : t('auth.trialAlready'))
+    pending.clear()
     await navigateTo(next.value)
   } catch (e) {
     notify.fromError(e, { retry: verify })
@@ -92,10 +103,31 @@ async function verify() {
 
 <template>
   <div>
-    <template v-if="step === 'form'">
+    <!-- Who is signing up: creator first (the main mobile audience), brand/agency second. -->
+    <template v-if="step === 'form' && askIntent">
       <div v-anim class="lg:hidden"><AppLogo variant="lockup" class="h-10" eager /></div>
-      <h1 v-anim="1" class="mt-6 font-display text-4xl font-bold lg:mt-0">{{ t('auth.registerTitle') }}</h1>
-      <p v-anim="2" class="mt-2 text-muted">{{ t('auth.registerSubtitle', { n: config.public.trialCredits }) }}</p>
+      <h1 v-anim="1" class="mt-6 font-display text-[1.75rem] font-bold leading-snug sm:text-4xl lg:mt-0">{{ t('auth.intent.title') }}</h1>
+      <p v-anim="2" class="mt-2 text-muted">{{ t('auth.intent.body') }}</p>
+      <div v-anim="3" class="mt-6 grid gap-3">
+        <button type="button" class="flex min-h-[5.5rem] items-center gap-4 rounded-3xl border-2 border-brand-500 bg-brand-500/5 p-4 text-left transition active:scale-[0.99]" @click="pickIntent('creator')">
+          <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-500 text-white"><UserRound class="size-6" /></span>
+          <span class="min-w-0 flex-1"><span class="block font-display text-lg font-bold">{{ t('auth.intent.creator') }}</span><span class="block text-sm leading-relaxed text-muted">{{ t('auth.intent.creatorHint') }}</span></span>
+          <ChevronRight class="size-5 shrink-0 text-brand-500" />
+        </button>
+        <button type="button" class="flex min-h-[5.5rem] items-center gap-4 rounded-3xl border border-line bg-surface p-4 text-left transition hover:border-brand-300 active:scale-[0.99]" @click="pickIntent('brand')">
+          <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface-2 text-brand-600 dark:text-brand-300"><Store class="size-6" /></span>
+          <span class="min-w-0 flex-1"><span class="block font-display text-lg font-bold">{{ t('auth.intent.brand') }}</span><span class="block text-sm leading-relaxed text-muted">{{ t('auth.intent.brandHint') }}</span></span>
+          <ChevronRight class="size-5 shrink-0 text-muted" />
+        </button>
+      </div>
+      <p v-anim class="mt-6 text-center text-sm text-muted">{{ t('auth.haveAccount') }} <NuxtLink to="/login" class="font-semibold text-brand-600 hover:underline dark:text-brand-300">{{ t('auth.login') }}</NuxtLink></p>
+    </template>
+
+    <template v-else-if="step === 'form'">
+      <div v-anim class="lg:hidden"><AppLogo variant="lockup" class="h-10" eager /></div>
+      <h1 v-anim="1" class="mt-6 font-display text-[1.75rem] font-bold leading-snug sm:text-4xl lg:mt-0">{{ creatorFlow ? t('auth.intent.creatorTitle') : t('auth.registerTitle') }}</h1>
+      <p v-anim="2" class="mt-2 text-muted">{{ creatorFlow ? t('auth.intent.creatorBody') : t('auth.registerSubtitle', { n: config.public.trialCredits }) }}</p>
+      <button v-if="as && !given" v-anim="2" type="button" class="mt-2 text-sm font-semibold text-brand-600 underline-offset-4 hover:underline dark:text-brand-300" @click="navigateTo({ query: { ...route.query, as: undefined } })">{{ as === 'creator' ? t('auth.intent.switchToBrand') : t('auth.intent.switchToCreator') }}</button>
       <AuthSocialAuthButtons v-anim="3" class="mt-7" :next="next" />
       <p v-anim="3" class="mt-2.5 text-center text-xs text-muted">{{ t('auth.socialTerms') }} <NuxtLink to="/terms" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.terms') }}</NuxtLink> {{ t('common.and') }} <NuxtLink to="/privacy" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.privacy') }}</NuxtLink></p>
       <div v-anim="4"><div class="my-5 flex items-center gap-3 text-xs font-semibold text-muted"><span class="h-px flex-1 bg-line" />{{ t('auth.orEmail') }}<span class="h-px flex-1 bg-line" /></div></div>
@@ -139,7 +171,7 @@ async function verify() {
           <span>{{ t('auth.acceptPrefix') }} <NuxtLink to="/terms" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.terms') }}</NuxtLink> {{ t('common.and') }} <NuxtLink to="/privacy" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.privacy') }}</NuxtLink></span>
         </label>
         <p v-if="errors.acceptTerms" class="field-error -mt-2">{{ errors.acceptTerms }}</p>
-        <button type="submit" class="btn-primary btn-lg w-full" :disabled="loading"><UserPlus class="size-5" />{{ loading ? t('common.loading') : t('auth.register') }}</button>
+        <button type="submit" class="btn-primary btn-lg w-full" :disabled="loading"><UserPlus class="size-5" />{{ loading ? t('common.loading') : creatorFlow ? t('auth.intent.creatorSubmit') : t('auth.register') }}</button>
       </form>
       <p v-anim class="mt-6 text-center text-sm text-muted">{{ t('auth.haveAccount') }} <NuxtLink to="/login" class="font-semibold text-brand-600 hover:underline dark:text-brand-300">{{ t('auth.login') }}</NuxtLink></p>
     </template>

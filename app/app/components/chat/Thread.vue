@@ -50,12 +50,14 @@ watch(() => th.lines.value.length, (n, prev) => {
 watch(id, () => { atBottom.value = true })
 
 // ---- day separators and grouping
-const dayKey = (iso: string) => iso.slice(0, 10)
+// Messages carry full timestamps: group and label days in Bangkok time (formatDate is for date-only values).
+const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+const dayKey = (iso: string) => dayFmt.format(new Date(iso))
 const rows = computed(() => th.lines.value.map((l, i, all) => {
   const prev = all[i - 1]
   return {
     line: l,
-    day: !prev || dayKey(prev.createdAt) !== dayKey(l.createdAt) ? formatDate(l.createdAt, locale.value, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
+    day: !prev || dayKey(prev.createdAt) !== dayKey(l.createdAt) ? formatDateTime(l.createdAt, locale.value, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
     // Name + avatar on the first message of a run from the same person.
     head: !prev || prev.mine !== l.mine || prev.sender.name !== l.sender.name || prev.sender.side !== l.sender.side || dayKey(prev.createdAt) !== dayKey(l.createdAt),
     unreadMark: Boolean(c.value) && l.status === 'sent' && !l.mine && l.seq === firstUnreadSeq.value,
@@ -97,9 +99,12 @@ async function submit() {
   toBottom(true)
   try { await th.send(text) } catch (e) { explain(e) }
 }
+// Touch keyboards have no Shift+Enter: there Enter is a new line and the button sends.
+const touch = ref(false)
+onMounted(() => { touch.value = window.matchMedia('(pointer: coarse)').matches })
 function onKey(e: KeyboardEvent) {
   // Enter sends; Shift+Enter is a new line; never while an IME is composing (Thai input).
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit() }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch.value) { e.preventDefault(); submit() }
 }
 async function retry(l: ChatLine) { try { await th.retry(l) } catch (e) { explain(e) } }
 function explain(e: unknown) {
@@ -226,7 +231,7 @@ const connection = computed(() => (!features.realtime ? 'polling' : realtime.liv
         </p>
         <form v-else class="flex items-end gap-2" @submit.prevent="submit">
           <label class="sr-only" for="chat-box">{{ t('ch.placeholder') }}</label>
-          <textarea id="chat-box" ref="box" v-model="draft" rows="1" class="input max-h-[200px] min-h-[2.75rem] flex-1 resize-none py-2.5 leading-snug" :placeholder="t('ch.placeholder')" :aria-invalid="tooLong" :disabled="sending" @keydown="onKey" />
+          <textarea id="chat-box" ref="box" v-model="draft" rows="1" class="input max-h-[200px] min-h-[2.75rem] flex-1 resize-none py-2.5 leading-snug" :placeholder="t(touch ? 'ch.placeholderTouch' : 'ch.placeholder')" :aria-invalid="tooLong" :disabled="sending" @keydown="onKey" />
           <button type="submit" class="btn-primary size-11 shrink-0 justify-center p-0" :disabled="!draft.trim() || tooLong" :aria-label="t('ch.send')"><SendHorizontal class="size-5" /></button>
         </form>
         <div class="mt-1.5 flex items-start justify-between gap-3 text-[0.6875rem] text-muted">
