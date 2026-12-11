@@ -16,6 +16,10 @@ export function useTheme() {
     const el = document.documentElement
     el.classList.toggle('dark', dark)
     el.style.colorScheme = dark ? 'dark' : 'light'
+    // Installed app: the status bar takes the page background of the theme actually shown
+    // (a chosen theme can differ from the system one the media-query metas assume).
+    const bg = getComputedStyle(el).getPropertyValue('--bg').trim()
+    if (bg) document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = bg })
   }
 
   /**

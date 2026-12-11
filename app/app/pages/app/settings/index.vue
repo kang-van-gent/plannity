@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, Camera, ChevronRight, Database, Eye, EyeOff, KeyRound, LoaderCircle, Mail, Monitor, Moon, Palette, Pencil, RotateCcw, ShieldAlert, Sun, Trash2, User as UserIcon } from '@lucide/vue'
+import { Bell, Briefcase, Camera, ChevronRight, Database, HardDrive, Eye, EyeOff, KeyRound, LoaderCircle, Mail, Monitor, Moon, Palette, Pencil, RotateCcw, ShieldAlert, Sun, Trash2, User as UserIcon } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import type { NoticeType } from '~/composables/useNotify'
 import type { ThemePref } from '~/composables/useTheme'
@@ -65,6 +65,7 @@ async function usePhoto(source: 'gravatar' | 'google' | 'none') {
 
 // ---- password ------------------------------------------------------------------
 const canChangePassword = computed(() => (me.value?.signInMethod ?? 'local') === 'local')
+
 const pw = reactive({ current: '', next: '', show: false, saving: false, sending: false })
 const pwErrors = reactive<{ current?: string; next?: string }>({})
 const PW_MESSAGES: Record<string, string> = { wrong_password: 'settings.password.wrong', same_password: 'settings.password.same', password_short: 'validation.password_short', required: 'validation.required' }
@@ -108,6 +109,30 @@ function pickTheme(v: ThemePref, e: MouseEvent) { theme.set(v, { x: e.clientX, y
 const fontSize = useFontSize()
 const fontSizes: { v: FontSizePref; px: number }[] = [{ v: 'sm', px: 13 }, { v: 'md', px: 15 }, { v: 'lg', px: 18 }, { v: 'xl', px: 21 }]
 
+// Phones (mobile spec §4.4): a list of groups; tapping one opens just that group, with a way
+// back. The group lives in ?g= (pushed, so the phone's Back returns to the list). lg+: one page.
+type Group = 'profile' | 'accountTypes' | 'password' | 'storage' | 'appearance' | 'demo' | 'privacy'
+const route = useRoute()
+const cbOn = computed(() => useCampboard().enabled.value)
+const groups = computed(() => ([
+  { key: 'profile', icon: UserIcon, tone: 'text-brand-500', title: t('settings.profile'), sub: me.value?.name || me.value?.email || '' },
+  cbOn.value && { key: 'accountTypes', icon: Briefcase, tone: 'text-brand-500', title: t('cb.accountTypes.title'), sub: t('settings.groupSub.accountTypes') },
+  { key: 'password', icon: KeyRound, tone: 'text-sky', title: t('settings.password.title'), sub: canChangePassword.value ? t('settings.groupSub.password') : t('settings.password.provider', { provider: me.value?.signInMethod === 'google' ? 'Google' : me.value?.signInMethod === 'apple' ? 'Apple' : 'Facebook' }) },
+  { key: 'storage', icon: HardDrive, tone: 'text-brand-500', title: t('settings.storage.title'), sub: t('settings.groupSub.storage') },
+  { key: 'appearance', icon: Palette, tone: 'text-pink', title: t('settings.appearance'), sub: `${t(`settings.themes.${theme.pref.value}`)} · ${t(`settings.fontSizes.${fontSize.pref.value}`)} · ${locale.value === 'th' ? 'ภาษาไทย' : 'English'}` },
+  isMock && { key: 'demo', icon: Database, tone: 'text-sun', title: t('settings.demo'), sub: t('settings.demoHint') },
+  { key: 'privacy', icon: ShieldAlert, tone: 'text-danger', title: t('settings.privacy'), sub: t('settings.groupSub.privacy') },
+] as const).filter(Boolean) as { key: Group; icon: unknown; tone: string; title: string; sub: string }[])
+const group = computed<Group | null>(() => {
+  const g = typeof route.query.g === 'string' ? route.query.g : route.hash === '#storage' ? 'storage' : ''
+  return groups.value.some((x) => x.key === g) ? (g as Group) : null
+})
+const openGroup = (g: Group) => navigateTo({ query: { ...route.query, g } })
+const groupTitle = computed(() => groups.value.find((x) => x.key === group.value)?.title ?? '')
+// Phones show one group (or none: the list); lg+ shows every group.
+const grp = (g: Group) => (group.value === g ? '' : 'max-lg:hidden')
+watch(group, () => { if (import.meta.client) window.scrollTo({ top: 0, behavior: 'instant' }) })
+
 // Mock backend controls — visible only in demo mode.
 const cfg = reactive<MockConfig>(isMock ? mockAdmin.getConfig() : { latency: 0, failRate: 0, itemFailRate: 0 })
 watch(cfg, (v) => mockAdmin.setConfig({ ...v }), { deep: true })
@@ -137,10 +162,27 @@ async function requestDeletion() {
 
 <template>
   <div class="w-full">
-    <UiPageHeader :title="t('nav.settings')" :subtitle="t('settings.subtitle')" />
+    <UiPageHeader :title="t('nav.settings')" :subtitle="t('settings.subtitle')" :class="group ? 'max-lg:hidden' : ''" />
 
-    <section v-anim class="card card-pad space-y-4">
-      <h2 class="flex items-center gap-2 font-display text-lg font-bold"><UserIcon class="size-5 text-brand-500" />{{ t('settings.profile') }}</h2>
+    <!-- Phones: an open group shows its name (the layout's Back returns to the list: groups are pushed) -->
+    <h1 v-if="group" class="mb-4 font-display text-[1.75rem] font-bold leading-tight lg:hidden">{{ groupTitle }}</h1>
+
+    <!-- Phones: the list of groups -->
+    <nav v-if="!group" v-anim class="card divide-y divide-line overflow-hidden lg:hidden" :aria-label="t('nav.settings')">
+      <button v-for="g in groups" :key="g.key" type="button" class="flex w-full items-center gap-3 px-4 py-3.5 text-left transition active:bg-surface-2" @click="openGroup(g.key)">
+        <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface-2" :class="g.tone"><component :is="g.icon" class="size-5" /></span>
+        <span class="min-w-0 flex-1"><span class="block font-semibold">{{ g.title }}</span><span class="block truncate text-xs text-muted">{{ g.sub }}</span></span>
+        <ChevronRight class="size-5 shrink-0 text-muted" />
+      </button>
+      <NuxtLink v-if="notificationsOn" to="/app/settings/notifications" class="flex w-full items-center gap-3 px-4 py-3.5 transition active:bg-surface-2">
+        <span class="grid size-10 shrink-0 place-items-center rounded-2xl bg-surface-2 text-brand-500"><Bell class="size-5" /></span>
+        <span class="min-w-0 flex-1"><span class="block font-semibold">{{ t('nt.prefs.title') }}</span><span class="block truncate text-xs text-muted">{{ t('nt.prefs.subtitle') }}</span></span>
+        <ChevronRight class="size-5 shrink-0 text-muted" />
+      </NuxtLink>
+    </nav>
+
+    <section v-anim class="card card-pad space-y-4" :class="grp('profile')">
+      <h2 class="flex items-center gap-2 font-display text-lg font-bold max-lg:hidden"><UserIcon class="size-5 text-brand-500" />{{ t('settings.profile') }}</h2>
 
       <!-- Profile photo: upload, email (Gravatar), Google, or initials -->
       <div class="flex flex-col gap-4 rounded-2xl bg-surface-2/60 p-4 sm:flex-row sm:items-center">
@@ -181,10 +223,10 @@ async function requestDeletion() {
     </section>
 
     <!-- CampBoard account types (hidden while the feature is off) -->
-    <CbAccountTypes class="mt-5" />
+    <CbAccountTypes class="mt-5 max-lg:mt-0" :class="grp('accountTypes')" />
 
     <!-- Password -->
-    <section v-anim class="card card-pad mt-5 space-y-4">
+    <section v-anim class="card card-pad mt-5 space-y-4 max-lg:mt-0" :class="grp('password')">
       <div>
         <h2 class="flex items-center gap-2 font-display text-lg font-bold"><KeyRound class="size-5 text-sky" />{{ t('settings.password.title') }}</h2>
         <p class="text-sm text-muted">{{ canChangePassword ? t('settings.password.subtitle') : t('settings.password.provider', { provider: me?.signInMethod === 'google' ? 'Google' : me?.signInMethod === 'apple' ? 'Apple' : 'Facebook' }) }}</p>
@@ -216,16 +258,16 @@ async function requestDeletion() {
     </section>
 
     <!-- Media storage (as the owner of brands) -->
-    <MediaAccountStorage />
+    <MediaAccountStorage class="max-lg:!mt-0" :class="grp('storage')" />
 
-    <NuxtLink v-if="notificationsOn" v-anim to="/app/settings/notifications" class="card card-pad mt-5 flex items-center gap-3 transition hover:border-brand-300">
+    <NuxtLink v-if="notificationsOn" v-anim to="/app/settings/notifications" class="card card-pad mt-5 flex items-center gap-3 transition hover:border-brand-300 max-lg:hidden">
       <Bell class="size-5 text-brand-500" />
       <span class="min-w-0 flex-1"><span class="block font-display text-lg font-bold">{{ t('nt.prefs.title') }}</span><span class="block text-sm text-muted">{{ t('nt.prefs.subtitle') }}</span></span>
       <ChevronRight class="size-5 text-muted" />
     </NuxtLink>
 
-    <section v-anim class="card card-pad mt-5 space-y-4">
-      <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Palette class="size-5 text-pink" />{{ t('settings.appearance') }}</h2>
+    <section v-anim class="card card-pad mt-5 space-y-4 max-lg:mt-0" :class="grp('appearance')">
+      <h2 class="flex items-center gap-2 font-display text-lg font-bold max-lg:hidden"><Palette class="size-5 text-pink" />{{ t('settings.appearance') }}</h2>
       <div>
         <span class="label">{{ t('settings.theme') }}</span>
         <div class="grid grid-cols-3 gap-2 sm:gap-3">
@@ -255,7 +297,7 @@ async function requestDeletion() {
       </div>
     </section>
 
-    <section v-if="isMock" v-anim class="card card-pad mt-5 space-y-5 border-dashed border-sun">
+    <section v-if="isMock" v-anim class="card card-pad mt-5 space-y-5 border-dashed border-sun max-lg:mt-0" :class="grp('demo')">
       <div>
         <h2 class="flex items-center gap-2 font-display text-lg font-bold"><Database class="size-5 text-sun" />{{ t('settings.demo') }}</h2>
         <p class="text-sm text-muted">{{ t('settings.demoHint') }}</p>
@@ -275,8 +317,8 @@ async function requestDeletion() {
       <button type="button" class="btn-secondary max-sm:w-full" @click="resetDemo"><RotateCcw class="size-4" />{{ t('settings.reset') }}</button>
     </section>
 
-    <section v-anim class="card card-pad mt-5 space-y-3">
-      <h2 class="flex items-center gap-2 font-display text-lg font-bold"><ShieldAlert class="size-5 text-danger" />{{ t('settings.privacy') }}</h2>
+    <section v-anim class="card card-pad mt-5 space-y-3 max-lg:mt-0" :class="grp('privacy')">
+      <h2 class="flex items-center gap-2 font-display text-lg font-bold max-lg:hidden"><ShieldAlert class="size-5 text-danger" />{{ t('settings.privacy') }}</h2>
       <p class="text-sm text-muted">{{ t('settings.privacyBody') }}</p>
       <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <NuxtLink to="/app/content" class="btn-secondary">{{ t('content.exportCsv') }}</NuxtLink>

@@ -6,6 +6,8 @@ import { DEFAULT_PILLARS, PLATFORMS } from '~/types'
 const props = defineProps<{ initial?: BrandInput; stepped?: boolean; saving?: boolean; serverErrors?: Record<string, string>; submitLabel?: string; logoUrl?: string | null }>()
 const emit = defineEmits<{ submit: [input: BrandInput, logo: LogoChange] }>()
 const { t } = useLocale()
+// A form flow: the phone tab bar steps aside so the sticky save bar sits on the safe area.
+useHideTabBar()
 const notify = useNotify()
 
 // ---- logo (picked here, uploaded by the page after saving) ----
@@ -208,7 +210,7 @@ function submit() {
     </div>
 
     <!-- Sticky action bar above the tab bar on phones/tablets. -->
-    <div v-anim class="sticky bottom-[calc(var(--tabbar-h,0px)+0.75rem)] z-30 mt-6 flex items-center justify-end gap-2 max-lg:rounded-[1.5rem] max-lg:border max-lg:border-line max-lg:bg-surface/90 max-lg:p-2 max-lg:shadow-panel max-lg:backdrop-blur-xl lg:static max-lg:[&>.btn-primary]:flex-1">
+    <div v-anim class="sticky bottom-[calc(max(var(--tabbar-h,0px),env(safe-area-inset-bottom))+0.75rem)] z-30 mt-6 flex items-center justify-end gap-2 max-lg:rounded-[1.5rem] max-lg:border max-lg:border-line max-lg:bg-surface/90 max-lg:p-2 max-lg:shadow-panel max-lg:backdrop-blur-xl lg:static max-lg:[&>.btn-primary]:flex-1">
       <template v-if="stepped">
         <button v-if="step > 0" type="button" class="btn-secondary mr-auto max-sm:px-3.5" :aria-label="t('common.back')" @click="go(-1)"><ArrowLeft class="size-4" /><span class="max-sm:hidden">{{ t('common.back') }}</span></button>
         <button v-if="step > 0 && step < STEPS.length - 1" type="button" class="btn-ghost max-sm:px-2.5" :disabled="saving" @click="submit">{{ t('brands.skipAndSave') }}</button>

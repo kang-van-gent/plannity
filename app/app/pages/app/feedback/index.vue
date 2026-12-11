@@ -33,7 +33,8 @@ const lastReplyFromTeam = (f: FeedbackTicket) => f.replies.at(-1)?.from === 'STA
 <template>
   <div class="w-full">
     <UiPageHeader :title="t('feedback.myRequests')" :subtitle="t('feedback.myRequestsSub')">
-      <button type="button" class="btn-primary" @click="open = true"><Plus class="size-4" />{{ t('feedback.newRequest') }}</button>
+      <!-- An empty list has one call to action: the empty state's own button. -->
+      <button v-if="!list.loaded.value || items.length || list.error.value" type="button" class="btn-primary" @click="open = true"><Plus class="size-4" />{{ t('feedback.newRequest') }}</button>
     </UiPageHeader>
 
     <UiSkeletonList v-if="list.pending.value && !list.loaded.value" :rows="4" />

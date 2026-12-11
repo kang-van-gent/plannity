@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import { OFFLINE_HTML } from './server/offline-page'
+import { PWA_MANIFEST } from './server/pwa-manifest'
 
 /** FNV-1a: a short content hash for the offline page's precache revision. */
 const revisionOf = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16) }
@@ -26,30 +27,7 @@ export default defineNuxtConfig({
   // payment links), with the /offline page shown when there is no connection.
   pwa: {
     registerType: 'autoUpdate',
-    manifest: {
-      id: '/app',
-      name: 'Plannity',
-      short_name: 'Plannity',
-      description: 'วางแผนคอนเทนต์ หางานครีเอเตอร์ และจัดการแคมเปญในที่เดียว',
-      lang: 'th',
-      start_url: '/app?source=pwa',
-      scope: '/',
-      display: 'standalone',
-      orientation: 'portrait',
-      theme_color: '#6C4CF5',
-      background_color: '#FBFAFF',
-      categories: ['business', 'productivity', 'social'],
-      icons: [
-        { src: '/brand/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-        { src: '/brand/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-        { src: '/brand/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-      ],
-      shortcuts: [
-        { name: 'หางาน', short_name: 'หางาน', url: '/app/campboard', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
-        { name: 'งานของฉัน', short_name: 'งานของฉัน', url: '/app/campaigns', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
-        { name: 'ปฏิทิน', short_name: 'ปฏิทิน', url: '/app/calendar', icons: [{ src: '/brand/pwa-192.png', sizes: '192x192' }] },
-      ],
-    },
+    manifest: PWA_MANIFEST,
     generateSW: {
       // SSR pages are never served from cache: no app-shell fallback for navigations.
       navigateFallback: null,
@@ -80,6 +58,11 @@ export default defineNuxtConfig({
     client: { installPrompt: true },
     // Off in `nuxt dev` so hot reload never fights a service worker; test with a production build.
     devOptions: { enabled: false },
+  },
+  // `nuxt dev` has no PWA build, so serve the same manifest there: a phone installing from a dev or
+  // tunnel URL then gets a real standalone app instead of a bookmark that opens with a URL bar.
+  $development: {
+    serverHandlers: [{ route: '/manifest.webmanifest', handler: '~~/server/dev/manifest.ts' }],
   },
   vite: {
     plugins: [tailwindcss()],
@@ -131,7 +114,10 @@ export default defineNuxtConfig({
       titleTemplate: '%s | Plannity',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
-        { name: 'theme-color', content: '#6C4CF5' },
+        // Status bar = the app's background, so an installed app has no coloured strip above the header.
+        // useTheme() keeps these in step with the chosen light/dark theme.
+        { name: 'theme-color', content: '#f3f1fa', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#0a0816', media: '(prefers-color-scheme: dark)' },
         // Home-screen app on iOS (it ignores most of the web manifest).
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'mobile-web-app-capable', content: 'yes' },

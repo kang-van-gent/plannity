@@ -59,7 +59,7 @@ function focus(b: Brand) {
         :class="[b.archivedAt && 'opacity-75 saturate-50', brands.scope.value === b.id && 'ring-2 ring-offset-2 ring-offset-bg']"
         :style="brands.scope.value === b.id ? { '--tw-ring-color': b.color } : undefined">
         <!-- Banner -->
-        <div class="relative h-24 overflow-hidden sm:h-28" :style="{ background: `linear-gradient(135deg, ${b.color} 0%, color-mix(in srgb, ${b.color} 55%, white) 100%)` }">
+        <div class="relative h-14 overflow-hidden sm:h-28" :style="{ background: `linear-gradient(135deg, ${b.color} 0%, color-mix(in srgb, ${b.color} 55%, white) 100%)` }">
           <div class="absolute inset-0 bg-dots opacity-40 mix-blend-overlay" />
           <Doodle variant="petal" class="absolute -right-8 -top-10 size-36 text-white/25 transition duration-700 group-hover:rotate-45 group-hover:scale-110" />
           
@@ -72,7 +72,7 @@ function focus(b: Brand) {
         </div>
 
         <!-- Body (z-10 so the avatar sits above the banner instead of under it) -->
-        <div class="relative z-10 -mt-10 flex flex-1 flex-col px-4 pb-4 sm:px-5 sm:pb-5">
+        <div class="relative z-10 -mt-8 flex flex-1 flex-col px-4 pb-4 sm:-mt-10 sm:px-5 sm:pb-5">
           <div class="flex items-end justify-between gap-3">
             <span class="rounded-[1.6rem] bg-surface p-1.5 shadow-soft transition group-hover:-rotate-3">
               <UiBrandDot :name="b.name" :logo="b.logoUrl" :color="b.color" :size="64" />
@@ -87,14 +87,14 @@ function focus(b: Brand) {
             <h2 class="truncate font-display text-xl font-bold transition group-hover:text-brand-600 dark:group-hover:text-brand-300">{{ b.name }}</h2>
           </NuxtLink>
           <p class="truncate text-sm font-medium" :style="{ color: `color-mix(in srgb, ${b.color} 70%, var(--fg))` }">{{ b.profile.industry || '—' }}</p>
-          <p class="mt-2.5 line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-muted">{{ b.profile.description }}</p>
+          <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-muted sm:mt-2.5 sm:min-h-[2.75rem]">{{ b.profile.description }}</p>
 
           <div class="mt-3 flex flex-wrap gap-1.5">
             <UiPlatformBadge v-for="p in b.profile.platforms" :key="p" :platform="p" />
           </div>
 
           <!-- Actions sit above the full-card link (relative z-10) -->
-          <div class="relative z-10 mt-auto flex items-center gap-2 pt-5">
+          <div class="relative z-10 mt-auto flex items-center gap-2 pt-4 sm:pt-5">
             <NuxtLink v-if="!b.archivedAt && features.aiGenerate" :to="`/app/generate?brand=${b.id}`" class="btn-primary btn-sm flex-1"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>
             <NuxtLink :to="`/app/brands/${b.id}`" class="btn-secondary btn-sm flex-1">
               <template v-if="roleCan(b.myRole, 'brand.update')"><Pencil class="size-3.5" />{{ t('common.edit') }}</template>

@@ -105,9 +105,16 @@ async function create() {
 <template>
   <div>
     <UiPageHeader :title="t('nav.library')" :subtitle="t('content.subtitle')">
-      <button type="button" class="btn-secondary" :disabled="exporting" @click="exportCsv"><Download class="size-4" />{{ exporting ? t('common.loading') : t('content.exportCsv') }}</button>
-      <button type="button" class="btn-secondary" :disabled="!creatableBrands.length" data-test="import-open" @click="importOpen = true"><FileUp class="size-4" />{{ t('content.import.button') }}</button>
-      <button type="button" class="btn-primary" :disabled="!creatableBrands.length" @click="openCreate"><Plus class="size-4" />{{ t('content.newManual') }}</button>
+      <button type="button" class="btn-secondary max-sm:hidden" :disabled="exporting" @click="exportCsv"><Download class="size-4" />{{ exporting ? t('common.loading') : t('content.exportCsv') }}</button>
+      <button type="button" class="btn-secondary max-sm:hidden" :disabled="!creatableBrands.length" data-test="import-open" @click="importOpen = true"><FileUp class="size-4" />{{ t('content.import.button') }}</button>
+      <div class="flex gap-2 max-sm:w-full max-sm:[grid-column:1/-1]">
+        <button type="button" class="btn-primary max-sm:flex-1" :disabled="!creatableBrands.length" @click="openCreate"><Plus class="size-4" />{{ t('content.newManual') }}</button>
+        <!-- Phones: CSV tools one tap away instead of squeezing three buttons into a row -->
+        <UiMoreMenu class="sm:hidden" :title="t('content.tools')" :items="[
+          { key: 'export', label: exporting ? t('common.loading') : t('content.exportCsv'), icon: Download, disabled: exporting },
+          { key: 'import', label: t('content.import.button'), icon: FileUp, disabled: !creatableBrands.length },
+        ]" @select="(k) => (k === 'export' ? exportCsv() : (importOpen = true))" />
+      </div>
     </UiPageHeader>
 
     <UiFilterBar v-model:search="filters.search" card :search-placeholder="t('content.searchPh')" :active-count="filterCount" :chips="chips" :result-count="q.data.value?.meta.total ?? null" @clear="clearFilterFields" @remove="removeChip">

@@ -18,7 +18,7 @@ const en: Messages = {
   brand: { tagline: 'Less planning. More creating.' },
 
   common: {
-    add: 'Add', and: 'and', back: 'Back', cancel: 'Cancel', close: 'Close', confirm: 'Confirm', edit: 'Edit',
+    add: 'Add', more: 'More actions', and: 'and', back: 'Back', cancel: 'Cancel', close: 'Close', confirm: 'Confirm', edit: 'Edit',
     language: 'Language', loading: 'Loading…', next: 'Next', open: 'Open', optional: 'optional', pagination: 'Pagination',
     reload: 'Reload', remove: 'Remove', retry: 'Try again', save: 'Save', saved: 'Saved', saving: 'Saving…',
     search: 'Search', selectAll: 'Select all', sending: 'Sending…', showMore: 'Show more', toggleTheme: 'Toggle light/dark mode',
@@ -322,7 +322,7 @@ const en: Messages = {
     tiktokManual: 'TikTok is posted by hand: post it, then mark it posted and paste the post link.',
   },
   channels: {
-    tab: 'Social channels', title: 'Social channels', subtitle: 'Connect accounts so Plannity can post for this brand.',
+    tab: 'Social channels', tabShort: 'Channels', title: 'Social channels', subtitle: 'Connect accounts so Plannity can post for this brand.',
     notConnected: 'Not connected', locked: 'Locked', connectSoon: 'Connect · coming soon', connectLocked: 'Team & Studio',
     lockedTitle: 'Automatic posting is part of Team and Studio',
     lockedOwner: 'Upgrade to connect this brand’s Facebook Page, Instagram and TikTok and let Plannity post on schedule. Planning and manual posting stay free.',
@@ -790,7 +790,7 @@ const en: Messages = {
     platformsHint: 'Pick every platform this post goes to.', platformsHintMany: 'Goes to {n} platforms — each can get its own caption, images and time on the post page.',
     platformsNotSaved: 'Post created with one platform', platformsNotSavedBody: 'Add the other platforms on the post page.',
     viewOnly: 'You have view access to this brand: you can read, copy and download, but not edit.',
-    subtitle: 'Search, filter, edit and export all your content', newManual: 'Add content manually', newManualHint: 'Free — no credits used',
+    subtitle: 'Search, filter, edit and export all your content', tools: 'Library tools', panes: { label: 'Post sections', content: 'Content', images: 'Images', platforms: 'Platforms', preview: 'Preview' }, newManual: 'Add content manually', newManualHint: 'Free — no credits used',
     import: {
       button: 'Import', title: 'Import a content plan', subtitle: 'From a CSV or Excel file — each row becomes a draft post. Nothing is posted.',
       brand: 'Import into', template: 'Start from our template', templateHint: 'One row per post. Keep the first row as the column names; only title, platforms and format are required.',
@@ -851,7 +851,7 @@ const en: Messages = {
   },
 
   calendar: {
-    subtitle: 'Free calendar — drag to reschedule, click a day to add content', month: 'Month', week: 'Week', list: 'List', view: 'View',
+    subtitle: 'Free calendar — drag to reschedule, click a day to add content', subtitleTouch: 'Free calendar — tap a post to change its date and time, tap + to add content', month: 'Month', week: 'Week', list: 'List', view: 'View',
     today: 'Today', prev: 'Previous', next: 'Next', more: 'more', addOn: 'Add content on {date}', dragHint: 'Drag to move',
     moved: 'Moved to {date}', unscheduled: 'Removed from calendar', moveFailed: "Couldn't move it", moveFailedBody: 'Put back where it was — try again',
     cantUnschedulePublished: 'Published content must keep a date', tray: 'Unscheduled', trayHint: 'Drag onto the calendar to schedule, or drop here to unschedule',
@@ -910,6 +910,7 @@ const en: Messages = {
   },
 
   settings: {
+    groupSub: { accountTypes: 'Brand, agency or creator', password: 'Change it or get a reset link', storage: 'Space shared by all your brands', privacy: 'Export data, policy and account deletion' },
     storage: {
       title: 'Storage', subtitle: 'Media storage is shared by all the brands you own and by everyone you invite to them.',
       links: '{n} links', externalLinks: '{n} links to files in your own Drive or Dropbox — they use no storage.',

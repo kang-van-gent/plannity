@@ -50,7 +50,23 @@ function applyContentPatch(p: ContentStatePatch) {
   snapshot = JSON.stringify(base)
 }
 const multiPlatform = computed(() => dests.value.length > 1)
-function focusPlatforms() { document.getElementById('platforms')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }) }
+// Phones split the editor into four panes (mobile spec §4.3: content / images / platforms / preview);
+// from lg up every section shows. The pane lives in the URL so a reload or Back keeps it.
+const PANES = ['content', 'images', 'platforms', 'preview'] as const
+type Pane = typeof PANES[number]
+const pane = ref<Pane>((PANES as readonly string[]).includes(String(route.query.pane)) ? (route.query.pane as Pane) : route.hash === '#images' ? 'images' : 'content')
+function setPane(p: Pane) { pane.value = p; navigateTo({ query: { ...route.query, pane: p === 'content' ? undefined : p }, hash: route.hash }, { replace: true }) }
+const moreItems = computed(() => [
+  canCreate.value && { key: 'duplicate', label: t('content.duplicate'), icon: CopyPlus },
+  features.aiGenerate && canEdit.value && { key: 'regenerate', label: `${t('content.regenerate')} · 1`, icon: RefreshCw, disabled: regenerating.value },
+  features.promote && { key: 'promote', label: t('content.promote'), icon: Megaphone, to: `/app/promote?content=${content.value?.id}` },
+  features.campboard && canEdit.value && { key: 'campaign', label: t('cb.content.createCampaign'), icon: Tickets, to: `/app/campaigns/new?content=${content.value?.id}` },
+  canDelete.value && { key: 'archive', label: t('content.archive'), icon: Archive, danger: true },
+].filter((x): x is NonNullable<typeof x> & object => !!x))
+function onMore(k: string) { if (k === 'duplicate') duplicate(); else if (k === 'regenerate') regenerate(); else if (k === 'archive') archive() }
+const paneCls = (p: Pane) => (pane.value === p ? '' : 'max-lg:hidden')
+useHideTabBar()
+function focusPlatforms() { setPane('platforms'); nextTick(() => document.getElementById('platforms')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })) }
 const brand = computed(() => brands.byId(content.value?.brandId))
 // Role in this content's brand (UX only — the backend enforces it). Until the
 // brands list arrives, assume editable rather than flashing a read-only view.
@@ -204,7 +220,7 @@ function restore(r: ContentRevision) {
 
 const feedbackOpen = ref(false)
 const imagesEl = ref<{ $el?: HTMLElement } | null>(null)
-function focusImages() { imagesEl.value?.$el?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }) }
+function focusImages() { setPane('images'); nextTick(() => imagesEl.value?.$el?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })) }
 // "Upload design" from My Tasks lands here with #images.
 watch(() => q.ready.value, (ready) => { if (ready && route.hash === '#images') nextTick(() => setTimeout(focusImages, 300)) }, { immediate: true })
 onBeforeRouteLeave(async () => {
@@ -229,13 +245,14 @@ onBeforeRouteLeave(async () => {
           </div>
           <h1 v-anim="1" class="mt-2 font-display text-2xl font-bold sm:text-3xl">{{ form.title || t('content.untitled') }}</h1>
         </div>
-        <div v-anim="2" class="h-scroll sm:flex-wrap sm:overflow-visible">
-          <button type="button" class="btn-secondary btn-sm max-sm:rounded-full" @click="copyCaption"><Copy class="size-4" />{{ t('content.copyCaption') }}</button>
-          <button v-if="canCreate" type="button" class="btn-secondary btn-sm max-sm:rounded-full" @click="duplicate"><CopyPlus class="size-4" />{{ t('content.duplicate') }}</button>
-          <button v-if="features.aiGenerate && canEdit" type="button" class="btn-secondary btn-sm max-sm:rounded-full" :disabled="regenerating" @click="regenerate"><RefreshCw class="size-4" :class="regenerating && 'animate-spin'" />{{ t('content.regenerate') }} · 1</button>
-          <NuxtLink v-if="features.promote" :to="`/app/promote?content=${content.id}`" class="btn-secondary btn-sm max-sm:rounded-full"><Megaphone class="size-4" />{{ t('content.promote') }}</NuxtLink>
-          <NuxtLink v-if="features.campboard && canEdit" :to="`/app/campaigns/new?content=${content.id}`" class="btn-secondary btn-sm max-sm:rounded-full"><Tickets class="size-4" />{{ t('cb.content.createCampaign') }}</NuxtLink>
-          <button v-if="canDelete" type="button" class="btn-ghost btn-sm max-sm:rounded-full text-danger" @click="archive"><Archive class="size-4" />{{ t('content.archive') }}</button>
+        <div v-anim="2" class="flex gap-2 max-sm:w-full sm:flex-wrap">
+          <button type="button" class="btn-secondary btn-sm max-sm:h-10 max-sm:flex-1" @click="copyCaption"><Copy class="size-4" />{{ t('content.copyCaption') }}</button>
+          <button v-if="canCreate" type="button" class="btn-secondary btn-sm max-sm:hidden" @click="duplicate"><CopyPlus class="size-4" />{{ t('content.duplicate') }}</button>
+          <button v-if="features.aiGenerate && canEdit" type="button" class="btn-secondary btn-sm max-sm:hidden" :disabled="regenerating" @click="regenerate"><RefreshCw class="size-4" :class="regenerating && 'animate-spin'" />{{ t('content.regenerate') }} · 1</button>
+          <NuxtLink v-if="features.promote" :to="`/app/promote?content=${content.id}`" class="btn-secondary btn-sm max-sm:hidden"><Megaphone class="size-4" />{{ t('content.promote') }}</NuxtLink>
+          <NuxtLink v-if="features.campboard && canEdit" :to="`/app/campaigns/new?content=${content.id}`" class="btn-secondary btn-sm max-sm:hidden"><Tickets class="size-4" />{{ t('cb.content.createCampaign') }}</NuxtLink>
+          <button v-if="canDelete" type="button" class="btn-ghost btn-sm max-sm:hidden text-danger" @click="archive"><Archive class="size-4" />{{ t('content.archive') }}</button>
+          <UiMoreMenu class="sm:hidden" :title="form.title || t('content.untitled')" :items="moreItems" @select="onMore" />
         </div>
       </div>
 
@@ -272,18 +289,25 @@ onBeforeRouteLeave(async () => {
         <p class="px-2 pb-1 pt-2 text-xs text-muted">{{ t('content.statusHint') }}</p>
       </div>
 
+      <nav class="segmented sticky top-[calc(env(safe-area-inset-top)+3.75rem)] z-20 mb-4 grid w-full grid-cols-4 gap-0.5 shadow-soft lg:hidden" role="tablist" :aria-label="t('content.panes.label')">
+        <button v-for="p in PANES" :key="p" type="button" role="tab" :aria-selected="pane === p"
+          class="relative rounded-xl px-1 py-2 text-[0.8125rem] font-semibold transition active:scale-[0.97]" :class="pane === p ? 'bg-surface text-fg shadow-soft' : 'text-muted'" @click="setPane(p)">
+          {{ t(`content.panes.${p}`) }}<span v-if="p === 'images' && images.length" class="ml-1 text-[0.6875rem] text-muted">{{ images.length }}</span>
+        </button>
+      </nav>
+
       <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div class="min-w-0 space-y-5">
-          <div ref="cardEl" v-anim class="card card-pad">
+          <div ref="cardEl" v-anim class="card card-pad" :class="paneCls('content')">
             <fieldset :disabled="!canEdit" class="contents">
               <ContentForm v-model="form" :brands="brands.active.value" :errors="errors" brand-locked hide-platform />
             </fieldset>
           </div>
-          <ContentPostImages ref="imagesEl" v-model="images" v-anim class="scroll-mt-24" :content-id="content.id" :can-edit="canEdit" :title="content.title" />
+          <ContentPostImages ref="imagesEl" v-model="images" v-anim class="scroll-mt-24" :class="paneCls('images')" :content-id="content.id" :can-edit="canEdit" :title="content.title" />
           <!-- Platforms: plan once, post to each (manual), with per-platform caption / images / time -->
-          <ContentPublishDestinations v-model="dests" v-anim :content="content" :images="images" :caption="form.caption" :brand="brand" :can-edit="canEdit" @content="applyContentPatch" />
+          <ContentPublishDestinations v-model="dests" v-anim :class="paneCls('platforms')" :content="content" :images="images" :caption="form.caption" :brand="brand" :can-edit="canEdit" @content="applyContentPatch" />
           <!-- Approximate Facebook / Instagram / TikTok preview of the current (even unsaved) caption and images -->
-          <ContentPostPreview v-anim :caption="form.caption" :images="images" :brand-name="brand?.name ?? ''" :brand-color="brand?.color"
+          <ContentPostPreview v-anim :class="paneCls('preview')" :caption="form.caption" :images="images" :brand-name="brand?.name ?? ''" :brand-color="brand?.color"
             :platform="form.platform" :format="form.format" :unsaved="form.caption !== (content.caption ?? '')" />
         </div>
         <aside class="space-y-4">
@@ -316,7 +340,7 @@ onBeforeRouteLeave(async () => {
 
       <!-- Sticky save bar appears when there are unsaved edits -->
       <Transition enter-active-class="transition duration-300 ease-out" enter-from-class="translate-y-full opacity-0" leave-active-class="transition duration-200 ease-in" leave-to-class="translate-y-full opacity-0">
-        <div v-if="dirty && canEdit" class="sticky bottom-[calc(var(--tabbar-h,0px)+0.75rem)] z-30 mt-6 flex items-center gap-2 rounded-[1.5rem] border border-brand-300 bg-surface/90 p-2 pl-4 shadow-panel backdrop-blur-xl sm:gap-3 sm:rounded-3xl sm:p-3 sm:pl-5">
+        <div v-if="dirty && canEdit" class="sticky bottom-[calc(max(var(--tabbar-h,0px),env(safe-area-inset-bottom))+0.75rem)] z-30 mt-6 flex items-center gap-2 rounded-[1.5rem] border border-brand-300 bg-surface/90 p-2 pl-4 shadow-panel backdrop-blur-xl sm:gap-3 sm:rounded-3xl sm:p-3 sm:pl-5">
           <span class="size-2.5 animate-pulse rounded-full bg-warning" />
           <p class="min-w-0 flex-1 truncate text-sm font-semibold">{{ t('content.unsaved') }}</p>
           <button type="button" class="btn-ghost btn-sm" @click="setContent(content)">{{ t('content.discard') }}</button>
