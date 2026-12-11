@@ -23,7 +23,7 @@ const cb: typeof cbTh = {
     title: 'Account types', subtitle: 'Turn on creator mode to apply to CampBoard campaigns. It is a display preference, not a permission or a plan.',
     primary: 'Main', creatorOff: 'Creator mode is off. Your assignments, applications and payment history are kept, and open work stays reachable.',
   },
-  type: { KOC_REVIEW: 'KOC review', SPONSORED: 'Sponsored', UGC: 'UGC (no posting)' },
+  type: { KOC_REVIEW: 'KOC / KOL review', SPONSORED: 'Sponsored', UGC: 'UGC (no posting)' },
   typeHint: { KOC_REVIEW: 'Use it, then share an honest take', SPONSORED: 'Posted on the creator’s account with a sponsorship tag', UGC: 'Files for the brand to use; not posted on the creator’s account' },
   objective: { AWARENESS: 'Awareness', ENGAGEMENT: 'Engagement', CONTENT_PRODUCTION: 'Content production', TRAFFIC: 'Traffic', CONVERSION: 'Conversion', PRODUCT_REVIEW: 'Product review' },
   lifecycle: { DRAFT: 'Draft', RECRUITING: 'Recruiting', ACTIVE: 'Active', COMPLETED: 'Completed', PAUSED: 'Paused', CANCELLED: 'Cancelled' },
