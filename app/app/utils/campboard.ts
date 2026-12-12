@@ -6,7 +6,7 @@
 import type {
   ApplicationStatus, AssignmentDeliverable, AssignmentPayment, CampaignBrief, CampaignLifecycle, CbPlatform,
   DeliverableState, EligibilityCheck, PaymentState, ShippingState, WorkState, CreatorProfile, CampaignDraftInput,
-  OfferStatus, VerificationStatus,
+  OfferStatus, SocialOwnership, VerificationStatus,
 } from '~/types/campboard'
 import type { ISODate } from '~/types'
 
@@ -21,7 +21,15 @@ export const CAMPBOARD_CONFIG = {
   maxRevisionLimit: 5,
   termsVersion: '2026-12-beta',
   applicationsPerDay: 20,
+  /** Bio-code ownership proof for social accounts. Off for now (mirrors the server flag). */
+  socialOwnershipCheck: false as boolean,
 } as const
+
+/** A social account that can be used to apply: proven when the bio check is on, else any not rejected. */
+export function usableSocial(s: { ownership: SocialOwnership } | null | undefined): boolean {
+  if (!s) return false
+  return CAMPBOARD_CONFIG.socialOwnershipCheck ? s.ownership === 'VERIFIED' : s.ownership !== 'REJECTED' && s.ownership !== 'REVOKED'
+}
 
 // ---------------------------------------------------------------- money
 /** Whole-baht text input → satang (integer). Empty → null. Accepts "1,500.50". */
@@ -109,8 +117,8 @@ export function eligibilityChecks(input: {
 }): { checks: EligibilityCheck[]; usableSocialIds: string[] } {
   const p = input.profile
   const needed = postingPlatforms(input.brief)
-  const verified = (p?.socials ?? []).filter((s) => s.ownership === 'VERIFIED')
-  const missing = needed.filter((pl) => !verified.some((s) => s.platform === pl))
+  const usable = (p?.socials ?? []).filter(usableSocial)
+  const missing = needed.filter((pl) => !usable.some((s) => s.platform === pl))
   const checks: EligibilityCheck[] = [
     { key: 'open', ok: input.open && input.brief.dates.applicationClosesAt >= input.today },
     { key: 'email', ok: input.emailVerified },
@@ -123,7 +131,7 @@ export function eligibilityChecks(input: {
     { key: 'ownBrand', ok: !input.ownBrand },
     { key: 'applied', ok: !input.alreadyApplied },
   ]
-  return { checks, usableSocialIds: verified.filter((s) => needed.includes(s.platform)).map((s) => s.id) }
+  return { checks, usableSocialIds: usable.filter((s) => needed.includes(s.platform)).map((s) => s.id) }
 }
 
 // ---------------------------------------------------------------- draft validation (spec §4.1)

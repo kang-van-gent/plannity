@@ -13,7 +13,7 @@ const sumQ = useQuery(() => api.campboard.summary())
 const profile = computed(() => profileQ.data.value ?? null)
 const ready = computed(() => {
   const p = profile.value
-  return !!p && p.ageConfirmed && !!p.termsAcceptedAt && p.identity.status === 'VERIFIED' && p.socials.some((s) => s.ownership === 'VERIFIED')
+  return !!p && p.ageConfirmed && !!p.termsAcceptedAt && p.identity.status === 'VERIFIED' && p.socials.some(usableSocial)
 })
 const DONE = new Set(['COMPLETED', 'CANCELLED'])
 /** Open work, most urgent first: overdue, then by due date, undated last. */
