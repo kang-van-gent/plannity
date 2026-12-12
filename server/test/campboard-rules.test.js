@@ -66,7 +66,16 @@ test('eligibility: every gate, and UGC needs no posting account', () => {
   fail({ ownBrand: true }, 'ownBrand');
   fail({ alreadyApplied: true }, 'applied');
   fail({ open: false }, 'open');
-  fail({ brief: brief({ deliverables: [{ platform: 'instagram', quantity: 1, revisionLimit: 1 }] }) }, 'socials');
+  fail({ brief: brief({ deliverables: [{ platform: 'youtube', quantity: 1, revisionLimit: 1 }] }) }, 'socials');
+  // Bio-code ownership check is off: an added (unproven) channel counts, a rejected or revoked one doesn't.
+  assert.equal(R.CONFIG.socialOwnershipCheck, false);
+  const ig = brief({ deliverables: [{ platform: 'instagram', quantity: 1, revisionLimit: 1 }] });
+  const igOk = R.eligibilityChecks({ ...base, brief: ig });
+  assert.equal(igOk.checks.find((c) => c.key === 'socials').ok, true);
+  assert.deepEqual(igOk.usableSocialIds, ['s2']);
+  for (const ownership of ['REJECTED', 'REVOKED']) {
+    fail({ brief: ig, socials: [{ id: 's2', platform: 'instagram', ownership }] }, 'socials');
+  }
   const ugc = R.eligibilityChecks({ ...base, socials: [], brief: brief({ deliverables: [{ platform: 'ugc', quantity: 1, revisionLimit: 1 }] }) });
   assert.equal(ugc.checks.find((c) => c.key === 'socials').ok, true);
 });
