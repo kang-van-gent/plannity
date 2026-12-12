@@ -91,6 +91,8 @@ function toggle<T extends string>(list: T[], v: T, max = Infinity): T[] { return
 // ---- summary ----------------------------------------------------------------------
 const avatarUrl = computed(() => p.value?.avatarUrl ?? session.user.value?.avatarUrl ?? null)
 const verifiedSocials = computed(() => p.value?.socials.filter((s) => s.ownership === 'VERIFIED').length ?? 0)
+const usableSocials = computed(() => p.value?.socials.filter(usableSocial).length ?? 0)
+const ownershipCheck = CAMPBOARD_CONFIG.socialOwnershipCheck
 /** What's left before applying (server rules decide per campaign; this is the general list). */
 const checklist = computed(() => {
   const x = p.value
@@ -99,7 +101,7 @@ const checklist = computed(() => {
     { key: 'age', done: x.ageConfirmed },
     { key: 'terms', done: !!x.termsAcceptedAt },
     { key: 'identity', done: x.identity.status === 'VERIFIED', pending: x.identity.status === 'PENDING' },
-    { key: 'social', done: verifiedSocials.value > 0, pending: !!x.socials.some((s) => s.ownership === 'PENDING_REVIEW' || s.ownership === 'CHALLENGE_PENDING') },
+    { key: 'social', done: usableSocials.value > 0, pending: ownershipCheck && !!x.socials.some((s) => s.ownership === 'PENDING_REVIEW' || s.ownership === 'CHALLENGE_PENDING') },
   ]
 })
 const ready = computed(() => checklist.value.every((c) => c.done))
@@ -107,7 +109,7 @@ const rows = computed(() => {
   const x = p.value!
   return [
     { key: 'info' as const, icon: UserRound, tint: 'bg-brand-500/10 text-brand-600 dark:text-brand-300', title: t('cb.profile.ob.rowInfo'), sub: [x.displayName, x.categories.map((c) => t(`cb.category.${c}`)).join(', ')].filter(Boolean).join(' · ') },
-    { key: 'socials' as const, icon: AtSign, tint: 'bg-sun/15 text-amber-700 dark:text-sun', title: t('cb.profile.socials'), sub: x.socials.length ? t('cb.profile.ob.rowSocials', { n: x.socials.length, v: verifiedSocials.value }) : t('cb.profile.noSocials') },
+    { key: 'socials' as const, icon: AtSign, tint: 'bg-sun/15 text-amber-700 dark:text-sun', title: t('cb.profile.socials'), sub: x.socials.length ? (ownershipCheck ? t('cb.profile.ob.rowSocials', { n: x.socials.length, v: verifiedSocials.value }) : t('cb.profile.ob.rowSocialsCount', { n: x.socials.length })) : t('cb.profile.noSocials') },
     { key: 'work' as const, icon: BriefcaseBusiness, tint: 'bg-success/12 text-success', title: t('cb.profile.ob.rowWork'), sub: [x.rateFromSatang !== null ? t('cb.profile.ob.rateFrom', { amount: formatTHB(x.rateFromSatang, locale.value) }) : '', t(`cb.profile.avail.${x.availability}`), x.portfolioLinks.length ? t('cb.profile.ob.links', { n: x.portfolioLinks.length }) : ''].filter(Boolean).join(' · ') },
     { key: 'apply' as const, icon: ShieldCheck, tint: 'bg-sky/15 text-sky', title: t('cb.profile.ob.rowApply'), sub: ready.value ? t('cb.profile.ready') : t('cb.profile.ob.left', { n: checklist.value.filter((c) => !c.done).length }) },
   ]
@@ -155,7 +157,7 @@ const STATUS_TONE = { DRAFT: 'sun', ACTIVE: 'success', SUSPENDED: 'danger' } as 
             <ul class="mt-3 space-y-2">
               <li v-for="c in checklist" :key="c.key" class="flex items-center gap-3 text-sm">
                 <span class="grid size-6 shrink-0 place-items-center rounded-full" :class="c.done ? 'bg-success text-white' : c.pending ? 'bg-sun/20 text-amber-700 dark:text-sun' : 'bg-surface-2 text-muted'"><Check v-if="c.done" class="size-3.5" /><span v-else class="size-1.5 rounded-full bg-current" /></span>
-                <span class="flex-1" :class="c.done && 'text-muted line-through decoration-muted/40'">{{ t(`cb.profile.ob.check.${c.key}`) }}<span v-if="c.pending && !c.done" class="ml-1 text-xs text-amber-700 dark:text-sun">· {{ t('cb.profile.ob.checking') }}</span></span>
+                <span class="flex-1" :class="c.done && 'text-muted line-through decoration-muted/40'">{{ t(`cb.profile.ob.check.${c.key === 'social' && !ownershipCheck ? 'socialAdd' : c.key}`) }}<span v-if="c.pending && !c.done" class="ml-1 text-xs text-amber-700 dark:text-sun">· {{ t('cb.profile.ob.checking') }}</span></span>
               </li>
             </ul>
             <button v-if="!ready" type="button" class="btn-secondary mt-4 min-h-11 w-full" @click="open(checklist.find((c) => !c.done)?.key === 'social' ? 'socials' : checklist.find((c) => !c.done)?.key === 'age' ? 'info' : 'apply')">{{ t('cb.profile.ob.continue') }}<ChevronRight class="size-4" /></button>

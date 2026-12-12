@@ -18,7 +18,15 @@ const CONFIG = Object.freeze({
   applicationsPerDay: Number(process.env.CAMPBOARD_APPLICATIONS_PER_DAY || 20),
   publishesPerDay: Number(process.env.CAMPBOARD_PUBLISHES_PER_DAY || 10),
   challengesPerHour: 5,
+  /**
+   * Bio-code ownership proof for social accounts. Off for now: a creator whose account staff have
+   * confirmed (identity) can use any channel they added. Turn on to require VERIFIED channels again.
+   */
+  socialOwnershipCheck: false,
 });
+
+/** A social account that can be used to apply: proven when the bio check is on, else any not rejected. */
+const usableSocial = (s) => (CONFIG.socialOwnershipCheck ? s?.ownership === 'VERIFIED' : !!s && s.ownership !== 'REJECTED' && s.ownership !== 'REVOKED');
 
 const ACCOUNT_TYPES = ['brand', 'agency', 'creator'];
 const PLATFORMS = ['tiktok', 'instagram', 'facebook', 'youtube', 'ugc'];
@@ -134,8 +142,8 @@ const postingPlatforms = (b) => platformsOfBrief(b).filter((p) => p !== 'ugc');
 // ---------------------------------------------------------------- eligibility (spec §2.3)
 function eligibilityChecks({ emailVerified, profile, socials = [], brief, open, ownBrand, alreadyApplied, today }) {
   const needed = postingPlatforms(brief);
-  const verified = socials.filter((s) => s.ownership === 'VERIFIED');
-  const missing = needed.filter((pl) => !verified.some((s) => s.platform === pl));
+  const usable = socials.filter(usableSocial);
+  const missing = needed.filter((pl) => !usable.some((s) => s.platform === pl));
   const checks = [
     { key: 'open', ok: !!open && brief.dates.applicationClosesAt >= today },
     { key: 'email', ok: !!emailVerified },
@@ -148,7 +156,7 @@ function eligibilityChecks({ emailVerified, profile, socials = [], brief, open, 
     { key: 'ownBrand', ok: !ownBrand },
     { key: 'applied', ok: !alreadyApplied },
   ];
-  return { checks, usableSocialIds: verified.filter((s) => needed.includes(s.platform)).map((s) => s.id) };
+  return { checks, usableSocialIds: usable.filter((s) => needed.includes(s.platform)).map((s) => s.id) };
 }
 
 // ---------------------------------------------------------------- work & payment state (spec §6, §8)
@@ -192,5 +200,5 @@ module.exports = {
   CONFIG, ACCOUNT_TYPES, PLATFORMS, SOCIAL_PLATFORMS, TYPES, OBJECTIVES, FORMATS, CATEGORIES, REGIONS, RIGHTS,
   EXTERNAL_SOURCES, JOB_STATUSES, EXPENSE_CATEGORIES, DISPUTE_REASONS, AMENDMENT_KINDS, MASKED_REF,
   isDate, isMoney, sum, todayBangkok, addDays, str, sanitizeBrief, validateCampaignDraft, platformsOfBrief, postingPlatforms,
-  eligibilityChecks, deriveWorkState, isDeliverableOverdue, paymentTotals, derivePaymentState, paymentHeadroom,
+  eligibilityChecks, usableSocial, deriveWorkState, isDeliverableOverdue, paymentTotals, derivePaymentState, paymentHeadroom,
 };

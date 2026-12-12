@@ -16,6 +16,7 @@
  *    beneficiary). Risky cases wait in UNDER_REVIEW for staff; signals are never shown to users.
  */
 const R = require('./rules');
+const CB = require('../utils/campboard-rules');
 const { UID, fail, tx, lockBudget, n, isUnique } = require('./db');
 
 const PROFILE = 'api::campboard.creator-profile';
@@ -111,7 +112,9 @@ function createReferrals(strapi) {
     const profile = await docs(PROFILE).findFirst({ filters: { user: { id: userId } }, fields: ['displayName', 'bio', 'categories', 'status'] });
     if (profile) {
       const complete = Boolean(profile.displayName && profile.bio && Array.isArray(profile.categories) && profile.categories.length);
-      const social = await docs(SOCIAL).findFirst({ filters: { profile: { documentId: profile.documentId }, ownership: 'VERIFIED' }, fields: ['documentId'] });
+      // A usable channel: bio-proven while that check is on, otherwise any channel not rejected.
+      const ownership = CB.CONFIG.socialOwnershipCheck ? 'VERIFIED' : { $notIn: ['REJECTED', 'REVOKED'] };
+      const social = await docs(SOCIAL).findFirst({ filters: { profile: { documentId: profile.documentId }, ownership }, fields: ['documentId'] });
       const app = await docs(APPLICATION).findFirst({ filters: { profile: { documentId: profile.documentId }, status: { $notIn: ['WITHDRAWN'] } }, fields: ['documentId'] });
       if (complete && social && app) return { path: 'creator', evidence: { profileId: profile.documentId, socialId: social.documentId, applicationId: app.documentId } };
     }

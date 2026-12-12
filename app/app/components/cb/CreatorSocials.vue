@@ -3,8 +3,10 @@ import { BadgeCheck, Copy, Plus, Send, ShieldCheck, Trash2 } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import type { CreatorProfile, SocialPlatformKey } from '~/types/campboard'
 
-// A creator's social accounts: add (handle + self-reported followers), remove, and prove ownership
-// with a temporary bio code (addSocial → startChallenge → copy → submitChallenge → refresh).
+// A creator's social accounts: add (handle + self-reported followers), remove, and — only while
+// CAMPBOARD_CONFIG.socialOwnershipCheck is on — prove ownership with a temporary bio code
+// (addSocial → startChallenge → copy → submitChallenge → refresh). With it off, staff confirming the
+// creator's account is enough and added channels can be used to apply.
 // Adding a handle, confirming email, verifying identity and proving ownership are different things.
 const props = defineProps<{ profile: CreatorProfile }>()
 const emit = defineEmits<{ update: [CreatorProfile]; refresh: [] }>()
@@ -12,6 +14,9 @@ const { t, locale } = useLocale()
 const api = useApi()
 const notify = useNotify()
 
+const ownershipCheck = CAMPBOARD_CONFIG.socialOwnershipCheck
+/** With the bio check off only a decided state is worth a badge; "not verified" on every row would just alarm. */
+const showOwnership = (o: string) => ownershipCheck || o === 'VERIFIED' || o === 'REJECTED' || o === 'REVOKED'
 const errors = ref<Record<string, string>>({})
 const busy = ref<string | null>(null)
 async function run(key: string, fn: () => Promise<CreatorProfile>, done: string) {
@@ -39,7 +44,7 @@ async function copy(code: string) { try { await navigator.clipboard.writeText(co
 
 <template>
   <div class="space-y-3">
-    <p class="text-sm leading-relaxed text-muted">{{ t('cb.profile.socialsBody') }}</p>
+    <p class="text-sm leading-relaxed text-muted">{{ t(ownershipCheck ? 'cb.profile.socialsBody' : 'cb.profile.socialsBodyNoCheck') }}</p>
     <ul v-if="props.profile.socials.length" class="space-y-2">
       <li v-for="s in props.profile.socials" :key="s.id" class="rounded-2xl border border-line p-3">
         <div class="flex items-center gap-2">
@@ -49,18 +54,18 @@ async function copy(code: string) { try { await navigator.clipboard.writeText(co
           <button v-tip="t('cb.profile.remove')" type="button" class="btn-ghost btn-icon ml-auto size-11 text-muted" :aria-label="`${t('cb.profile.remove')} @${s.handle}`" :disabled="!!busy" @click="removeSocial(s.id, s.handle)"><Trash2 class="size-4" /></button>
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <CbBadge small :tone="s.ownership === 'VERIFIED' ? 'success' : s.ownership === 'UNVERIFIED' ? 'muted' : 'sun'" :label="t(`cb.ownership.${s.ownership}`)" />
+          <CbBadge v-if="showOwnership(s.ownership)" small :tone="s.ownership === 'VERIFIED' ? 'success' : s.ownership === 'UNVERIFIED' ? 'muted' : 'sun'" :label="t(`cb.ownership.${s.ownership}`)" />
           <span v-if="s.followers !== null" class="text-muted">{{ t('cb.common.followersReported', { n: compactNumber(s.followers, locale) }) }}</span>
         </div>
         <p v-if="s.ownership === 'VERIFIED'" class="mt-1 text-xs text-muted">{{ t('cb.profile.ownershipNotMetrics') }}</p>
-        <div v-if="s.ownership === 'CHALLENGE_PENDING' && s.challengeCode" class="mt-2 space-y-2 rounded-xl bg-brand-500/5 p-3">
+        <div v-if="ownershipCheck && s.ownership === 'CHALLENGE_PENDING' && s.challengeCode" class="mt-2 space-y-2 rounded-xl bg-brand-500/5 p-3">
           <p class="text-sm font-bold">{{ t('cb.profile.challengeTitle') }}</p>
           <div class="flex items-center gap-2"><code class="kbd flex-1 py-2 text-center text-base tracking-widest">{{ s.challengeCode }}</code><button type="button" class="btn-secondary min-h-11" @click="copy(s.challengeCode)"><Copy class="size-4" />{{ t('cb.profile.copyCode') }}</button></div>
           <p class="text-xs leading-relaxed text-muted">{{ t('cb.profile.challengeBody', { handle: s.handle, time: s.challengeExpiresAt ? relativeTime(s.challengeExpiresAt, locale) : '' }) }}</p>
           <button type="button" class="btn-primary min-h-11 w-full" :disabled="!!busy" @click="submitChallenge(s.id)"><Send class="size-4" />{{ t('cb.profile.challengeSubmit') }}</button>
         </div>
-        <button v-if="s.ownership === 'UNVERIFIED' || s.ownership === 'REJECTED'" type="button" class="btn-secondary mt-2 min-h-11 w-full" :disabled="!!busy" @click="startChallenge(s.id)"><ShieldCheck class="size-4" />{{ t('cb.profile.verifyOwnership') }}</button>
-        <CbDemoPanel v-if="s.ownership === 'PENDING_REVIEW'" compact class="mt-2 w-full" :target="{ kind: 'social', id: s.id }" @done="emit('refresh')" />
+        <button v-if="ownershipCheck && (s.ownership === 'UNVERIFIED' || s.ownership === 'REJECTED')" type="button" class="btn-secondary mt-2 min-h-11 w-full" :disabled="!!busy" @click="startChallenge(s.id)"><ShieldCheck class="size-4" />{{ t('cb.profile.verifyOwnership') }}</button>
+        <CbDemoPanel v-if="ownershipCheck && s.ownership === 'PENDING_REVIEW'" compact class="mt-2 w-full" :target="{ kind: 'social', id: s.id }" @done="emit('refresh')" />
       </li>
     </ul>
     <p v-else class="rounded-2xl bg-surface-2 p-3 text-sm text-muted">{{ t('cb.profile.noSocials') }}</p>
