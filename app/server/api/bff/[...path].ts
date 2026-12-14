@@ -66,6 +66,8 @@ export default defineEventHandler(async (event): Promise<unknown> => {
       const code = (res._data as { error?: { code?: string } } | undefined)?.error?.code
       if (code === 'STAFF_LOCKED') clearStaffCookie(event)
     }
+    // Staff changed a price: the website's cached plan list must not keep showing the old one.
+    if (isAdmin && method !== 'GET' && res.status < 300 && path.startsWith('admin/pricing/')) await clearPlansCache()
     for (const h of ['content-type', 'content-disposition', 'cache-control']) {
       const v = res.headers.get(h)
       if (v) setHeader(event, h, v)
