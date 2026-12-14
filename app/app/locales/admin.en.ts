@@ -156,11 +156,11 @@ const adm: typeof admTh = {
       invalid: 'Check this value', required: 'Required', taken: 'Already used by another tier', too_many: 'Too many tiers', base_free: 'The base plan is always free',
       min_paid: 'Paid tiers cost at least ฿1', base_capped: 'The base plan needs a brand number', base_first: 'The base plan stays first', after_base: 'Must be above the base plan (1 or more)',
       base_active: 'The base plan is always for sale', listed_only: 'Only tiers for sale can be highlighted', collab_needs_seats: 'Collaboration needs at least 2 seats',
-      too_many_listed: 'Too many tiers for sale at once', below_list: 'Must be lower than the regular price', needs_discount: 'Set a sale price first', in_use: 'In use: archive it instead',
+      too_many_listed: 'Too many tiers for sale at once', below_list: 'Must be lower than the regular price', needs_discount: 'Set a sale price first', in_use: 'In use: archive it instead', reason_short: 'At least 5 characters',
     },
     addons: 'Add-on and credit prices', addonsBody: 'Extra brand slot per month, and the price of one AI content or AI brief credit.',
     brandSlot: 'Extra brand slot (THB per month)', aiContent: 'AI content credit (THB)', aiBrief: 'AI brief credit (THB)', saveAddons: 'Save prices',
-    saved: 'Saved. The new prices are live.', created: 'Tier created', deleted: 'Tier deleted', noChange: 'Nothing changed',
+    saved: 'Saved. The new prices are live.', created: 'Tier created', deleted: 'Tier deleted', noChange: 'Nothing changed', fixFields: 'Check the highlighted fields before saving', reasonHint: 'Kept in the audit log. At least 5 characters.',
   },
   audit: { title: 'Audit log', subtitle: 'Every staff action. Rows can’t be edited or deleted.', action: 'Action', actor: 'By', target: 'Target', when: 'When', empty: 'No entries' },
   staff: {

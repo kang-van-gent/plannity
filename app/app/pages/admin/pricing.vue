@@ -11,6 +11,7 @@ const { t, locale } = useLocale()
 useSeoMeta({ title: () => t('adm.pricing.title') })
 const admin = useAdmin()
 const notify = useNotify()
+const plans = usePlans()
 
 const data = ref<AdminPricing | null>(null)
 const error = ref<ApiError | null>(null)
@@ -31,6 +32,11 @@ const toBaht = (satang: number) => (satang / 100).toFixed(2).replace(/\.00$/, ''
 const toSatang = (v: string | number) => { const n = Number(String(v).replace(/[,\s฿]/g, '')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null }
 const STATUS_STYLE = { active: 'bg-success/12 text-success', hidden: 'bg-sun/15 text-amber-700 dark:text-sun', archived: 'bg-slate-500/10 text-muted' } as const
 const REASONS = ['PRICE_CHANGE', 'PROMOTION', 'NEW_TIER', 'RETIRE', 'CORRECTION', 'OTHER'] as const
+/** Every price change needs a reason for the audit log. */
+const reasonErrors = (f: { reasonCode: string; reason: string }) => ({
+  ...(!f.reasonCode ? { reasonCode: 'required' } : {}),
+  ...(f.reason.trim().length < 5 ? { reason: f.reason.trim() ? 'reason_short' : 'required' } : {}),
+})
 const reasonOptions = computed(() => [{ value: '', label: t('adm.case.reasonPick') }, ...REASONS.map((r) => ({ value: r, label: t(`adm.pricing.reasons.${r}`) }))])
 const statusOptions = computed(() => (['active', 'hidden', 'archived'] as const).map((s) => ({ value: s, label: t(`adm.pricing.st.${s}`) })))
 const fieldError = (fe: Record<string, string>, f: string) => (fe[f] ? t(`adm.pricing.fe.${fe[f]}`) : '')
@@ -79,11 +85,22 @@ const payload = computed(() => ({
   featuresTh: lines(form.featuresTh), featuresEn: lines(form.featuresEn),
   reasonCode: form.reasonCode, reason: form.reason.trim(),
 }))
-const valid = computed(() => !!form.nameTh.trim() && !!form.nameEn.trim() && payload.value.monthlySatang !== null && (!String(form.discount).trim() || payload.value.discountSatang !== null) && !!form.reasonCode && form.reason.trim().length >= 5 && (!creating.value || /^[a-z][a-z0-9_]{1,23}$/.test(form.key)))
+/** What's missing before a save, shown next to the fields (the button never sits disabled without saying why). */
+function tierErrors(): Record<string, string> {
+  const e: Record<string, string> = {}
+  if (creating.value && !/^[a-z][a-z0-9_]{1,23}$/.test(form.key)) e.key = 'invalid'
+  if (!form.nameTh.trim()) e.nameTh = 'required'
+  if (!form.nameEn.trim()) e.nameEn = 'required'
+  if (payload.value.monthlySatang === null) e.monthlySatang = 'invalid'
+  if (String(form.discount).trim() && payload.value.discountSatang === null) e.discountSatang = 'invalid'
+  Object.assign(e, reasonErrors(form))
+  return e
+}
 
 async function save() {
+  fe.value = tierErrors()
+  if (Object.keys(fe.value).length) { notify.error(t('adm.pricing.fixFields')); return }
   busy.value = true
-  fe.value = {}
   try {
     if (creating.value) {
       await admin.call('pricing/plans', { method: 'POST', command: true, body: { key: form.key, ...payload.value } })
@@ -92,6 +109,7 @@ async function save() {
       await admin.call(`pricing/plans/${editing.value.key}`, { method: 'POST', command: true, body: { ...payload.value, expectedVersion: editing.value.version } })
       notify.success(t('adm.pricing.saved'))
     }
+    void plans.refresh()
     closePanel()
     await load()
   } catch (e) {
@@ -107,29 +125,37 @@ async function remove() {
   try {
     await admin.call(`pricing/plans/${editing.value.key}/delete`, { method: 'POST', command: true, body: { reasonCode: form.reasonCode, reason: form.reason.trim(), expectedVersion: editing.value.version } })
     notify.success(t('adm.pricing.deleted'))
+    void plans.refresh()
     closePanel()
     await load()
   } catch (e) { admin.explain(e) } finally { busy.value = false }
 }
 
 // ---- add-on and credit prices --------------------------------------------------
-const addons = reactive({ brand: '', content: '', brief: '', reasonCode: '', reason: '' })
+const addons = reactive({ brand: '', content: '', brief: '', reasonCode: 'PRICE_CHANGE', reason: '' })
 watch(() => data.value?.settings, (s) => {
   if (s) Object.assign(addons, { brand: toBaht(s.additionalBrandMonthlySatang), content: toBaht(s.aiContentCreditSatang), brief: toBaht(s.aiBriefCreditSatang) })
 }, { immediate: true })
 const addonFe = ref<Record<string, string>>({})
 const addonBody = computed(() => ({ additionalBrandMonthlySatang: toSatang(addons.brand), aiContentCreditSatang: toSatang(addons.content), aiBriefCreditSatang: toSatang(addons.brief) }))
-const addonsValid = computed(() => Object.values(addonBody.value).every((v) => v !== null) && !!addons.reasonCode && addons.reason.trim().length >= 5)
+const addonsChanged = computed(() => {
+  const s = data.value?.settings
+  const b = addonBody.value
+  return !!s && (b.additionalBrandMonthlySatang !== s.additionalBrandMonthlySatang || b.aiContentCreditSatang !== s.aiContentCreditSatang || b.aiBriefCreditSatang !== s.aiBriefCreditSatang)
+})
 const savingAddons = ref(false)
 async function saveAddons() {
   if (!data.value?.settings) return
+  const e: Record<string, string> = Object.fromEntries(Object.entries(addonBody.value).filter(([, v]) => v === null).map(([k]) => [k, 'invalid']))
+  addonFe.value = { ...e, ...reasonErrors(addons) }
+  if (Object.keys(addonFe.value).length) { notify.error(t('adm.pricing.fixFields')); return }
   savingAddons.value = true
-  addonFe.value = {}
   try {
     await admin.call('pricing/settings', { method: 'POST', command: true, body: { ...addonBody.value, reasonCode: addons.reasonCode, reason: addons.reason.trim(), expectedVersion: data.value.settings.version } })
     notify.success(t('adm.pricing.saved'))
-    Object.assign(addons, { reasonCode: '', reason: '' })
+    Object.assign(addons, { reasonCode: 'PRICE_CHANGE', reason: '' })
     await load()
+    void plans.refresh()
   } catch (e) {
     if (isApiError(e)) addonFe.value = e.fieldErrors ?? {}
     if (isApiError(e) && e.code === 'STALE') await load()
@@ -189,10 +215,10 @@ async function saveAddons() {
           <div><label class="label" for="ad-brief">{{ t('adm.pricing.aiBrief') }}</label><input id="ad-brief" v-model="addons.brief" class="input tabular-nums" inputmode="decimal" :aria-invalid="!!addonFe.aiBriefCreditSatang"><p v-if="addonFe.aiBriefCreditSatang" class="field-error">{{ fieldError(addonFe, 'aiBriefCreditSatang') }}</p></div>
         </div>
         <div class="mt-4 grid gap-4 sm:grid-cols-[14rem_1fr]">
-          <div><label class="label" for="ad-rc">{{ t('adm.pricing.form.reasonCode') }}</label><UiSelect id="ad-rc" v-model="addons.reasonCode" :options="reasonOptions" /></div>
-          <div><label class="label" for="ad-r">{{ t('adm.pricing.form.reason') }}</label><input id="ad-r" v-model="addons.reason" class="input" maxlength="500" :placeholder="t('adm.pricing.form.reasonPh')"></div>
+          <div><label class="label" for="ad-rc">{{ t('adm.pricing.form.reasonCode') }}</label><UiSelect id="ad-rc" v-model="addons.reasonCode" :options="reasonOptions" /><p v-if="addonFe.reasonCode" class="field-error">{{ fieldError(addonFe, 'reasonCode') }}</p></div>
+          <div><label class="label" for="ad-r">{{ t('adm.pricing.form.reason') }}</label><input id="ad-r" v-model="addons.reason" class="input" maxlength="500" :placeholder="t('adm.pricing.form.reasonPh')" :aria-invalid="!!addonFe.reason"><p v-if="addonFe.reason" class="field-error">{{ fieldError(addonFe, 'reason') }}</p><p v-else class="mt-1 text-xs text-muted">{{ t('adm.pricing.reasonHint') }}</p></div>
         </div>
-        <div class="mt-4 flex justify-end"><button type="button" class="btn-primary" :disabled="savingAddons || !addonsValid" @click="saveAddons">{{ t('adm.pricing.saveAddons') }}</button></div>
+        <div class="mt-4 flex justify-end"><button type="button" class="btn-primary" :disabled="savingAddons || !addonsChanged" @click="saveAddons">{{ t('adm.pricing.saveAddons') }}</button></div>
       </section>
     </template>
 
@@ -268,8 +294,8 @@ async function saveAddons() {
       </div>
       <p class="-mt-2 text-xs text-muted">{{ t('adm.pricing.form.featuresHint', { n: data?.limits.maxFeatures ?? 8 }) }}</p>
       <div class="grid gap-4 sm:grid-cols-[14rem_1fr]">
-        <div><label class="label" for="pt-rc">{{ t('adm.pricing.form.reasonCode') }}</label><UiSelect id="pt-rc" v-model="form.reasonCode" :options="reasonOptions" /></div>
-        <div><label class="label" for="pt-r">{{ t('adm.pricing.form.reason') }}</label><input id="pt-r" v-model="form.reason" class="input" maxlength="500" :placeholder="t('adm.pricing.form.reasonPh')" :aria-invalid="!!fe.reason"></div>
+        <div><label class="label" for="pt-rc">{{ t('adm.pricing.form.reasonCode') }}</label><UiSelect id="pt-rc" v-model="form.reasonCode" :options="reasonOptions" /><p v-if="fe.reasonCode" class="field-error">{{ fieldError(fe, 'reasonCode') }}</p></div>
+        <div><label class="label" for="pt-r">{{ t('adm.pricing.form.reason') }}</label><input id="pt-r" v-model="form.reason" class="input" maxlength="500" :placeholder="t('adm.pricing.form.reasonPh')" :aria-invalid="!!fe.reason"><p v-if="fe.reason" class="field-error">{{ fieldError(fe, 'reason') }}</p><p v-else class="mt-1 text-xs text-muted">{{ t('adm.pricing.reasonHint') }}</p></div>
       </div>
       <div v-if="editing && !editing.base" class="rounded-2xl border border-danger/30 p-4">
         <p class="text-sm text-muted">{{ t('adm.pricing.form.removeBody') }}</p>
@@ -277,7 +303,7 @@ async function saveAddons() {
       </div>
       <template #footer="{ close }">
         <button type="button" class="btn-secondary" @click="close()">{{ t('common.cancel') }}</button>
-        <button type="button" class="btn-primary" :disabled="busy || !valid" @click="save">{{ creating ? t('adm.pricing.form.create') : t('adm.pricing.form.save') }}</button>
+        <button type="button" class="btn-primary" :disabled="busy" @click="save">{{ creating ? t('adm.pricing.form.create') : t('adm.pricing.form.save') }}</button>
       </template>
     </SidePanel>
   </div>

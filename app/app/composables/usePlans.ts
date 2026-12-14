@@ -30,5 +30,12 @@ export function usePlans() {
     return [...lines, ...(byKey.value.get(p.key)?.features[lang.value] ?? [])]
   }
 
-  return { catalog, listed, pricing, base, name, tagline, cta, features, highlight: (k: PlanKey) => !!byKey.value.get(k)?.highlight }
+  /** Re-read the catalog (after a staff price change), so pages in this tab show the new prices. */
+  async function refresh() {
+    // no-store: /api/plans is browser-cacheable for a few seconds, and this must see the change just made.
+    const next = await $fetch<PlanCatalog | null>('/api/plans', { cache: 'no-store' }).catch(() => undefined)
+    if (next !== undefined) state.value = next
+  }
+
+  return { catalog, listed, pricing, base, name, tagline, cta, features, refresh, highlight: (k: PlanKey) => !!byKey.value.get(k)?.highlight }
 }
