@@ -546,7 +546,7 @@ const en: Messages = {
       UPLOADS_DISABLED: 'Uploads are off', GLOBAL_STORAGE_LIMIT: 'Uploads paused', UPLOADS_PAUSED: 'Uploads paused', FOLDER_NOT_EMPTY: 'Folder isn’t empty', STORAGE_UNAVAILABLE: 'Storage unavailable', PROCESSING_FAILED: 'Couldn’t check the file', SIZE_MISMATCH: 'Upload incomplete',
       INVALID_EXTERNAL_URL: 'Link not accepted', SOURCE_NOT_SUPPORTED: 'Link not supported', EXTERNAL_LINKS_DISABLED: 'Links are off', MEDIA_IN_USE: 'Used by posts', EXTERNAL_AUTO_PUBLISH_UNSUPPORTED: 'Post by hand',
     },
-    generic: 'Something went wrong', loadFailed: "Couldn't load this", notFound: "Not found, or you don't have access",
+    generic: 'Something went wrong', networkHint: 'No response from the server — check your connection, or wait a moment and try again', serverDownHint: 'The data server is not responding right now. Try again in a moment', loadFailed: "Couldn't load this", notFound: "Not found, or you don't have access",
     insufficientCredits: 'Not enough credits', insufficientCreditsHint: 'Top up and try again — nothing was charged',
     versionConflict: 'This was changed elsewhere', versionConflictHint: 'Reload the latest version before saving again',
     rateLimited: 'Too many attempts', invalidInput: 'Some fields need attention', invalidInputHint: 'Check the highlighted fields',

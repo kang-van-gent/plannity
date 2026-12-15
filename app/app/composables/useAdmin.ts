@@ -7,6 +7,9 @@ import { isApiError } from '~/services/api/contract'
  * MFA staff session in an HttpOnly cookie, so page code never sees a token.
  *  - STAFF_LOCKED → the unlock screen (then back here)
  *  - STEP_UP_REQUIRED → the step-up dialog, then the same request again (same idempotency key)
+ *  - sliding session: any request the person makes keeps the console unlocked (the server re-signs
+ *    the cookie); `background` polls (menu badges, live feeds) do not, so an idle tab still locks.
+ *  - a read that loses its connection (dev reload, API restart, flaky network) is retried once.
  */
 type Method = 'GET' | 'POST' | 'PATCH'
 interface StepUpRequest { resolve: (ok: boolean) => void }
@@ -17,17 +20,36 @@ export function useAdmin() {
   const stepUpReq = useState<StepUpRequest | null>('staff-stepup', () => null)
   const isMock = computed(() => useApi().kind === 'mock')
 
-  async function raw<T>(path: string, opts: { method?: Method; body?: unknown; key?: string } = {}): Promise<T> {
-    try {
+  async function raw<T>(path: string, opts: { method?: Method; body?: unknown; key?: string; background?: boolean } = {}): Promise<T> {
+    const once = async () => {
       const r = await $fetch<{ data: T }>(`/api/bff/admin/${path}`, {
         method: opts.method ?? 'GET',
         body: opts.body === undefined ? undefined : { data: opts.body },
-        headers: { 'X-Requested-With': 'plannity', ...(opts.key ? { 'Idempotency-Key': opts.key } : {}) },
+        headers: { 'X-Requested-With': 'plannity', ...(opts.key ? { 'Idempotency-Key': opts.key } : {}), ...(opts.background ? { 'X-Staff-Background': '1' } : {}) },
       })
       return r.data
-    } catch (e) {
-      throw toApiError(e)
     }
+    try {
+      try {
+        return await once()
+      } catch (e) {
+        const err = toApiError(e)
+        // Reads only (commands already carry an idempotency key and their own retry button).
+        if ((opts.method ?? 'GET') !== 'GET' || !['NETWORK', 'PROVIDER_UNAVAILABLE'].includes(err.code)) throw err
+        await new Promise((r) => setTimeout(r, 1200))
+        return await once()
+      }
+    } catch (e) {
+      throw isApiError(e) ? e : toApiError(e)
+    }
+  }
+  /** After a request the person made, the server slid the session: keep the header time honest. */
+  function touched() {
+    const m = me.value
+    if (!m?.unlocked || m.devBypass || !m.idleMinutes) return
+    const next = Date.now() + m.idleMinutes * 60_000
+    const cap = m.sessionLimitAt ? Date.parse(m.sessionLimitAt) : next
+    me.value = { ...m, sessionExpiresAt: new Date(Math.min(next, cap)).toISOString() }
   }
 
   /** Asks for a fresh authenticator code (dialog in the admin layout). */
@@ -35,11 +57,13 @@ export function useAdmin() {
     return new Promise((resolve) => { stepUpReq.value = { resolve } })
   }
 
-  async function call<T>(path: string, opts: { method?: Method; body?: unknown; command?: boolean } = {}): Promise<T> {
+  async function call<T>(path: string, opts: { method?: Method; body?: unknown; command?: boolean; background?: boolean } = {}): Promise<T> {
     // Commands carry one key for all their retries, so a retry can never apply twice.
     const key = opts.command ? `adm-${crypto.randomUUID()}` : undefined
     try {
-      return await raw<T>(path, { ...opts, key })
+      const r = await raw<T>(path, { ...opts, key })
+      if (!opts.background) touched()
+      return r
     } catch (e) {
       if (isApiError(e) && e.code === 'STEP_UP_REQUIRED' && (await stepUp())) return raw<T>(path, { ...opts, key })
       if (isApiError(e) && e.code === 'STAFF_LOCKED') {

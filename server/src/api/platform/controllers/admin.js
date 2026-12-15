@@ -115,9 +115,13 @@ module.exports = {
     const { user, staff: s } = base;
     const t = base.dev ? base.token : session.verifyToken(ctx.request.headers['x-staff-session']);
     const unlocked = Boolean(t && t.uid === user.id && t.sid === s.documentId && t.ep === Number(s.sessionEpoch ?? 1) && s.mfaEnabledAt);
+    // The layout polls this: staying in the console counts as activity (sliding session).
+    const renewed = unlocked && !base.dev ? G.renewSession(ctx, t) : null;
+    const expiresAt = renewed?.expiresAt ?? (unlocked ? new Date(t.exp * 1000).toISOString() : null);
+    const limitAt = unlocked && !base.dev ? new Date(((Number.isInteger(t.st) ? t.st : t.iat) + session.maxSeconds()) * 1000).toISOString() : null;
     ctx.body = { data: {
       userId: user.id, name: user.name || user.username, avatarUrl: user.avatarUrl ?? null, roleKey: s.roleKey, permissions: perms.permissionsOf(s.roleKey),
-      mfa: base.dev ? { enrolled: true, recoveryCodesLeft: 0 } : admin().mfa.status(s), unlocked, devBypass: Boolean(base.dev), sessionExpiresAt: unlocked ? new Date(t.exp * 1000).toISOString() : null, steppedUp: unlocked && session.steppedUp(t),
+      mfa: base.dev ? { enrolled: true, recoveryCodesLeft: 0 } : admin().mfa.status(s), unlocked, devBypass: Boolean(base.dev), sessionExpiresAt: expiresAt, sessionLimitAt: limitAt, idleMinutes: Math.round(session.idleSeconds() / 60), steppedUp: unlocked && session.steppedUp(t),
       modules: registry(getModuleCapabilities(), s),
     } };
   },

@@ -146,3 +146,40 @@ test('module slots: role-filtered, unavailable until the module is on', () => {
   registerAdminModule({ key: 'rewards', label: 'Rewards', path: '/admin/rewards', permission: 'platform.rewards.manage', capability: 'rewards', order: 70 });
   assert.equal(registry({ admin: true, rewards: true }, { status: 'ACTIVE', roleKey: 'GROWTH_MANAGER' }).find((s) => s.key === 'rewards').available, true);
 });
+
+test('staff session slides with activity and stops at the hard limit', () => {
+  const H = 3600 * 1000; const t0 = Date.UTC(2026, 0, 1, 8);
+  const idle = session.idleSeconds() * 1000;
+  assert.equal(session.idleSeconds({ PLATFORM_STAFF_SESSION_IDLE_MINUTES: '1' }), 300, 'idle clamps to 5 min');
+  assert.equal(session.maxSeconds({ PLATFORM_STAFF_SESSION_MAX_HOURS: '999' }), 72 * 3600, 'max clamps to 72 h');
+  assert.equal(session.idleSeconds({}), 7200, 'default idle 2 h');
+  const tok = session.sign({ uid: 5, sid: 's1', ep: 2 }, t0);
+  const p0 = session.verifyToken(tok, t0);
+  assert.equal(p0.st, Math.floor(t0 / 1000), 'unlock time kept');
+  assert.equal(session.renew(p0, t0 + 10 * 1000), null, 'no renewal in the first minute');
+  assert.equal(session.verifyToken(tok, t0 + idle + 1000), null, 'idle past the window ends it');
+  // Active every hour: renewed up to 10 h (that renewal already reaches the 12 h cap).
+  let p = p0; let last = tok;
+  for (let h = 1; h <= 10; h++) {
+    const r = session.renew(p, t0 + h * H);
+    assert.ok(r, `renewed at ${h}h`);
+    last = r.token; p = session.verifyToken(r.token, t0 + h * H);
+    assert.equal(p.st, p0.st, 'renewal keeps the unlock time');
+  }
+  assert.equal(p.exp, p0.st + session.maxSeconds(), 'capped at the hard limit');
+  assert.ok(session.verifyToken(last, t0 + 11.9 * H), 'still alive just before the limit');
+  assert.equal(session.verifyToken(last, t0 + session.maxSeconds() * 1000 + 1000), null, 'dead after the hard limit');
+  const atCap = session.renew(p, t0 + 11 * H);
+  assert.equal(atCap, null, 'nothing to renew once the token already reaches the cap');
+  assert.equal(session.renew({ ...p0, dev: true }, t0 + H), null, 'dev bypass is never renewed');
+});
+
+test('background polls do not renew the staff session', () => {
+  const t = session.sign({ uid: 5, sid: 's1', ep: 2 }, Date.now() - 5 * 60 * 1000);
+  const p = session.verifyToken(t);
+  const headers = {}; const ctx = (bg) => ({ request: { headers: bg ? { 'x-staff-background': '1' } : {} }, set: (k, v) => { headers[k] = v; } });
+  assert.equal(G.renewSession(ctx(true), p), null);
+  assert.equal(headers['x-staff-session-renew'], undefined);
+  assert.ok(G.renewSession(ctx(false), p));
+  assert.ok(headers['x-staff-session-renew'] && Number(headers['x-staff-session-expires-in']) > 0);
+});

@@ -110,18 +110,18 @@ const paused = ref(false)
 const liveFilter = reactive({ event: '', failures: false, meaningful: false })
 const openRow = ref<string | null>(null)
 let liveTimer: ReturnType<typeof setInterval> | null = null
-async function loadLive() {
+async function loadLive(background = false) {
   const extra: Record<string, string> = { limit: '100', from: addDays(dateIn(f.tz), -6) }
   if (liveFilter.event) extra.event = liveFilter.event
   if (liveFilter.failures) extra.failures = 'true'
   if (liveFilter.meaningful) extra.meaningful = 'true'
-  live.value = await admin.call<Any>(`analytics/events${qs(extra)}`)
+  live.value = await admin.call<Any>(`analytics/events${qs(extra)}`, { background })
 }
 watch(liveFilter, () => { if (tab.value === 'live') void load() })
 watch([tab, paused], () => {
   if (liveTimer) clearInterval(liveTimer)
   liveTimer = null
-  if (tab.value === 'live' && !paused.value) liveTimer = setInterval(() => { if (document.visibilityState === 'visible') loadLive().catch(() => {}) }, 20_000)
+  if (tab.value === 'live' && !paused.value) liveTimer = setInterval(() => { if (document.visibilityState === 'visible') loadLive(true).catch(() => {}) }, 20_000)
 }, { immediate: true })
 onBeforeUnmount(() => { if (liveTimer) clearInterval(liveTimer) })
 

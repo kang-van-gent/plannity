@@ -63,10 +63,23 @@ async function requireStaff(ctx, permission, { stepUp } = {}) {
   if (!token || token.uid !== user.id || token.sid !== staff.documentId || token.ep !== Number(staff.sessionEpoch ?? 1)) {
     return fail(ctx, 401, 'STAFF_LOCKED', 'Unlock the staff console with your authenticator code');
   }
+  // Activity keeps the session alive (sliding idle window, hard maximum since unlock).
+  renewSession(ctx, token);
   if (permission && !perms.staffCan(staff, permission)) return fail(ctx, 403, 'FORBIDDEN', 'Your staff role does not allow this');
   const needStepUp = stepUp ?? perms.STEP_UP.has(permission);
   if (needStepUp && !session.steppedUp(token)) return fail(ctx, 401, 'STEP_UP_REQUIRED', 'Confirm with a fresh authenticator code');
   return { user, staff, token };
+}
+
+/** Hands a re-signed staff token to the BFF (response headers; it updates its HttpOnly cookie). */
+function renewSession(ctx, token) {
+  if (ctx.request?.headers?.['x-staff-background'] === '1') return null; // a poll, not the person
+  const r = session.renew(token);
+  if (r && typeof ctx.set === 'function') {
+    ctx.set('x-staff-session-renew', r.token);
+    ctx.set('x-staff-session-expires-in', String(r.expiresIn));
+  }
+  return r;
 }
 
 /** Appends an audit row (inside the caller's transaction when there is one). */
@@ -103,4 +116,4 @@ function mfaLimited(userId) {
 const mfaFailed = (userId) => attempts.set(userId, [...(attempts.get(userId) ?? []), Date.now()]);
 const mfaReset = (userId) => attempts.delete(userId);
 
-module.exports = { fail, requireStaff, requireStaffAccount, staffFor, audit, idempotencyKey, priorResult, mfaLimited, mfaFailed, mfaReset, STAFF, AUDIT };
+module.exports = { renewSession, fail, requireStaff, requireStaffAccount, staffFor, audit, idempotencyKey, priorResult, mfaLimited, mfaFailed, mfaReset, STAFF, AUDIT };

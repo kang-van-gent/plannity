@@ -18,6 +18,8 @@ export default defineEventHandler(async (event): Promise<unknown> => {
   if (isAdmin) {
     const staff = getCookie(event, STAFF_COOKIE)
     if (staff) headers['x-staff-session'] = staff
+    // Background polls (menu badges, live feeds) must not keep an idle console unlocked.
+    if (getHeader(event, 'x-staff-background') === '1') headers['x-staff-background'] = '1'
     if (path === 'admin/session/lock') clearStaffCookie(event)
   }
   const idem = getHeader(event, 'idempotency-key')
@@ -67,6 +69,12 @@ export default defineEventHandler(async (event): Promise<unknown> => {
         setStaffCookie(event, d.staffSession, d.expiresIn ?? 1800)
         delete d.staffSession
       }
+    }
+    // Sliding staff session: Strapi re-signs the token while the console is in use.
+    const renewed = isAdmin ? res.headers.get('x-staff-session-renew') : null
+    if (renewed && res.status !== 401) {
+      const ttl = Number(res.headers.get('x-staff-session-expires-in'))
+      setStaffCookie(event, renewed, Number.isFinite(ttl) && ttl > 0 ? ttl : 1800)
     }
     if (isAdmin && res.status === 401) {
       const code = (res._data as { error?: { code?: string } } | undefined)?.error?.code
