@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, LogIn, UserRound } from '@lucide/vue'
+import { Eye, EyeOff, LogIn, MailWarning, RefreshCw, UserRound } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '~/services/api/mock/demo'
 
@@ -20,6 +20,10 @@ const loading = ref(false)
 const forgotOpen = ref(false)
 const forgotEmail = ref('')
 const forgotSending = ref(false)
+// Signed up by email but the link was never opened: offer to send it again.
+const unconfirmed = ref('')
+const resending = ref(false)
+const resentAt = ref(0)
 // No ?next= (e.g. back from the sign-up confirmation email): use the destination saved at sign-up.
 const pending = usePendingNext()
 const next = computed(() => (typeof route.query.next === 'string' ? safeNextPath(route.query.next) : pending.peek()))
@@ -50,6 +54,7 @@ async function submit() {
   if (!form.email) errors.email = t('validation.required')
   if (!form.password) errors.password = t('validation.required')
   if (Object.keys(errors).length) return
+  unconfirmed.value = ''
   loading.value = true
   try {
     const user = await session.login(form.email, form.password)
@@ -58,12 +63,28 @@ async function submit() {
     pending.clear()
     await navigateTo(to)
   } catch (e) {
-    if (isApiError(e) && e.status === 401) {
+    if (isApiError(e) && e.code === 'EMAIL_NOT_CONFIRMED') {
+      unconfirmed.value = form.email
+    } else if (isApiError(e) && e.status === 401) {
       errors.password = t('auth.invalidCredentials')
       notify.error(t('auth.loginFailed'), t('auth.invalidCredentials'))
     } else notify.fromError(e, { retry: submit })
   } finally {
     loading.value = false
+  }
+}
+
+async function resendConfirmation() {
+  if (resending.value || Date.now() - resentAt.value < 60_000) return
+  resending.value = true
+  try {
+    await api.auth.resendConfirmation(unconfirmed.value)
+    resentAt.value = Date.now()
+    notify.success(t('auth.resent'), t('auth.resentBody', { email: unconfirmed.value }))
+  } catch (e) {
+    notify.fromError(e)
+  } finally {
+    resending.value = false
   }
 }
 
@@ -97,6 +118,13 @@ async function sendReset() {
     <div v-anim="4"><div class="my-5 flex items-center gap-3 text-xs font-semibold text-muted"><span class="h-px flex-1 bg-line" />{{ t('auth.orEmail') }}<span class="h-px flex-1 bg-line" /></div></div>
 
     <form v-anim="5" class="space-y-4" novalidate @submit.prevent="submit">
+      <div v-if="unconfirmed" role="alert" class="rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
+        <p class="flex items-center gap-2 font-semibold"><MailWarning class="size-4 shrink-0" />{{ t('auth.notConfirmed') }}</p>
+        <p class="mt-1 text-muted">{{ t('auth.notConfirmedBody', { email: unconfirmed }) }}</p>
+        <button type="button" class="btn-secondary mt-3 w-full" :disabled="resending || resentAt > 0" @click="resendConfirmation">
+          <RefreshCw class="size-4" :class="resending && 'animate-spin'" />{{ resentAt > 0 ? t('auth.resent') : t('auth.resend') }}
+        </button>
+      </div>
       <div>
         <label class="label" for="email">{{ t('auth.email') }}</label>
         <input id="email" v-model.trim="form.email" type="email" autocomplete="email" class="input" :class="errors.email && 'input-error'" :aria-invalid="!!errors.email">

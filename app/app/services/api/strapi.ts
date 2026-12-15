@@ -6,7 +6,7 @@
 
 import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, TiktokAccess, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
 import type { FeedbackTicket, Page } from '~/types/support'
-import { ApiError, type ApiErrorCode, type DataSource } from './contract'
+import { ApiError, isApiError, type ApiErrorCode, type DataSource } from './contract'
 import { createStrapiCampboard } from './campboard-strapi'
 import { sniffFile } from '~/utils/images'
 
@@ -136,6 +136,15 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
       social: async (provider, next) => ({ redirect: `/auth/connect/${provider}${qs({ next })}` }),
       verifyEmail: () => call<{ granted: number; user: User }>(`${BFF}/auth/verify`, { method: 'POST' }),
       forgot: (email) => call<void>(`${BFF}/auth/forgot-password`, { method: 'POST', body: { email } }),
+      async resendConfirmation(email) {
+        try {
+          await call<void>(`${BFF}/auth/send-email-confirmation`, { method: 'POST', body: { email } })
+        } catch (e) {
+          // "Already confirmed" is fine: they can simply sign in.
+          if (isApiError(e) && /already confirmed/i.test(e.message)) return
+          throw e
+        }
+      },
       resetPassword: (code, password) => call<Session>('/api/auth/reset', { method: 'POST', body: { code, password } }),
       logout: () => call<void>('/api/auth/logout', { method: 'POST' }),
       me: () => call<User>(`${BFF}/me`),

@@ -137,6 +137,13 @@ module.exports = {
     try { await mail.syncAuthTemplates(strapi); } catch (e) { strapi.log.error(`[mail] could not update the sign-up/reset email templates: ${e.message}`); }
     const c = mail.config();
     if (c.enabled && !mail.ready(c)) strapi.log.warn('[mail] mail is on but the Brevo API key or sender address is missing — emails are only logged');
+    try {
+      // Sign-up needs the confirmation email when this is on: without working mail nobody can finish signing up.
+      const adv = await strapi.store({ type: 'plugin', name: 'users-permissions' }).get({ key: 'advanced' });
+      if (adv?.email_confirmation && !mail.ready(c)) {
+        strapi.log.error('[mail] Users & Permissions → "Enable email confirmation" is ON but mail is not sending (App settings → Mail / Brevo). New email sign-ups will never get their confirmation link.');
+      }
+    } catch { /* store not ready: nothing to check */ }
     const payments = createPayments({ strapi });
     strapi.db.lifecycles.subscribe({
       models: [appSettings.UID],

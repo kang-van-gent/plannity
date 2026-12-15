@@ -17,6 +17,12 @@ export default defineEventHandler(async (event) => {
     if (res.jwt) setJwtCookie(event, res.jwt, res.refreshToken)
     return { user: toAppUser(res.user), token: res.jwt ? '1' : '' }
   } catch (e) {
+    // Strapi creates the account first, then fails if the confirmation email can't be sent
+    // (mail provider down / sender not verified). The page shows "check your inbox" with Resend.
+    const msg = (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? ''
+    if (/error sending confirmation email/i.test(msg)) {
+      throw createError({ statusCode: 502, data: { error: { code: 'CONFIRMATION_EMAIL_FAILED', message: 'Account created, but the confirmation email could not be sent' } } })
+    }
     rethrow(e)
   }
 })

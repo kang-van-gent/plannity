@@ -657,6 +657,9 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         // Always succeeds so the response never reveals whether an account exists.
         await net({ canFail: false })
       },
+      async resendConfirmation() {
+        await net({ canFail: false })
+      },
       async resetPassword(code, password) {
         // Demo: any code except "used" resets the first account's password.
         await net({ canFail: false })

@@ -534,6 +534,7 @@ const en: Messages = {
   errors: {
     codes: {
       TIKTOK_ACCESS_REQUIRED: 'Plannity needs to add your TikTok account first', ALREADY_REQUESTED: 'A request is already waiting', NOT_NEEDED: 'You can connect TikTok directly',
+      EMAIL_NOT_CONFIRMED: 'Confirm your email first', CONFIRMATION_EMAIL_FAILED: "Account created, but the confirmation email couldn't be sent",
       FORBIDDEN: 'Your role doesn’t allow this', SEAT_LIMIT: 'All seats are in use', ALREADY_MEMBER: 'Already a member',
       DUPLICATE_INVITE: 'Already invited', INVITE_EXPIRED: 'Invitation expired', INVITE_INVALID: 'Invitation unavailable', LINK_EXPIRED: 'Payment link expired',
       EMAIL_MISMATCH: 'Different account', LAST_OWNER: 'A brand needs an owner', FILE_TYPE: 'Unsupported file',
@@ -588,6 +589,11 @@ const en: Messages = {
     resetSave: 'Save and sign in', resetDone: 'Password changed', resetLinkBad: 'This link no longer works',
     resetLinkBadBody: 'Reset links work once. Ask for a new one from the sign-in page.', resetRequestNew: 'Request a new link', backToLogin: 'Back to sign in',
     emailConfirmed: 'Email confirmed', emailConfirmedBody: 'Sign in to start planning',
+    verifyNoMail: "Didn't get it? It can take a few minutes. Check Spam or Promotions, or send it again.",
+    resend: 'Resend email', resendIn: 'Resend in {s}s', resent: 'Email sent again', resentBody: 'Check {email} for a new link. Only the newest link works.',
+    wrongEmail: 'Wrong email? Sign up again',
+    sendFailed: "Your account is created, but we couldn't send the email", sendFailedBody: 'Press "Resend email" in a moment. If it still doesn\'t arrive, contact us.',
+    notConfirmed: 'Confirm your email first', notConfirmedBody: 'Open the link we sent to {email}, then sign in. No email? Send it again below.',
     resetSent: 'Request sent', resetSentBody: "If this email has an account, you'll get a link in a few minutes",
     intent: {
       title: 'How will you use Plannity?', body: 'Pick one to start in the right place. You can add the other later on the same account.',
