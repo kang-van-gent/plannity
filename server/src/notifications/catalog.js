@@ -6,16 +6,17 @@
  *  - Category = what the person can mute. ESSENTIAL notices (security, money, contractual
  *    CampBoard steps) are always created, whatever the preference says.
  *  - Only in-app is a P0 channel. Email (P1) and push (P2) are stored as preferences so the
- *    settings page is stable, but nothing sends on them yet.
+ *    settings page is stable; the one email sender today is STAFF (src/platform/staff-alerts.js).
  */
 
-const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS', 'NEWS'];
+const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS', 'NEWS', 'STAFF'];
 /** Categories the person cannot switch off in-app (they still choose email later). */
 const LOCKED = new Set(['ACCOUNT', 'BILLING']);
 const CHANNELS = ['in_app', 'email'];
 const DIGEST_MODES = ['OFF', 'DAILY', 'WEEKLY'];
 
-const DEFAULTS = Object.freeze(Object.fromEntries(CATEGORIES.map((c) => [c, { in_app: true, email: false }])));
+// STAFF (work waiting in the staff console) is the one category that emails by default: staff asked to hear about it.
+const DEFAULTS = Object.freeze(Object.fromEntries(CATEGORIES.map((c) => [c, { in_app: true, email: c === 'STAFF' }])));
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -94,7 +95,7 @@ function wantsInApp(prefs, category, essential) {
  * Safe params: short plain strings/numbers only. Anything else is dropped, and strings are
  * trimmed to 120 characters. The app renders them as text (never HTML).
  */
-const PARAM_KEYS = new Set(['brand', 'campaign', 'creator', 'member', 'content', 'role', 'n', 'kind', 'outcome', 'status', 'credits', 'plan', 'days', 'hours', 'decision', 'reward', 'state', 'title']);
+const PARAM_KEYS = new Set(['brand', 'campaign', 'creator', 'member', 'content', 'role', 'n', 'kind', 'outcome', 'status', 'credits', 'plan', 'days', 'hours', 'decision', 'reward', 'state', 'title', 'username']);
 function safeParams(params = {}) {
   const out = {};
   for (const [k, v] of Object.entries(params ?? {})) {

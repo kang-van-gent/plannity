@@ -85,7 +85,9 @@ async function markGroup(r: Row) {
   } catch (e) { notify.fromError(e) }
 }
 
-const categoryOptions = computed(() => [{ value: '', label: t('nt.filters.allCategories') }, ...NOTIFICATION_CATEGORIES.map((c) => ({ value: c, label: t(`nt.category.${c}`) }))])
+const admin = useAdmin()
+onMounted(() => { admin.loadMe().catch(() => {}) })
+const categoryOptions = computed(() => [{ value: '', label: t('nt.filters.allCategories') }, ...NOTIFICATION_CATEGORIES.filter((c) => c !== 'STAFF' || Boolean(admin.me.value)).map((c) => ({ value: c, label: t(`nt.category.${c}`) }))])
 const brandOptions = computed(() => [{ value: '', label: t('nt.filters.allWorkspaces') }, ...brands.brands.value.map((b) => ({ value: b.id, label: b.name, color: b.color }))])
 const activeFilters = computed(() => (category.value ? 1 : 0) + (brandId.value ? 1 : 0))
 const when = (iso: string) => relativeTime(iso, locale.value)
