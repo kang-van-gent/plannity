@@ -22,6 +22,10 @@ async function load() {
   try { prefs.value = await ntf.preferences() } catch (e) { failed.value = e }
 }
 onMounted(load)
+// "Staff work" only means something to platform staff.
+const admin = useAdmin()
+onMounted(() => { admin.loadMe().catch(() => {}) })
+const categories = computed(() => NOTIFICATION_CATEGORIES.filter((c) => c !== 'STAFF' || Boolean(admin.me.value)))
 
 /** Each change saves at once (optimistic version check; a conflict reloads). */
 async function save(patch: Parameters<typeof ntf.updatePreferences>[0], key: string) {
@@ -70,7 +74,7 @@ const fe = (k: string) => (fieldErrors.value[k] ? t(`nt.prefs.errors.${fieldErro
           <span class="flex w-14 items-center justify-center gap-1" :title="t('nt.prefs.emailSoon')"><Mail class="size-3.5" />{{ t('nt.prefs.email') }}</span>
         </div>
         <ul>
-          <li v-for="c in NOTIFICATION_CATEGORIES" :key="c" v-anim class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-line px-5 py-3.5 last:border-0">
+          <li v-for="c in categories" :key="c" v-anim class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-line px-5 py-3.5 last:border-0">
             <div class="flex min-w-0 items-start gap-3">
               <AppNotificationIcon :category="c" />
               <div class="min-w-0">

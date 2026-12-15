@@ -97,6 +97,8 @@ const RESOLVERS = {
     const g = await strapi.documents(UID.grant).findOne({ documentId: id, fields: ['beneficiaryId'] });
     return g && String(g.beneficiaryId) === String(actor.id) ? '/app/rewards?tab=my-rewards' : null;
   },
+  /** Staff work (review case, ticket, payment…): only while the reader is still staff allowed to do it. */
+  staff_work: (strapi, actor, id) => require('./staff-alerts').resolveLink(strapi, actor, id),
   /** Announcement board: only while the notice is live and the user is in its audience. */
   async announcement(strapi, actor, id) {
     const a = await strapi.documents('api::announcement.announcement').findOne({ documentId: id });

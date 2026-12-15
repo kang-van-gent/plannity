@@ -68,6 +68,8 @@ const CATALOG = Object.freeze({
   'feedback.updated': ['feedbackId', 'userId'],
   'feedback.replied': ['feedbackId', 'userId'],
   'admin.case.decided': ['caseId', 'subjectType', 'subjectId'],
+  // A new review case is waiting (staff alerts: email + bell for the staff who can decide it).
+  'admin.case.opened': ['caseId', 'caseType', 'subjectId'],
   'reward.eligible': ['userId', 'eventDefinitionId'],
   'reward.claimed': ['userId', 'eventDefinitionId'],
   'reward.granted': ['userId', 'eventDefinitionId'],
@@ -75,6 +77,7 @@ const CATALOG = Object.freeze({
   'reward.expired': ['userId', 'eventDefinitionId'],
   'reward.revoked': ['userId', 'eventDefinitionId'],
   'reward.referral.qualified': ['referralId'],
+  'reward.referral.review_requested': ['referralId'],
   'chat.message.created': ['conversationId', 'messageId', 'senderId'],
   'chat.message.reported': ['reportId', 'conversationId'],
   'creator.documents.requested': ['requestId', 'campaignId', 'creatorUserId'],

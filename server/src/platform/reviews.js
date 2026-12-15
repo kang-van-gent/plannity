@@ -235,7 +235,7 @@ function createReviews(strapi) {
       if (!ad.needsReview(subject, { reportCount: report ? 1 : 0 })) return latest ?? null;
       const cycle = Number(latest?.reviewCycle ?? 0) + 1;
       const meta = ad.meta(subject);
-      return docs(CASE).create({
+      const created = await docs(CASE).create({
         data: {
           caseType, subjectType: ad.subjectType, subjectId: String(subjectId), reviewCycle: cycle, caseKey: `${caseType}:${subjectId}:${cycle}`,
           status: 'OPEN', priority: caseType === 'PAYMENT_EXCEPTION' || caseType === 'DISPUTE' ? 'HIGH' : 'NORMAL', version: 1,
@@ -243,6 +243,12 @@ function createReviews(strapi) {
           reportCount: report ? 1 : 0, openedAt: new Date().toISOString(), sourceVersion: ver(subject), lastEventId: eventId ?? null,
         },
       });
+      // Same transaction: the staff who can decide it get an email + a bell notice (staff-alerts.js).
+      await outbox().append(createEvent({
+        type: 'admin.case.opened', aggregateType: 'review_case', aggregateId: created.documentId, aggregateVersion: 1, brandId: meta.brandId ?? undefined,
+        data: { caseId: created.documentId, caseType, subjectId: String(subjectId) },
+      }));
+      return created;
     });
   }
 

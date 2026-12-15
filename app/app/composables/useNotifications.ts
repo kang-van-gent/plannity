@@ -179,5 +179,5 @@ export function useNotificationText() {
   return { title: (n: AppNotification) => text(n, 'title'), body: (n: AppNotification) => text(n, 'body') }
 }
 
-/** Only in-app paths from the server's resolver are followed. */
-export const safeAppLink = (link: string | null) => (link && /^\/app(\/|$|\?)/.test(link) && !link.startsWith('//') ? link : null)
+/** Only in-app (and, for staff work, staff-console) paths from the server's resolver are followed. */
+export const safeAppLink = (link: string | null) => (link && /^\/(app|admin)(\/|$|\?)/.test(link) && !link.startsWith('//') ? link : null)

@@ -154,6 +154,7 @@ function createReferrals(strapi) {
     }
     if (signals.length && !ref.decidedAt) {
       await docs(UID.REFERRAL).update({ documentId: ref.documentId, data: { status: 'UNDER_REVIEW', qualifiedPath: path } });
+      await platform().events(strapi).append({ type: 'reward.referral.review_requested', aggregateType: 'referral', aggregateId: ref.documentId, data: { referralId: ref.documentId } });
       return 'UNDER_REVIEW';
     }
     return reward(ref.documentId, path, at);

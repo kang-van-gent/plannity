@@ -171,4 +171,70 @@ function tiktokAccessRequested({ locale, siteUrl, name, brandName, username, req
   });
 }
 
-module.exports = { invitation, confirmEmail, resetPassword, tiktokAccessRequested, formatDate };
+/** Staff alert: one new piece of work waits for a decision (src/platform/staff-alerts.js). */
+const STAFF_KIND = {
+  th: {
+    IDENTITY: ['ยืนยันตัวตนครีเอเตอร์', 'มีครีเอเตอร์ส่งคำขอยืนยันตัวตน รอตรวจสอบ'],
+    SOCIAL: ['ยืนยันบัญชีโซเชียล', 'มีบัญชีโซเชียลรอตรวจสอบความเป็นเจ้าของ'],
+    BUSINESS: ['ยืนยันธุรกิจของแบรนด์', 'มีแบรนด์ส่งเอกสารธุรกิจ รอตรวจสอบ'],
+    CAMPAIGN_REPORT: ['รายงานแคมเปญ', 'มีผู้ใช้รายงานแคมเปญ รอตรวจสอบ'],
+    DISPUTE: ['ข้อพิพาทแคมเปญ', 'มีการเปิดข้อพิพาทระหว่างแบรนด์กับครีเอเตอร์ รอตัดสิน'],
+    PAYMENT_EXCEPTION: ['การชำระเงินรอตรวจสลิป', 'มีคำสั่งซื้อที่ต้องตรวจสลิปโอนเงินด้วยตนเอง'],
+    CHAT_REPORT: ['รายงานแชท', 'มีผู้ใช้รายงานข้อความในแชท รอตรวจสอบ'],
+    FEEDBACK: ['คำขอความช่วยเหลือใหม่', 'มีผู้ใช้ส่งคำขอความช่วยเหลือ/ความคิดเห็นใหม่ รอตอบกลับ'],
+    REFERRAL: ['การแนะนำเพื่อนรอตรวจสอบ', 'มีการแนะนำเพื่อนที่ระบบพักไว้ให้ทีมงานตรวจก่อนให้รางวัล'],
+    TIKTOK: ['คำขอสิทธิ์ TikTok', 'มีแบรนด์ขอเชื่อมต่อ TikTok'],
+  },
+  en: {
+    IDENTITY: ['Creator identity to verify', 'A creator asked to verify their identity.'],
+    SOCIAL: ['Social account to verify', 'A social account is waiting for an ownership check.'],
+    BUSINESS: ['Brand business to verify', 'A brand sent its business details for verification.'],
+    CAMPAIGN_REPORT: ['Reported campaign', 'Someone reported a campaign.'],
+    DISPUTE: ['Campaign dispute', 'A brand and a creator opened a dispute that needs a decision.'],
+    PAYMENT_EXCEPTION: ['Payment slip to review', 'An order is waiting for a manual check of its transfer slip.'],
+    CHAT_REPORT: ['Reported chat', 'Someone reported a chat message.'],
+    FEEDBACK: ['New help request', 'Someone sent a new help request or feedback that needs an answer.'],
+    REFERRAL: ['Referral held for review', 'A referral was held for a staff check before its reward is paid.'],
+    TIKTOK: ['TikTok access request', 'A brand asked to connect TikTok.'],
+  },
+};
+
+function staffWorkWaiting({ locale, siteUrl, name, kind, title, path, priority, at }) {
+  const l = lang(locale);
+  const [label, what] = (STAFF_KIND[l][kind] ?? STAFF_KIND[l].FEEDBACK);
+  const link = `${siteUrl}${path}`;
+  const when = formatDate(at, l);
+  const urgent = priority === 'HIGH';
+  if (l === 'th') {
+    return render({
+      locale: l, siteUrl,
+      subject: `${urgent ? '[ด่วน] ' : ''}รอคุณตรวจ: ${label}${title ? ` — ${title}` : ''}`,
+      preheader: what,
+      eyebrow: 'คอนโซลทีมงาน · งานรออนุมัติ',
+      title: label,
+      introHtml: `${esc(COMMON.th.hi(name))} ${esc(what)} เปิดคอนโซลทีมงานเพื่อตรวจและตัดสินใจ`,
+      introText: `${COMMON.th.hi(name)} ${what} เปิดคอนโซลทีมงานเพื่อตรวจและตัดสินใจ`,
+      details: [{ label: 'ประเภท', value: label }, ...(title ? [{ label: 'เรื่อง', value: title }] : []), { label: 'เมื่อ', value: when }, ...(urgent ? [{ label: 'ความสำคัญ', value: 'สูง' }] : [])],
+      button: { label: 'เปิดในคอนโซลทีมงาน', url: link },
+      note: 'ต้องปลดล็อกคอนโซลด้วยรหัสยืนยันตัวตน (MFA) ก่อน ทีมงานคนอื่นที่มีสิทธิ์เดียวกันได้รับอีเมลนี้ด้วย',
+      fallbackLabel: COMMON.th.fallback,
+      footer: 'คุณได้รับอีเมลนี้เพราะเป็นทีมงาน Plannity ที่มีสิทธิ์ดูแลงานประเภทนี้ ปิดได้ที่ ตั้งค่าการแจ้งเตือน → งานทีมงาน',
+    });
+  }
+  return render({
+    locale: l, siteUrl,
+    subject: `${urgent ? '[Urgent] ' : ''}Waiting for review: ${label}${title ? ` — ${title}` : ''}`,
+    preheader: what,
+    eyebrow: 'Staff console · Waiting for approval',
+    title: label,
+    introHtml: `${esc(COMMON.en.hi(name))} ${esc(what)} Open the staff console to review it and decide.`,
+    introText: `${COMMON.en.hi(name)} ${what} Open the staff console to review it and decide.`,
+    details: [{ label: 'Type', value: label }, ...(title ? [{ label: 'Subject', value: title }] : []), { label: 'When', value: when }, ...(urgent ? [{ label: 'Priority', value: 'High' }] : [])],
+    button: { label: 'Open in the staff console', url: link },
+    note: 'You need to unlock the console with your authenticator (MFA) first. Other staff with the same permission got this email too.',
+    fallbackLabel: COMMON.en.fallback,
+    footer: 'You got this email because you handle this kind of work on the Plannity staff team. Turn it off in Notification settings → Staff work.',
+  });
+}
+
+module.exports = { invitation, confirmEmail, resetPassword, tiktokAccessRequested, staffWorkWaiting, formatDate };

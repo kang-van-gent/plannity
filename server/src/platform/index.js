@@ -85,6 +85,7 @@ async function bootstrap(strapi) {
   await strapi.db.query('api::feedback.feedback').updateMany({ where: { status: { $null: true } }, data: { status: 'NEW', type: 'GENERAL', priority: 'NORMAL', version: 1 } }).catch((e) => strapi.log.warn(`[platform] feedback backfill: ${e.message}`));
   require('./producers').subscribeProducers(strapi);
   outbox.registerConsumer({ ...require('./reviews').queueConsumer(), enabled: () => capabilities.flag('platform_admin_enabled') });
+  outbox.registerConsumer({ ...require('./staff-alerts').consumer(), enabled: () => capabilities.flag('platform_admin_enabled') });
   // Safety net for missed events: open cases for anything waiting for review (paginated, idempotent).
   clearInterval(sweep);
   sweep = setInterval(() => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlarmClock, BadgeCheck, Newspaper, CreditCard, FilePen, Gift, Megaphone, MessageSquareHeart, Users, MessagesSquare } from '@lucide/vue'
+import { AlarmClock, ShieldCheck, BadgeCheck, Newspaper, CreditCard, FilePen, Gift, Megaphone, MessageSquareHeart, Users, MessagesSquare } from '@lucide/vue'
 import type { NotificationCategory } from '~/types/notifications'
 
 defineProps<{ category: NotificationCategory }>()
@@ -14,6 +14,7 @@ const META: Record<NotificationCategory, { icon: unknown; cls: string }> = {
   FEEDBACK: { icon: MessageSquareHeart, cls: 'bg-sky/15 text-sky-700 dark:text-sky' },
   REMINDERS: { icon: AlarmClock, cls: 'bg-warning/15 text-warning' },
   NEWS: { icon: Newspaper, cls: 'bg-brand-500/12 text-brand-600 dark:text-brand-300' },
+  STAFF: { icon: ShieldCheck, cls: 'bg-warning/15 text-warning' },
 }
 </script>
 
