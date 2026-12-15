@@ -104,7 +104,7 @@ async function exportCsv() {
 </script>
 
 <template>
-  <div class="w-full max-w-6xl">
+  <div class="w-full">
     <UiPageHeader :title="t('adm.inc.title')" :subtitle="t('adm.inc.subtitle')">
       <button v-if="canExport" type="button" class="btn-secondary btn-sm" :disabled="exporting || !data?.current.orders" @click="exportCsv"><Download class="size-4" />{{ t('adm.inc.export') }}</button>
       <button type="button" class="btn-ghost btn-icon" :aria-label="t('adm.an.refresh')" v-tip="t('adm.an.refresh')" @click="load"><RefreshCw class="size-4" :class="loading && 'animate-spin'" /></button>

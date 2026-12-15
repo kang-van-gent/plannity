@@ -112,7 +112,7 @@ const copy = async (v: string) => { await navigator.clipboard?.writeText(v).catc
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="w-full space-y-6">
     <UiPageHeader :title="t('adm.design.title')" :subtitle="t('adm.design.subtitle')" />
 
     <nav class="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-bg/90 px-1 py-2 backdrop-blur" :aria-label="t('adm.design.title')">
