@@ -174,7 +174,7 @@ const audienceText = (n: Notice) => (n.audienceType === 'ALL' ? t('adm.ann.aud.A
 </script>
 
 <template>
-  <div class="w-full max-w-5xl">
+  <div class="w-full">
     <UiPageHeader :title="t('adm.ann.title')" :subtitle="t('adm.ann.subtitle')">
       <button v-if="canWrite && !unavailable" type="button" class="btn-primary" @click="compose()"><Plus class="size-4" />{{ t('adm.ann.new') }}</button>
     </UiPageHeader>

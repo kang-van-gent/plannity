@@ -71,7 +71,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="w-full max-w-4xl">
+  <div class="w-full">
     <UiPageHeader :title="t('adm.files.title')" :subtitle="t('adm.files.subtitle')" />
     <UiErrorState v-if="error" :error="error" @retry="load" />
     <UiSkeletonList v-else-if="!data" :rows="3" />

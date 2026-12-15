@@ -171,7 +171,7 @@ const unavailable = computed(() => error.value?.code === 'MODULE_UNAVAILABLE')
 </script>
 
 <template>
-  <div class="w-full max-w-6xl">
+  <div class="w-full">
     <UiPageHeader :title="t('adm.an.title')" :subtitle="t('adm.an.subtitle')">
               <button v-if="canExport && EXPORT_FOR[tab]" type="button" class="btn-secondary btn-sm" :disabled="exporting" @click="exportCsv"><Download class="size-4" />{{ t('adm.an.export') }}</button>
         <button type="button" class="btn-ghost btn-icon" :aria-label="t('adm.an.refresh')" v-tip="t('adm.an.refresh')" @click="load"><RefreshCw class="size-4" :class="loading && 'animate-spin'" /></button>
@@ -217,7 +217,7 @@ const unavailable = computed(() => error.value?.code === 'MODULE_UNAVAILABLE')
     <template v-else-if="tab === 'overview'">
       <UiSkeletonList v-if="!data" :rows="4" />
       <template v-else>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           <div v-for="k in kpis" :key="k.key" class="card p-4">
             <p class="text-xs font-medium text-muted">{{ t(`adm.an.kpi.${k.key}`) }}</p>
             <p class="mt-1 flex items-baseline gap-2"><span class="font-display text-2xl font-bold tabular-nums">{{ k.value }}</span><span v-if="k.d" class="text-xs tabular-nums text-muted">{{ t('adm.an.vsPrev', { d: k.d }) }}</span></p>

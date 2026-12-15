@@ -64,7 +64,7 @@ async function confirmAct() {
 </script>
 
 <template>
-  <div class="w-full max-w-5xl">
+  <div class="w-full">
     <UiPageHeader :title="t('adm.tiktok.title')" :subtitle="t('adm.tiktok.subtitle')" />
 
     <div v-if="data" class="mb-4 space-y-2">
