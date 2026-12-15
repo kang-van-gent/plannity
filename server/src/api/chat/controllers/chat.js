@@ -7,6 +7,7 @@
  */
 const { flag } = require('../../../platform/capabilities');
 const { createChat, ChatError } = require('../../../chat/service');
+const blob = require('../../../private-files/blob');
 
 const body = (ctx) => ctx.request.body?.data ?? ctx.request.body ?? {};
 const svc = () => createChat(strapi);
@@ -33,9 +34,10 @@ const handle = (fn, { write = false } = {}) => async (ctx) => {
   if (limited(`${write ? 'w' : 'r'}:${user.id}`, write ? 90 : 240)) return fail(ctx, 429, 'RATE_LIMITED', 'Too many requests. Try again in a minute.');
   try {
     const data = await fn(ctx, user);
+    if (Buffer.isBuffer(ctx.body)) return;
     if (!ctx.body?.error) ctx.body = { data };
   } catch (e) {
-    if (e instanceof ChatError) return fail(ctx, e.status, e.code, e.message, e.fieldErrors ? { fieldErrors: e.fieldErrors } : {});
+    if (e instanceof ChatError || e instanceof blob.FileError) return fail(ctx, e.status, e.code, e.message, e.fieldErrors ? { fieldErrors: e.fieldErrors } : {});
     throw e;
   }
 };
@@ -48,6 +50,8 @@ module.exports = {
   list: handle((ctx, user) => svc().list(user, { cursor: ctx.query.cursor, unread: ctx.query.unread, campaign: ctx.query.campaign || ctx.query.context, mode: ctx.query.mode, archived: ctx.query.archived, limit: ctx.query.limit })),
   unreadCount: handle((_ctx, user) => svc().unreadCount(user)),
   ensure: handle((ctx, user) => svc().ensureFor(user, ctx.params.id), { write: true }),
+  /** Pre-hire room: the creator from a listing, or the team with one applicant ({ applicationId }). */
+  ensureInquiry: handle((ctx, user) => svc().ensureInquiry(user, ctx.params.id, body(ctx)), { write: true }),
   detail: handle((ctx, user) => svc().detail(user, ctx.params.id)),
   messages: handle((ctx, user) => svc().messages(user, ctx.params.id, { beforeSeq: ctx.query.beforeSeq, afterSeq: ctx.query.afterSeq, limit: ctx.query.limit })),
   send: handle(async (ctx, user) => {
@@ -55,6 +59,18 @@ module.exports = {
     if (!r.duplicate) ctx.status = 201;
     return r.message;
   }, { write: true }),
+  /** multipart: file + clientMessageId (+ optional bodyText caption). */
+  sendAttachment: handle(async (ctx, user) => {
+    const f = ctx.request.files?.file;
+    const r = await svc().sendAttachment(user, ctx.params.id, Array.isArray(f) ? f[0] : f, ctx.request.body ?? {}, { ip: ctx.request.ip });
+    if (!r.duplicate) ctx.status = 201;
+    return r.message;
+  }, { write: true }),
+  /** The bytes (?thumb=1 for an image preview). Streams through here so access is checked on every read. */
+  attachmentFile: handle(async (ctx, user) => {
+    const file = await svc().attachmentFile(user, ctx.params.id, { thumb: ctx.query.thumb === '1' });
+    blob.send(ctx, { ...file, inline: file.inline && ctx.query.download !== '1' });
+  }),
   read: handle((ctx, user) => svc().markRead(user, ctx.params.id, body(ctx)), { write: true }),
   mute: handle((ctx, user) => svc().mute(user, ctx.params.id, body(ctx)), { write: true }),
   report: handle((ctx, user) => svc().report(user, ctx.params.id, ctx.params.messageId, body(ctx)), { write: true }),

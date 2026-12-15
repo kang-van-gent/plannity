@@ -27,6 +27,20 @@ async function call<T>(path: string, opts: { method?: 'GET' | 'POST' | 'PATCH'; 
   }
 }
 
+/** multipart upload through the BFF (the browser sets the boundary). */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  try {
+    const r = await $fetch<{ data: T }>(`/api/bff/${path}`, { method: 'POST', body: form, headers: { 'X-Requested-With': 'plannity' } })
+    return r.data
+  } catch (e) {
+    throw toApiError(e)
+  }
+}
+
+/** Where the browser loads an attachment (through the BFF, so the session cookie authorizes it). */
+export const attachmentUrl = (id: string, opts: { thumb?: boolean; download?: boolean } = {}) =>
+  `/api/bff/chat/attachments/${encodeURIComponent(id)}/file${opts.thumb ? '?thumb=1' : opts.download ? '?download=1' : ''}`
+
 // Per-tab singletons (client only).
 let started = false
 let pollTimer: ReturnType<typeof setTimeout> | undefined
@@ -111,6 +125,8 @@ export function useChat() {
     enabled, unread, capped, version, start, stop, refreshUnread, announce, list,
     detail: (id: string) => call<ChatConversation>(`chat/conversations/${id}`),
     ensure: (assignmentId: string) => call<ChatConversation>(`assignments/${assignmentId}/conversation/ensure`, { method: 'POST', body: {} }),
+    /** Pre-hire chat for a campaign: the creator (no applicationId) or the team with one applicant. */
+    ensureInquiry: (campaignId: string, applicationId?: string) => call<ChatConversation>(`campboard/board/${encodeURIComponent(campaignId)}/conversation/ensure`, { method: 'POST', body: applicationId ? { applicationId } : {} }),
     messages: (id: string, q: { beforeSeq?: number; afterSeq?: number; limit?: number } = {}) => {
       const p = new URLSearchParams()
       if (q.beforeSeq !== undefined) p.set('beforeSeq', String(q.beforeSeq))
@@ -119,6 +135,13 @@ export function useChat() {
       return call<ChatMessagePage>(`chat/conversations/${id}/messages?${p}`)
     },
     send: (id: string, body: { clientMessageId: string; bodyText: string }) => call<ChatMessage>(`chat/conversations/${id}/messages`, { method: 'POST', body }),
+    sendFile: (id: string, body: { clientMessageId: string; file: File; bodyText?: string }) => {
+      const form = new FormData()
+      form.append('clientMessageId', body.clientMessageId)
+      if (body.bodyText) form.append('bodyText', body.bodyText)
+      form.append('file', body.file, body.file.name)
+      return upload<ChatMessage>(`chat/conversations/${id}/attachments`, form)
+    },
     read: (id: string, throughSeq: number) => call<{ lastReadSeq: number; unread: number }>(`chat/conversations/${id}/read`, { method: 'POST', body: { throughSeq } }),
     mute: (id: string, muted: boolean) => call<{ muted: boolean; mutedUntil: string | null }>(`chat/conversations/${id}/mute`, { method: 'PATCH', body: { muted } }),
     report: (id: string, messageId: string, body: { reasonCode: ChatReportReason; description?: string }) => call<{ reportId: string; duplicate: boolean }>(`chat/conversations/${id}/messages/${messageId}/report`, { method: 'POST', body }),
@@ -221,13 +244,16 @@ export function useChatThread(id: Ref<string | null>) {
 
   async function deliver(line: ChatLine) {
     const cid = id.value
-    if (!cid || !line.clientMessageId || !line.bodyText) return
+    if (!cid || !line.clientMessageId || (!line.bodyText && !line.localFile)) return
     line.status = 'pending'
     line.errorCode = undefined
     lines.value = [...lines.value]
     try {
-      const m = await chat.send(cid, { clientMessageId: line.clientMessageId, bodyText: line.bodyText })
+      const m = line.localFile
+        ? await chat.sendFile(cid, { clientMessageId: line.clientMessageId, file: line.localFile, bodyText: line.bodyText ?? undefined })
+        : await chat.send(cid, { clientMessageId: line.clientMessageId, bodyText: line.bodyText ?? '' })
       if (cid !== id.value) return
+      if (line.localPreview) URL.revokeObjectURL(line.localPreview)
       merge([m])
       catchUp()
       markSeen()
@@ -256,9 +282,23 @@ export function useChatThread(id: Ref<string | null>) {
     lines.value = [...lines.value, line]
     return deliver(line)
   }
+  /** A file (image or document) with an optional caption: shown as "uploading" until the server has it. */
+  function sendFile(file: File, caption?: string) {
+    const c = conversation.value
+    if (!c) return null
+    const image = /^image\/(jpeg|png|webp)$/.test(file.type)
+    const line: ChatLine = {
+      id: `local-${uid()}`, seq: Number.MAX_SAFE_INTEGER, type: 'ATTACHMENT', mine: true, sender: { name: null, avatarUrl: null, side: c.myRole }, bodyText: caption?.trim() || null,
+      hidden: false, clientMessageId: uid('f').replace(/[^\w-]/g, ''), createdAt: new Date().toISOString(), status: 'pending', localFile: file,
+      localPreview: image ? URL.createObjectURL(file) : undefined,
+      attachment: { id: '', kind: image ? 'IMAGE' : 'FILE', filename: file.name, mime: file.type, bytes: file.size, width: null, height: null, preview: false, expiresAt: '', expired: false },
+    }
+    lines.value = [...lines.value, line]
+    return deliver(line)
+  }
   /** Same clientMessageId: if the first attempt did reach the server, this returns that message. */
   const retry = (line: ChatLine) => deliver(line)
-  function discard(line: ChatLine) { lines.value = lines.value.filter((l) => l !== line) }
+  function discard(line: ChatLine) { if (line.localPreview) URL.revokeObjectURL(line.localPreview); lines.value = lines.value.filter((l) => l !== line) }
 
   let reading = false
   async function markSeen() {
@@ -322,5 +362,5 @@ export function useChatThread(id: Ref<string | null>) {
   onMounted(() => document.addEventListener('visibilitychange', onVisibility))
   onBeforeUnmount(() => { unbind(); document.removeEventListener('visibilitychange', onVisibility) })
 
-  return { conversation, lines, error, loading, hasOlder, loadingOlder, load, loadOlder, send, retry, discard, markSeen, refreshWindow }
+  return { conversation, lines, error, loading, hasOlder, loadingOlder, load, loadOlder, send, sendFile, retry, discard, markSeen, refreshWindow }
 }

@@ -52,6 +52,9 @@ const RESOLVERS = {
     return row?.owner?.id === actor.id ? `/app/feedback/${id}` : null;
   },
   /** The team page of a brand the actor still belongs to. */
+  async channels(strapi, actor, id) {
+    return (await brandPerm(strapi, actor.id, id, 'brand.read')) ? `/app/brands/${id}/channels` : null;
+  },
   async team(strapi, actor, id) {
     return (await brandPerm(strapi, actor.id, id, 'member.read')) ? `/app/brands/${id}/team` : null;
   },
@@ -78,6 +81,14 @@ const RESOLVERS = {
     const o = await strapi.documents(UID.order).findOne({ documentId: id, fields: ['kind'], populate: { user: { fields: ['id'] } } });
     if (o?.user?.id !== actor.id) return null;
     return !o.kind || o.kind === 'credits' ? '/app/credits' : '/app/plan';
+  },
+  /** Creator → their documents; brand team → the campaign's applicants. */
+  async document_request(strapi, actor, id) {
+    if (!/^\d{1,12}$/.test(String(id))) return null;
+    const r = await strapi.db.connection('creator_document_requests').where({ id: Number(id) }).first('creator_user_id', 'brand_id', 'campaign_id');
+    if (!r) return null;
+    if (Number(r.creator_user_id) === Number(actor.id)) return '/app/creator/profile?tab=documents';
+    return (await brandPerm(strapi, actor.id, r.brand_id, 'campaign.read')) ? `/app/campaigns/${r.campaign_id}?tab=applicants` : null;
   },
   async conversation(strapi, actor, id) {
     return (await require('../chat/service').createChat(strapi).canRead(actor, id)) ? `/app/messages/${id}` : null;

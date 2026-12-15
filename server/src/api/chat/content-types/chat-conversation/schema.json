@@ -5,7 +5,7 @@
     "singularName": "chat-conversation",
     "pluralName": "chat-conversations",
     "displayName": "Chat Conversation",
-    "description": "Workroom conversation (04-realtime-chat.md). One per accepted assignment; access is always re-derived from the assignment and brand membership."
+    "description": "Conversation between a creator and a brand team (04-realtime-chat.md). INQUIRY: opened before the creator is hired (one per campaign × creator); it becomes the ASSIGNMENT room when they are hired. Access is always re-derived from the campaign/assignment and brand membership."
   },
   "options": {
     "draftAndPublish": false
@@ -21,7 +21,8 @@
     "type": {
       "type": "enumeration",
       "enum": [
-        "ASSIGNMENT"
+        "ASSIGNMENT",
+        "INQUIRY"
       ],
       "default": "ASSIGNMENT",
       "required": true
@@ -37,13 +38,11 @@
       "required": true
     },
     "assignmentRef": {
-      "type": "integer",
-      "required": true
+      "type": "integer"
     },
     "assignmentId": {
       "type": "string",
-      "maxLength": 80,
-      "required": true
+      "maxLength": 80
     },
     "campaignId": {
       "type": "string",

@@ -1,0 +1,23 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tiktok_access_requests",
+  "info": {
+    "singularName": "tiktok-access",
+    "pluralName": "tiktok-accesses",
+    "displayName": "TikTok access request",
+    "description": "While Plannity's TikTok app is in sandbox mode only accounts added as target users in the TikTok developer portal can sign in. A brand owner/admin sends their TikTok username; staff add it in the portal by hand and mark it ADDED here, which unlocks Connect for that brand."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "brandId": { "type": "string", "maxLength": 80, "required": true },
+    "requestedBy": { "type": "integer", "required": true },
+    "tiktokUsername": { "type": "string", "maxLength": 40, "required": true },
+    "note": { "type": "text" },
+    "status": { "type": "enumeration", "enum": ["PENDING", "ADDED", "REJECTED", "CANCELLED", "REMOVED"], "default": "PENDING", "required": true },
+    "staffNote": { "type": "text" },
+    "decidedAt": { "type": "datetime" },
+    "decidedBy": { "type": "integer" },
+    "version": { "type": "integer", "default": 1, "required": true }
+  }
+}

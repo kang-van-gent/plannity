@@ -14,6 +14,9 @@ const { requireBrand, fail } = require('../../../utils/brand-access');
 const { brandFeatures } = require('../../../services/entitlements');
 const social = require('../../../services/social');
 const { fakeMode } = require('../../../services/social/http');
+const { createTiktokAccess, AccessError } = require('../../../services/social/tiktok-access');
+
+const access = () => createTiktokAccess(strapi);
 
 const MESSAGES = {
   not_configured: 'This platform isn’t set up on this Plannity server yet',
@@ -42,7 +45,35 @@ module.exports = {
   async list(ctx) {
     const ok = await requireBrand(ctx, ctx.params.id, 'brand.read');
     if (!ok) return;
-    ctx.body = { data: await social.list(strapi, ok.brand.documentId), meta: social.settings() };
+    const meta = social.settings();
+    // Sandbox: what the brand asked for (owners/admins act on it; everyone sees the state).
+    if (meta.tiktokSandbox) meta.tiktokAccess = await access().forBrand(ok.brand.documentId);
+    ctx.body = { data: await social.list(strapi, ok.brand.documentId), meta };
+  },
+
+  /** Sandbox TikTok app: ask Plannity to add this TikTok account as a target user. */
+  async requestTiktokAccess(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.id, 'brand.update');
+    if (!ok || !(await requirePlan(ctx, ok.brand.documentId))) return;
+    try {
+      const data = await access().request(ok.brand, ctx.state.user, ctx.request.body?.data ?? {});
+      ctx.status = 201;
+      ctx.body = { data };
+    } catch (e) {
+      if (e instanceof AccessError) return fail(ctx, e.status, e.code, e.message, e.fieldErrors ?? {});
+      throw e;
+    }
+  },
+
+  async cancelTiktokAccess(ctx) {
+    const ok = await requireBrand(ctx, ctx.params.id, 'brand.update');
+    if (!ok) return;
+    try {
+      ctx.body = { data: await access().cancel(ok.brand) };
+    } catch (e) {
+      if (e instanceof AccessError) return fail(ctx, e.status, e.code, e.message, e.fieldErrors ?? {});
+      throw e;
+    }
   },
 
   async connect(ctx) {
@@ -55,6 +86,7 @@ module.exports = {
       ctx.body = { data: { url } };
     } catch (e) {
       if (e.code === 'not_configured') return fail(ctx, 503, 'PROVIDER_UNAVAILABLE', MESSAGES.not_configured, { provider: 'not_configured' });
+      if (e.code === 'sandbox_access_required') return fail(ctx, 409, 'TIKTOK_ACCESS_REQUIRED', 'Send your TikTok username first: Plannity adds it to its TikTok app, then you can connect', { provider: 'sandbox_access_required' });
       throw e;
     }
   },

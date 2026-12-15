@@ -6,6 +6,8 @@ module.exports = {
   routes: [
     { method: 'GET', path: '/brands/:id/social-connections', handler: 'social-connection.list' },
     { method: 'POST', path: '/brands/:id/social-connections/connect', handler: 'social-connection.connect' },
+    { method: 'POST', path: '/brands/:id/social-connections/tiktok-access', handler: 'social-connection.requestTiktokAccess' },
+    { method: 'POST', path: '/brands/:id/social-connections/tiktok-access/cancel', handler: 'social-connection.cancelTiktokAccess' },
     { method: 'GET', path: '/brands/:id/social-connections/requests/:requestId', handler: 'social-connection.request' },
     { method: 'POST', path: '/brands/:id/social-connections/requests/:requestId/choose', handler: 'social-connection.choose' },
     { method: 'POST', path: '/social-connections/:id/test', handler: 'social-connection.test' },

@@ -35,8 +35,11 @@ export default defineEventHandler(async (event): Promise<unknown> => {
       if (body) headers['content-type'] = 'application/json'
     }
   }
-  // Image downloads are binary; everything else is JSON (CSV export is text).
+  // Image downloads, chat attachments and private documents are binary; everything else is JSON (CSV export is text).
   const binary = /^contents\/[^/]+\/images\/[^/]+\/download$/.test(path)
+    || /^chat\/attachments\/\d+\/file$/.test(path)
+    || /^campboard\/creator-docs\/\d+\/file$/.test(path)
+    || /^campboard\/doc-requests\/\d+\/files\/\d+$/.test(path)
 
   const search = getRequestURL(event).search
   const send = () => $fetch.raw<unknown>(`${strapiBase(event)}/api/${path}${search}`, {
@@ -68,7 +71,8 @@ export default defineEventHandler(async (event): Promise<unknown> => {
     }
     // Staff changed a price: the website's cached plan list must not keep showing the old one.
     if (isAdmin && method !== 'GET' && res.status < 300 && path.startsWith('admin/pricing/')) await clearPlansCache()
-    for (const h of ['content-type', 'content-disposition', 'cache-control']) {
+    // Private files also keep their nosniff + sandbox headers, so an uploaded file can never run as a page.
+    for (const h of ['content-type', 'content-disposition', 'cache-control', ...(binary ? ['x-content-type-options', 'content-security-policy'] : [])]) {
       const v = res.headers.get(h)
       if (v) setHeader(event, h, v)
     }

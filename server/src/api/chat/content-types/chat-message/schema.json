@@ -5,7 +5,7 @@
     "singularName": "chat-message",
     "pluralName": "chat-messages",
     "displayName": "Chat Message",
-    "description": "Workroom message. Plain text only; never edited or deleted by users. Moderation hides text behind a tombstone."
+    "description": "Conversation message: text, or a file/image (ATTACHMENT, optional caption in bodyText). Never edited or deleted by users. Moderation hides it behind a tombstone."
   },
   "options": {
     "draftAndPublish": false
@@ -37,7 +37,8 @@
       "type": "enumeration",
       "enum": [
         "TEXT",
-        "SYSTEM"
+        "SYSTEM",
+        "ATTACHMENT"
       ],
       "default": "TEXT",
       "required": true
@@ -68,6 +69,9 @@
     },
     "moderatedAt": {
       "type": "datetime"
+    },
+    "attachmentId": {
+      "type": "integer"
     }
   }
 }

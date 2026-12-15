@@ -22,6 +22,8 @@ function registerAdminModule({ key, label, path, permission, capability = 'admin
   ['feedback', 'Feedback', '/admin/feedback', 'platform.feedback.manage', 'admin', 50],
   ['billing', 'Billing', '/admin/billing', 'platform.billing.review', 'admin', 60],
   ['pricing', 'Pricing', '/admin/pricing', 'platform.pricing.manage', 'admin', 65],
+  ['files', 'Files', '/admin/files', 'platform.files.manage', 'admin', 67],
+  ['tiktok', 'TikTok access', '/admin/tiktok', 'platform.integrations.manage', 'admin', 68],
   // Slots filled by other branches; until they register, they show as unavailable.
   ['rewards', 'Rewards', '/admin/rewards', 'platform.rewards.manage', 'rewards', 70],
   ['notifications', 'Notifications', '/admin/notifications', 'platform.audit.read', 'notifications', 80],

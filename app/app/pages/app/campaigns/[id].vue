@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowRight, BadgeCheck, Ban, CirclePause, CirclePlay, Copy, ExternalLink, Eye, FileText, Hourglass, Lock, Pencil, Rocket, Send, Star, Undo2, Users, X } from '@lucide/vue'
-import type { Application, ApplicationStatus, Campaign } from '~/types/campboard'
+import { ArrowRight, BadgeCheck, Ban, CirclePause, CirclePlay, Copy, Download, ExternalLink, Eye, FileLock2, FileText, Hourglass, Lock, MessageCircle, Pencil, Rocket, Send, Star, Undo2, Users, X } from '@lucide/vue'
+import type { Application, ApplicationStatus, Campaign, CreatorDocKind } from '~/types/campboard'
 
 // Hiring side of one campaign (spec §3, §5): brief, applicants, offers, assignments and budget.
 definePageMeta({ layout: 'app', middleware: 'auth' })
@@ -24,7 +24,7 @@ const appFilter = ref<'all' | ApplicationStatus>('all')
 const shownApps = computed(() => (apps.data.value ?? []).filter((a) => appFilter.value === 'all' || a.status === appFilter.value))
 const appStatuses = computed(() => [...new Set((apps.data.value ?? []).map((a) => a.status))])
 
-function refresh() { q.refresh({ silent: true }); apps.refresh({ silent: true }); asg.refresh({ silent: true }) }
+function refresh() { q.refresh({ silent: true }); apps.refresh({ silent: true }); asg.refresh({ silent: true }); if (docsOn) docsQ.refresh({ silent: true }) }
 
 const publishOpen = ref(false)
 const offerFor = ref<Application | null>(null)
@@ -48,6 +48,32 @@ async function duplicate() {
 const act = (a: Application, action: 'shortlist' | 'reject') => run(() => api.campboard.applicationAction(a.id, action, a.version), action === 'shortlist' ? t('cb.campaign.shortlisted') : t('cb.campaign.rejected'))
 const revoke = (a: Application) => run(() => api.campboard.offerAction(a.id, 'revoke'), t('cb.offer.revoked'))
 function onPublished(n: Campaign) { publishOpen.value = false; q.data.value = n; refresh() }
+
+// ---- chat with an applicant + private document requests (server only; not in the mock contract) ----
+const chat = useChat()
+const docsApi = useCreatorDocs()
+const docsOn = !useIsMock()
+const docsQ = useQuery(() => docsApi.forCampaign(id.value), { watch: docsOn ? [id] : [], immediate: docsOn })
+const docsBy = computed(() => new Map((docsQ.data.value?.items ?? []).map((x) => [x.applicationId, x])))
+const canRequestDocs = computed(() => docsOn && !!docsQ.data.value?.canRequest)
+const LIVE = ['PENDING', 'APPROVED']
+const askable = (appId: string) => { const x = docsBy.value.get(appId); return !!x?.requestable && !LIVE.includes(x.request?.status ?? '') }
+const askableCount = computed(() => (docsQ.data.value?.items ?? []).filter((x) => askable(x.applicationId)).length)
+const docTarget = ref<{ applicationId: string; name: string } | null>(null)
+const docPanel = ref(false)
+function askDocs(a: Application | null) { docTarget.value = a ? { applicationId: a.id, name: a.creator.displayName } : null; docPanel.value = true }
+function docsSent() { docPanel.value = false; docsQ.refresh({ silent: true }) }
+const kindsText = (kinds: CreatorDocKind[]) => kinds.map((k) => t(`cb.docs.kinds.${k}`)).join(', ')
+const DOC_TONE: Record<string, string> = { PENDING: 'sun', APPROVED: 'success', EXPIRED: 'muted', DECLINED: 'muted', CANCELLED: 'muted', REVOKED: 'danger' }
+async function cancelDocs(requestId: string) {
+  busy.value = true
+  try { await docsApi.cancel(requestId); notify.success(t('cb.docs.cancelled')) } catch (e) { notify.fromError(e) } finally { busy.value = false; docsQ.refresh({ silent: true }) }
+}
+const chatting = ref<string | null>(null)
+async function chatWith(a: Application) {
+  chatting.value = a.id
+  try { const conv = await chat.ensureInquiry(id.value, a.id); await navigateTo(`/app/messages/${conv.id}`) } catch (e) { notify.fromError(e) } finally { chatting.value = null }
+}
 
 const open = computed(() => !!c.value && c.value.lifecycle !== 'DRAFT' && c.value.lifecycle !== 'COMPLETED' && c.value.lifecycle !== 'CANCELLED')
 const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed, c.value.slotLimit) : null))
@@ -129,6 +155,10 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
           <button type="button" class="chip-toggle" :aria-pressed="appFilter === 'all'" @click="appFilter = 'all'">{{ t('cb.campaign.filterAll') }} · {{ apps.data.value?.length }}</button>
           <button v-for="s in appStatuses" :key="s" type="button" class="chip-toggle" :aria-pressed="appFilter === s" @click="appFilter = s">{{ t(`cb.appStatus.${s}`) }} · {{ apps.data.value?.filter((a) => a.status === s).length }}</button>
         </div>
+        <div v-if="canRequestDocs && askableCount" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface px-4 py-3">
+          <p class="flex min-w-0 items-center gap-2 text-sm text-muted"><FileLock2 class="size-4 shrink-0 text-brand-600 dark:text-brand-300" />{{ t('cb.docs.privacy', { days: docsQ.data.value?.documentAccessDays ?? 7 }) }}</p>
+          <button type="button" class="btn-secondary btn-sm shrink-0" @click="askDocs(null)"><FileLock2 class="size-4" />{{ t('cb.docs.requestAll') }} · {{ askableCount }}</button>
+        </div>
         <UiErrorState v-if="apps.error.value" :error="apps.error.value" @retry="apps.refresh()" />
         <UiSkeletonList v-else-if="!apps.data.value" :rows="3" />
         <UiEmptyState v-else-if="!shownApps.length" :icon="Users" :title="t('cb.campaign.noApplicants')" />
@@ -159,7 +189,31 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
               <b class="tabular-nums">{{ formatTHB(a.offer.netSatang, locale) }}</b><span class="text-xs text-muted">{{ t('cb.offer.net') }}</span>
               <span v-if="a.offer.status === 'PENDING'" class="ml-auto flex items-center gap-1 text-xs text-muted"><Hourglass class="size-3.5" />{{ relativeTime(a.offer.expiresAt, locale) }}</span>
             </div>
+            <!-- private documents: what they have on file, and the latest request -->
+            <div v-if="docsBy.get(a.id)" class="rounded-2xl border border-line px-3 py-2 text-sm">
+              <template v-for="x in [docsBy.get(a.id)!]" :key="x.applicationId">
+                <p class="flex flex-wrap items-center gap-2">
+                  <FileLock2 class="size-4 shrink-0 text-muted" />
+                  <span class="min-w-0 flex-1 text-muted">{{ x.availableKinds.length ? t('cb.docs.has', { kinds: kindsText(x.availableKinds) }) : t('cb.docs.hasNone') }}</span>
+                  <CbBadge v-if="x.request" :tone="DOC_TONE[x.request.status] ?? 'muted'" :label="t(`cb.docs.status.${x.request.status}`)" small />
+                </p>
+                <template v-if="x.request?.status === 'APPROVED'">
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    <a v-for="f in x.request.files" :key="f.id" :href="sharedDocUrl(x.request.id, f.id)" class="chip border border-line bg-surface py-1 hover:border-brand-300" :download="f.filename">
+                      <Download class="size-3.5" />{{ f.label || t(`cb.docs.kinds.${f.kind}`) }}
+                    </a>
+                  </div>
+                  <p v-if="x.request.accessExpiresAt" class="mt-1 text-xs text-muted">{{ t('cb.docs.until', { date: formatDateTime(x.request.accessExpiresAt, locale) }) }}</p>
+                </template>
+                <p v-else-if="x.request?.status === 'PENDING'" class="mt-1 text-xs text-muted">{{ x.request.kinds.length ? t('cb.docs.asks', { kinds: kindsText(x.request.kinds) }) : t('cb.docs.asksAll') }}</p>
+              </template>
+            </div>
             <div class="flex flex-wrap gap-2">
+              <button v-if="chat.enabled.value" type="button" class="btn-secondary btn-sm" :disabled="chatting === a.id" @click="chatWith(a)"><MessageCircle class="size-4" />{{ t('cb.docs.chat') }}</button>
+              <template v-if="canRequestDocs && docsBy.get(a.id)">
+                <button v-if="askable(a.id)" type="button" class="btn-secondary btn-sm" @click="askDocs(a)"><FileLock2 class="size-4" />{{ docsBy.get(a.id)?.request ? t('cb.docs.askAgain') : t('cb.docs.request') }}</button>
+                <button v-else-if="docsBy.get(a.id)?.request?.status === 'PENDING'" type="button" class="btn-ghost btn-sm" :disabled="busy" @click="cancelDocs(docsBy.get(a.id)!.request!.id)">{{ t('cb.docs.cancel') }}</button>
+              </template>
               <template v-if="c.caps.review">
                 <button v-if="a.status === 'APPLIED'" type="button" class="btn-secondary btn-sm" :disabled="busy" @click="act(a, 'shortlist')"><Star class="size-4" />{{ t('cb.campaign.shortlist') }}</button>
                 <button v-if="['APPLIED', 'SHORTLISTED', 'OFFER_EXPIRED'].includes(a.status) && c.lifecycle !== 'CANCELLED'" type="button" class="btn-primary btn-sm" :disabled="busy" @click="offerFor = a"><Send class="size-4" />{{ t('cb.offer.send') }}</button>
@@ -205,6 +259,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
       </section>
 
       <CbPublishPanel :open="publishOpen" :campaign="c" @close="publishOpen = false" @published="onPublished" />
+      <CbDocRequestPanel v-if="docsQ.data.value" :open="docPanel" :campaign-id="c.id" :target="docTarget" :count="askableCount" :days="docsQ.data.value.documentAccessDays" :kinds="docsQ.data.value.kinds" @close="docPanel = false" @sent="docsSent" />
       <CbOfferPanel :open="!!offerFor" :campaign="c" :application="offerFor" @close="offerFor = null" @sent="offerFor = null; refresh()" />
     </template>
   </div>

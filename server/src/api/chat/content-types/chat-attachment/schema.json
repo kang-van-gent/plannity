@@ -1,0 +1,30 @@
+{
+  "kind": "collectionType",
+  "collectionName": "chat_attachments",
+  "info": {
+    "singularName": "chat-attachment",
+    "pluralName": "chat-attachments",
+    "displayName": "Chat Attachment",
+    "description": "A file or image sent in a conversation. Private storage only; readable by the conversation's readers until expiresAt (staff policy), then the bytes are deleted and the message shows that the file expired."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "conversationId": { "type": "integer", "required": true },
+    "messageId": { "type": "integer" },
+    "uploaderUserId": { "type": "integer", "required": true },
+    "kind": { "type": "enumeration", "enum": ["IMAGE", "FILE"], "required": true },
+    "filename": { "type": "string", "maxLength": 160, "required": true },
+    "mime": { "type": "string", "maxLength": 60, "required": true },
+    "bytes": { "type": "integer", "required": true },
+    "width": { "type": "integer" },
+    "height": { "type": "integer" },
+    "contentHash": { "type": "string", "maxLength": 64, "required": true },
+    "storageProvider": { "type": "string", "maxLength": 20, "required": true },
+    "storageBucket": { "type": "string", "maxLength": 120, "required": true },
+    "storageKey": { "type": "string", "maxLength": 300, "required": true },
+    "thumbKey": { "type": "string", "maxLength": 300 },
+    "expiresAt": { "type": "datetime", "required": true },
+    "purgedAt": { "type": "datetime" }
+  }
+}

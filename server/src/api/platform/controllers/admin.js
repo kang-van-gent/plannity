@@ -19,7 +19,9 @@ const reviews = () => createReviews(strapi);
 const feedback = () => createFeedback(strapi);
 const admin = () => createAdmin(strapi);
 const pricing = () => require('../../../platform/pricing').createPricingAdmin(strapi);
-const KNOWN = [ReviewError, FeedbackError, AdminError];
+const files = () => require('../../../platform/files').createFilesAdmin(strapi);
+const tiktokAccess = () => require('../../../services/social/tiktok-access').createTiktokAccess(strapi);
+const KNOWN = [ReviewError, FeedbackError, AdminError, require('../../../services/social/tiktok-access').AccessError];
 
 async function respond(ctx, fn) {
   try {
@@ -140,6 +142,7 @@ module.exports = {
     if (can('platform.billing.review')) out.billing = await strapi.documents('api::payment-order.payment-order').count({ filters: { status: 'awaiting_review' } });
     if (can('platform.dispute.review')) out.campboard = await strapi.documents('api::campboard.campaign-dispute').count({ filters: { status: { $in: ['OPEN', 'UNDER_REVIEW'] } } });
     if (caps.chat && can('platform.chat.report.review')) out['chat-reports'] = (await reviews().counts(['CHAT_REPORT'])).open.CHAT_REPORT ?? 0;
+    if (can('platform.integrations.manage')) out.tiktok = Number((await strapi.db.connection('tiktok_access_requests').where({ status: 'PENDING' }).count('* as n').first().catch(() => null))?.n ?? 0);
     if (caps.rewards && can('platform.rewards.manage')) out.rewards = await strapi.documents('api::reward.referral').count({ filters: { status: 'UNDER_REVIEW' } }).catch(() => 0);
     if (caps.notifications && can('platform.audit.read')) {
       const r = await strapi.db.connection('platform_consumer_receipts').where({ consumer_key: 'notifications.inbox', status: 'FAILED' }).count('* as n').first().catch(() => null);
@@ -210,6 +213,10 @@ module.exports = {
   // ---------------------------------------------------------------- design system (brand palette)
   designTheme: staff('platform.design.manage', () => require('../../../platform/design').createDesignAdmin(strapi).get(), { stepUp: false }),
   saveDesignTheme: command('platform.design.manage', 'design.theme.update', (ctx, who, meta) => require('../../../platform/design').createDesignAdmin(strapi).save(who, body(ctx), meta)),
+  filesOverview: staff('platform.files.manage', () => files().overview(), { stepUp: false }),
+  updateFilePolicy: command('platform.files.manage', 'files.policy.update', (ctx, who, meta) => files().update(who, body(ctx), meta)),
+  listTiktokAccess: staff('platform.integrations.manage', (ctx) => tiktokAccess().list(ctx.query ?? {})),
+  decideTiktokAccess: command('platform.integrations.manage', 'tiktok.access.', (ctx, who, meta) => tiktokAccess().decide(who, ctx.params.id, body(ctx), meta)),
   updatePricingSettings: command('platform.pricing.manage', 'pricing.settings.update', (ctx, who, meta) => pricing().updateSettings(who, body(ctx), meta)),
 
   // ---------------------------------------------------------------- audit / staff / events

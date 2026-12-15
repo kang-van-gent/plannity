@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ArrowRight, Clock, Flag, Hourglass, Send, Settings2, Undo2, Users } from '@lucide/vue'
+import { ArrowRight, BadgeCheck, Clock, Flag, Hourglass, MessageCircle, Send, Settings2, Undo2, Users } from '@lucide/vue'
 import type { Application } from '~/types/campboard'
+import { isApiError } from '~/services/api/contract'
 
 // Listing detail: marketplace-safe brief, my eligibility, apply, and my application/offer.
 definePageMeta({ layout: 'app', middleware: 'auth' })
@@ -61,6 +62,21 @@ const isOpen = computed(() => !!el.data.value?.checks.find((x) => x.key === 'ope
 const scrollTo = (anchor: string) => document.getElementById(anchor)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
 const returnTo = computed(() => route.fullPath)
 const closesIn = computed(() => (c.value ? diffDays(c.value.dates.applicationClosesAt, todayISO()) : 0))
+
+// Ask the brand team before applying (the same chat continues if they hire you).
+const chat = useChat()
+const opening = ref(false)
+async function messageBrand() {
+  if (!c.value || opening.value) return
+  opening.value = true
+  try {
+    const conv = await chat.ensureInquiry(c.value.id)
+    await navigateTo(`/app/messages/${conv.id}`)
+  } catch (e) {
+    if (isApiError(e) && e.code === 'VERIFICATION_REQUIRED') { notify.info(t('cb.listing.chatNeedsProfile')); await navigateTo('/app/creator/profile') } else notify.fromError(e)
+  } finally { opening.value = false }
+}
+const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.value.brand.memberSince.slice(0, 10), locale.value, { month: 'short', year: 'numeric' }) : null))
 </script>
 
 <template>
@@ -155,6 +171,27 @@ const closesIn = computed(() => (c.value ? diffDays(c.value.dates.applicationClo
               <p v-else class="rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">{{ t('cb.listing.notOpen') }}</p>
               <p class="text-xs text-muted">{{ t('cb.listing.fee') }}: {{ el.data.value.feeCredits ? t('cb.common.credits', { n: el.data.value.feeCredits }) : t('cb.listing.feeFree') }}</p>
             </template>
+          </section>
+          <!-- about the brand: what it wrote for the public + its record here; ask before applying -->
+          <section v-if="!c.isOwnBrand" v-anim class="card card-pad space-y-3">
+            <div class="flex items-center gap-3">
+              <UiAvatar :name="c.brandName" :url="c.brandLogoUrl" :size="44" shape="square" />
+              <div class="min-w-0">
+                <h2 class="flex items-center gap-1.5 font-display font-bold"><span class="truncate">{{ c.brandName }}</span><BadgeCheck v-if="c.brandVerified" class="size-4 shrink-0 text-sky" :aria-label="t('cb.brandInfo.verified')" /></h2>
+                <p class="text-xs text-muted">{{ [c.brand?.industry, brandSince ? t('cb.brandInfo.since', { date: brandSince }) : null].filter(Boolean).join(' · ') || t('cb.brandInfo.title') }}</p>
+              </div>
+            </div>
+            <p v-if="c.brand?.description" class="whitespace-pre-line text-sm">{{ c.brand.description }}</p>
+            <p v-if="c.brand?.products" class="text-sm"><span class="font-semibold">{{ t('cb.brandInfo.products') }}:</span> {{ c.brand.products }}</p>
+            <div v-if="c.brand?.platforms?.length" class="flex flex-wrap gap-1.5">
+              <CbPlatform v-for="p in c.brand.platforms" :key="p" :platform="(p as never)" with-label class="chip bg-surface-2" />
+            </div>
+            <dl v-if="c.brand" class="grid grid-cols-2 gap-2 text-sm">
+              <div class="rounded-xl bg-surface-2 px-3 py-2"><dt class="text-xs text-muted">{{ t('cb.brandInfo.campaigns') }}</dt><dd class="font-display text-lg font-bold tabular-nums">{{ c.brand.campaignsPosted }}</dd></div>
+              <div class="rounded-xl bg-surface-2 px-3 py-2"><dt class="text-xs text-muted">{{ t('cb.brandInfo.completed') }}</dt><dd class="font-display text-lg font-bold tabular-nums">{{ c.brand.collaborationsCompleted }}</dd></div>
+            </dl>
+            <button v-if="chat.enabled.value" type="button" class="btn-secondary w-full" :disabled="opening" @click="messageBrand"><MessageCircle class="size-4" />{{ mine?.assignmentId ? t('cb.listing.openChat') : t('cb.listing.askBrand') }}</button>
+            <p v-if="chat.enabled.value && !mine" class="text-xs text-muted">{{ t('cb.listing.askBrandHint') }}</p>
           </section>
           <p v-anim class="px-1 text-xs text-muted">{{ t('cb.board.disclaimer') }}</p>
           <button v-if="!c.isOwnBrand" v-anim type="button" class="btn-ghost btn-sm w-full text-muted" @click="reportOpen = true"><Flag class="size-4" />{{ t('feedback.report') }}</button>

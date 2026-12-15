@@ -710,6 +710,24 @@ export interface SocialSettings {
   fake: boolean
   /** TikTok hasn't approved Plannity yet: posts can only be private. */
   tiktokPrivateOnly: boolean
+  /** Plannity's TikTok app is in sandbox: only accounts Plannity added can sign in. */
+  tiktokSandbox?: boolean
+  /** Sandbox only: this brand's latest request to be added (null = never asked). */
+  tiktokAccess?: TiktokAccess | null
+}
+
+export type TiktokAccessStatus = 'PENDING' | 'ADDED' | 'REJECTED' | 'CANCELLED' | 'REMOVED'
+export interface TiktokAccess {
+  id: string
+  status: TiktokAccessStatus
+  username: string
+  note: string | null
+  /** A message from the Plannity team (why it was rejected, what to do next…). */
+  staffNote: string | null
+  requestedBy: string | null
+  createdAt: string
+  decidedAt: string | null
+  version: number
 }
 
 export interface SocialChannels { connections: SocialConnection[]; settings: SocialSettings }

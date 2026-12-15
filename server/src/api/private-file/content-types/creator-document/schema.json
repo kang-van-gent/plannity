@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "creator_documents",
+  "info": {
+    "singularName": "creator-document",
+    "pluralName": "creator-documents",
+    "displayName": "Creator private document",
+    "description": "A private file a creator keeps on their profile (ID card, bank book…). Never public: a brand team downloads it only through a request the creator approved, and every download is logged."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "ownerUserId": { "type": "integer", "required": true },
+    "kind": { "type": "enumeration", "enum": ["ID_CARD", "PASSPORT", "BANK_BOOK", "TAX_DOC", "COMPANY_DOC", "OTHER"], "required": true },
+    "label": { "type": "string", "maxLength": 80 },
+    "filename": { "type": "string", "maxLength": 160, "required": true },
+    "mime": { "type": "string", "maxLength": 60, "required": true },
+    "bytes": { "type": "integer", "required": true },
+    "contentHash": { "type": "string", "maxLength": 64, "required": true },
+    "storageProvider": { "type": "string", "maxLength": 20, "required": true },
+    "storageBucket": { "type": "string", "maxLength": 120, "required": true },
+    "storageKey": { "type": "string", "maxLength": 300, "required": true },
+    "deletedAt": { "type": "datetime" }
+  }
+}

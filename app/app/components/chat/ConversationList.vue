@@ -24,7 +24,7 @@ const when = (iso: string | null) => (iso ? relativeTime(iso, locale.value) : ''
             <p class="min-w-0 flex-1 truncate text-sm" :class="c.unread ? 'text-fg' : 'text-muted'">
               <template v-if="!c.lastMessage">{{ t('ch.noMessagesYet') }}</template>
               <span v-else-if="c.lastMessage.hidden" class="inline-flex items-center gap-1 italic"><Lock class="size-3" />{{ t('ch.hiddenMessage') }}</span>
-              <template v-else>{{ c.lastMessage.mine ? `${t('ch.you')}: ` : '' }}{{ c.lastMessage.preview }}</template>
+              <template v-else>{{ c.lastMessage.mine ? `${t('ch.you')}: ` : '' }}<template v-if="c.lastMessage.attachment">📎 </template>{{ c.lastMessage.preview ?? (c.lastMessage.attachment ? t('ch.files.sentFile') : '') }}</template>
             </p>
             <BellOff v-if="c.muted" class="size-3.5 shrink-0 text-muted" :aria-label="t('ch.mutedShort')" />
             <span v-if="c.unread" class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-pink px-1.5 text-[0.6875rem] font-bold text-white" :aria-label="t('ch.unreadN', { n: c.unread })">{{ badgeText(c.unread) }}</span>

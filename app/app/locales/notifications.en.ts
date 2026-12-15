@@ -22,6 +22,13 @@ const nt = {
   generic: { title: 'An update you can no longer view', body: 'It was removed or your access changed.' },
   fallback: { title: 'New update in {category}', body: 'Open to see the details' },
   tpl: {
+    files_docs_requested: { title: '{brand} asked you for documents', body: 'Campaign {campaign} — choose which files to share, or decline' },
+    files_docs_approved: { title: '{creator} shared their documents', body: 'Campaign {campaign} — download them from the applicants list' },
+    files_docs_declined: { title: '{creator} declined your document request', body: 'Campaign {campaign}' },
+    social_tiktok_access_added: { title: 'TikTok @{username} is ready to connect', body: '{brand} — open Social channels and press “Connect with TikTok”' },
+    social_tiktok_access_rejected: { title: 'TikTok access for @{username} wasn’t accepted', body: '{brand} — see the Plannity team’s message on Social channels' },
+    social_tiktok_access_removed: { title: '@{username} was removed from Plannity’s TikTok app', body: '{brand} — send a new request to connect again' },
+    files_docs_revoked: { title: '{creator} stopped sharing their documents', body: 'Campaign {campaign} — they can no longer be downloaded' },
     chat_message_from_brand: { title: 'New message from {brand}', body: '{campaign} — open the chat to reply' },
     chat_message_from_creator: { title: 'New message from {creator}', body: '{campaign} — open the chat to reply' },
     chat_message_from_team: { title: 'New message in {campaign}', body: 'A teammate wrote to {creator}' },

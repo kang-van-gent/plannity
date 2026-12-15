@@ -36,7 +36,7 @@ const AUTHENTICATED_ACTIONS = {
   'api::team.team': ['get', 'invite', 'resend', 'cancel', 'updateRole', 'removeMember', 'leave', 'mine', 'acceptMine', 'declineMine', 'accept', 'decline'],
   'api::content-image.content-image': ['upload', 'reorder', 'replace', 'remove', 'download'],
   'api::publish-destination.publish-destination': ['list', 'replace', 'markPublished', 'autopost', 'tiktokCreator', 'publish', 'schedule', 'unschedule'],
-  'api::social-connection.social-connection': ['list', 'connect', 'request', 'choose', 'test', 'disconnect'],
+  'api::social-connection.social-connection': ['list', 'connect', 'request', 'choose', 'test', 'disconnect', 'requestTiktokAccess', 'cancelTiktokAccess'],
   'api::activity-log.activity-log': ['list'],
   'api::payment-order.payment-order': ['myOrders', 'createMine', 'findMine', 'uploadSlip', 'createHandoff'],
   'api::credit-wallet.credit-wallet': ['balance', 'ledger'],
@@ -64,6 +64,8 @@ const AUTHENTICATED_ACTIONS = {
   'api::chat.chat': Object.keys(require('./api/chat/controllers/chat')).filter((a) => a !== 'status'),
   // Chat moderation: same console guard (staff + MFA session + platform.chat.report.review).
   'api::chat.admin-chat': Object.keys(require('./api/chat/controllers/admin-chat')),
+  // Creator private documents + brand requests: every handler re-checks the owner / brand role.
+  'api::private-file.private-file': Object.keys(require('./api/private-file/controllers/private-file')),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -160,6 +162,9 @@ module.exports = {
     await require('./rewards').bootstrap(strapi);
     // Notification Center & realtime gateway (03-notifications.md): inbox consumer, reminders, /realtime.
     await require('./notifications').bootstrap(strapi);
+    // Private files (file policy + creator documents) before chat, which reads the policy.
+    await require('./private-files').bootstrap(strapi);
+    await require('./services/social/tiktok-access').guards(strapi);
     // Workroom chat: after notifications (it registers rooms on that module's realtime gateway).
     await require('./chat').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);

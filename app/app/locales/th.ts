@@ -349,6 +349,22 @@ const th = {
     notSetUpBody: 'เซิร์ฟเวอร์ Plannity นี้ยังไม่ได้ตั้งค่าแอป {p} จึงยังเชื่อมต่อไม่ได้',
     fakeMode: 'โหมดทดสอบ: เซิร์ฟเวอร์นี้จำลอง Meta และ TikTok (SOCIAL_FAKE) ไม่มีข้อมูลถูกส่งออกไปจริง',
     needTitle: 'ก่อนเชื่อมต่อ',
+    tiktokAccess: {
+      title: 'TikTok ยังอยู่ในโหมดทดสอบ',
+      body: 'แอป TikTok ของ Plannity กำลังรอ TikTok อนุมัติ ระหว่างนี้เชื่อมต่อได้เฉพาะบัญชีที่ทีม Plannity เพิ่มให้ ส่งชื่อผู้ใช้ TikTok ของแบรนด์มา แล้วเราจะแจ้งเตือนเมื่อพร้อมเชื่อมต่อ',
+      request: 'ขอสิทธิ์เชื่อมต่อ TikTok', requestAgain: 'ส่งคำขอใหม่', adminsOnly: 'ให้เจ้าของหรือแอดมินของแบรนด์ส่งคำขอ',
+      pending: 'รอทีม Plannity เพิ่ม @{username}', pendingBody: 'ส่งคำขอเมื่อ {date} เราจะแจ้งเตือนเมื่อเพิ่มเสร็จ', cancel: 'ยกเลิกคำขอ', cancelled: 'ยกเลิกคำขอแล้ว',
+      added: 'เพิ่ม @{username} แล้ว', addedBody: 'กด “เชื่อมต่อด้วย TikTok” แล้วเข้าสู่ระบบด้วยบัญชีนี้',
+      rejected: 'คำขอสำหรับ @{username} ไม่ผ่าน', removed: '@{username} ถูกนำออกจากแอป TikTok ของ Plannity แล้ว ส่งคำขอใหม่หากต้องการเชื่อมต่ออีกครั้ง',
+      fromTeam: 'ข้อความจากทีม Plannity',
+      panelTitle: 'ขอสิทธิ์เชื่อมต่อ TikTok', panelSubtitle: 'สำหรับแบรนด์ {brand}',
+      steps: ['ส่งชื่อผู้ใช้ TikTok ที่จะใช้เชื่อมต่อ', 'ทีม Plannity เพิ่มบัญชีนี้ในแอป TikTok ของเรา แล้วแจ้งเตือนคุณ', 'กลับมาที่หน้านี้ กด “เชื่อมต่อด้วย TikTok” และเข้าสู่ระบบด้วยบัญชีเดียวกัน'],
+      username: 'ชื่อผู้ใช้ TikTok', usernameHint: 'เช่น @yourbrand หรือวางลิงก์โปรไฟล์ ต้องเป็นบัญชีเดียวกับที่จะเข้าสู่ระบบตอนเชื่อมต่อ',
+      note: 'ข้อความถึงทีม Plannity', notePh: 'เช่น ช่องทางติดต่อกลับ หรือวันที่อยากเริ่มโพสต์',
+      privacy: 'เราใช้ชื่อผู้ใช้นี้เพื่อเพิ่มบัญชีในแอป TikTok ของ Plannity เท่านั้น ระหว่างโหมดทดสอบ โพสต์จาก Plannity จะเป็นแบบส่วนตัว (“เฉพาะฉัน”)',
+      send: 'ส่งคำขอ', sent: 'ส่งคำขอแล้ว', sentBody: 'เราจะแจ้งเตือนเมื่อเพิ่ม @{username} เสร็จ',
+      required: 'ต้องให้ทีม Plannity เพิ่มบัญชี TikTok ก่อน ส่งชื่อผู้ใช้ TikTok จากการ์ด TikTok',
+    },
     need: {
       facebook: 'Facebook Page ที่คุณเป็นแอดมิน (หรือมีสิทธิ์ “เนื้อหา”)',
       instagram: 'บัญชี Instagram แบบธุรกิจหรือครีเอเตอร์ ที่ผูกกับ Facebook Page นั้น',
@@ -516,6 +532,7 @@ const th = {
 
   errors: {
     codes: {
+      TIKTOK_ACCESS_REQUIRED: 'ต้องให้ Plannity เพิ่มบัญชี TikTok ก่อน', ALREADY_REQUESTED: 'ส่งคำขอไว้แล้ว', NOT_NEEDED: 'เชื่อมต่อ TikTok ได้เลย ไม่ต้องขอสิทธิ์',
       FORBIDDEN: 'บทบาทของคุณทำสิ่งนี้ไม่ได้', SEAT_LIMIT: 'ที่นั่งเต็มแล้ว', ALREADY_MEMBER: 'เป็นสมาชิกอยู่แล้ว',
       DUPLICATE_INVITE: 'เชิญไปแล้ว', INVITE_EXPIRED: 'คำเชิญหมดอายุ', INVITE_INVALID: 'ใช้คำเชิญนี้ไม่ได้', LINK_EXPIRED: 'ลิงก์ชำระเงินหมดอายุ',
       EMAIL_MISMATCH: 'บัญชีไม่ตรงกัน', LAST_OWNER: 'แบรนด์ต้องมีเจ้าของอย่างน้อย 1 คน', FILE_TYPE: 'ไฟล์ไม่รองรับ',

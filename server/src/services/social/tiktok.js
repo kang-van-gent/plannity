@@ -18,6 +18,8 @@ const NEEDED = ['video.publish'];
 
 const configured = () => fakeMode() || !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET);
 const audited = () => process.env.TIKTOK_AUDITED === 'true';
+/** Sandbox app: only accounts staff added as target users in the TikTok developer portal can sign in. */
+const sandbox = () => process.env.TIKTOK_SANDBOX === 'true';
 
 /** OAuth errors ({ error, error_description }) and API errors ({ error: { code, message } }). */
 function classify(status, body) {
@@ -156,4 +158,4 @@ async function publishStatus(conn, accessToken, jobId) {
   return { state: 'processing' };
 }
 
-module.exports = { authorizeUrl, exchange, refresh, test, revoke, configured, audited, classify, creatorInfo, publishPhotos, publishStatus, SCOPES, NEEDED, PRIVACY };
+module.exports = { authorizeUrl, exchange, refresh, test, revoke, configured, audited, sandbox, classify, creatorInfo, publishPhotos, publishStatus, SCOPES, NEEDED, PRIVACY };
