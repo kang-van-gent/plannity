@@ -10,6 +10,7 @@
  *   - consumers: open the room when an offer is accepted; drop live subscriptions the moment
  *     a membership changes or an account is suspended
  *   - the CHAT_REPORT review-case type (reports → admin review queue → moderation)
+ *   - the expired-attachment cleanup (bytes deleted after the staff policy's days)
  * Flag: chat_enabled (new rooms + sends). Off = existing history stays readable; no new writes.
  */
 const platform = require('../platform');
@@ -34,6 +35,10 @@ async function guards(strapi) {
   await run('create index if not exists chat_report_state_idx on chat_reports (status, created_at)');
   await run('create index if not exists chat_report_msg_idx on chat_reports (message_id)');
   await run('create index if not exists chat_restrict_idx on chat_restrictions (user_id, conversation_id) where active');
+  // Pre-hire rooms: one per campaign × creator, found again by those two.
+  await run('create index if not exists chat_conv_campaign_creator_idx on chat_conversations (campaign_id, creator_user_id)');
+  await run('create index if not exists chat_att_expiry_idx on chat_attachments (expires_at) where purged_at is null');
+  await run('create index if not exists chat_att_msg_idx on chat_attachments (message_id)');
 }
 
 /** Opens the room when the work starts (canonical fact). Duplicates are no-ops. */
@@ -106,6 +111,20 @@ async function bootstrap(strapi) {
   const timer = setInterval(tick, 10 * 60_000);
   timer.unref?.();
   setTimeout(tick, 20_000).unref?.();
+
+  // Expired attachments: delete the bytes (staff policy sets how many days files stay). Runs with chat on or off.
+  let purging = false;
+  const purge = async () => {
+    if (purging) return;
+    purging = true;
+    try {
+      const n = await createChat(strapi).purgeExpiredAttachments(200);
+      if (n) strapi.log.info(`[chat] removed ${n} expired attachment(s)`);
+    } catch (e) { strapi.log.warn(`[chat] attachment cleanup: ${e.message}`); } finally { purging = false; }
+  };
+  const purgeTimer = setInterval(purge, 15 * 60_000);
+  purgeTimer.unref?.();
+  setTimeout(purge, 60_000).unref?.();
   strapi.log.info(`[chat] ${flag('chat_enabled') ? 'on' : 'off (App settings → chatEnabled)'}`);
 }
 

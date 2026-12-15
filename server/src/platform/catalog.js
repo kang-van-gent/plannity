@@ -77,6 +77,10 @@ const CATALOG = Object.freeze({
   'reward.referral.qualified': ['referralId'],
   'chat.message.created': ['conversationId', 'messageId', 'senderId'],
   'chat.message.reported': ['reportId', 'conversationId'],
+  'creator.documents.requested': ['requestId', 'campaignId', 'creatorUserId'],
+  'creator.documents.decided': ['requestId', 'campaignId'],
+  'social.tiktok_access.requested': ['requestId'],
+  'social.tiktok_access.decided': ['requestId', 'status'],
 });
 
 /** Keys that must never travel in an event payload (checked recursively). */

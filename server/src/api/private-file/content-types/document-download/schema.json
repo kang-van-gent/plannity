@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "creator_document_downloads",
+  "info": {
+    "singularName": "document-download",
+    "pluralName": "document-downloads",
+    "displayName": "Creator document download log",
+    "description": "One row per download of a creator's private document by a brand team member. The creator sees this log."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "requestId": { "type": "integer", "required": true },
+    "documentRef": { "type": "integer", "required": true },
+    "userId": { "type": "integer", "required": true },
+    "brandId": { "type": "string", "maxLength": 80, "required": true },
+    "creatorUserId": { "type": "integer", "required": true }
+  }
+}

@@ -1,4 +1,4 @@
-import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState, ExternalLinkInput, MediaRevision, ContentMediaState, MediaReviewAction } from '~/types'
+import type { Brand, BrandInput, Content, ContentImportResult, ContentInput, ContentPatch, ContentQuery, ContentRevision, DashboardSummary, FeedbackInput, GenerationInput, GenerationJob, Holiday, ISODate, LedgerEntry, Paginated, PaymentOrder, PromotionInput, PromotionInquiry, RegisterInput, Session, SocialProvider, User, Wallet, BrandRole, ContentImage, InvitationPreview, InviteResult, MyInvitation, TeamSummary, BrandMember, ActivityEntityType, ActivityEntry, Entitlements, OrderInput, PaymentHandoff, PositionKey, Task, TaskAction, TaskInput, DestinationInput, DestinationResult, PublishDestination, ChannelProvider, MetaPageChoice, SocialChannels, SocialConnection, SocialPlatform, SocialTestResult, TiktokAccess, AutopostInfo, TikTokCreator, TikTokPostOptions, PublishOutcome, AccountStorage, MediaAsset, MediaFolder, MediaListQuery, MediaPlatform, MediaPolicy, MediaSignedUrl, MediaUploadState, ExternalLinkInput, MediaRevision, ContentMediaState, MediaReviewAction } from '~/types'
 import type { CampboardApi } from '~/types/campboard'
 import type { FeedbackTicket, Page, TicketInput } from '~/types/support'
 
@@ -203,6 +203,9 @@ export interface DataSource {
     /** Checks the connection works (sign-in, permissions, account, can post). Never posts. */
     test(connectionId: string): Promise<SocialTestResult>
     disconnect(connectionId: string): Promise<SocialConnection[]>
+    /** Sandbox TikTok app: ask Plannity to add this TikTok account so the brand can connect it. */
+    requestTiktokAccess(brandId: string, input: { username: string; note: string }): Promise<TiktokAccess>
+    cancelTiktokAccess(brandId: string): Promise<TiktokAccess | null>
   }
 
   calendar: {
@@ -300,6 +303,8 @@ export type ApiErrorCode =
   | 'STAFF_LOCKED' | 'STEP_UP_REQUIRED' | 'MFA_ENROLLMENT_REQUIRED' | 'ALREADY_ENROLLED' | 'INVALID_CODE' | 'IDEMPOTENCY_KEY_REQUIRED' | 'IDEMPOTENCY_KEY_REUSED'
   | 'IN_USE' | 'STALE' | 'STALE_CASE' | 'STALE_SOURCE' | 'SOURCE_GONE' | 'SELF_REVIEW' | 'ASSIGNED_TO_OTHER' | 'MODULE_UNAVAILABLE' | 'STAFF_ACCOUNT'
   | 'LAST_SUPER_ADMIN' | 'TRANSFER_ALREADY_USED' | 'AMOUNT_MISMATCH' | 'NOT_CONFIGURED'
+  // TikTok sandbox access
+  | 'TIKTOK_ACCESS_REQUIRED' | 'ALREADY_REQUESTED' | 'NOT_NEEDED'
   // Workroom chat (04-realtime-chat.md)
   | 'CHAT_READ_ONLY' | 'CHAT_RESTRICTED' | 'MESSAGE_TOO_LONG' | 'IDEMPOTENCY_CONFLICT' | 'ACCOUNT_SUSPENDED'
 

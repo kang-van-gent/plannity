@@ -1822,6 +1822,9 @@ export function createMockSource(getToken: () => string | null | undefined, limi
         persist()
         return { url: `/app/brands/${brandId}/channels?social=connected&platform=${provider === 'meta' ? 'facebook' : 'tiktok'}` }
       },
+      // The mock TikTok app is never in sandbox: connect directly.
+      async requestTiktokAccess() { await net(); throw new ApiError(409, 'NOT_NEEDED', 'TikTok sign-in is open to everyone: connect directly') },
+      async cancelTiktokAccess() { await net(); return null },
       async pages() { await net(); throw new ApiError(404, 'NOT_FOUND', 'Not found') },
       async choosePage() { await net(); throw new ApiError(404, 'NOT_FOUND', 'Not found') },
       async test(connectionId) {

@@ -16,6 +16,8 @@ const PLATFORM_PERMISSIONS = Object.freeze([
   'platform.billing.review',
   'platform.rewards.manage',
   'platform.pricing.manage',
+  'platform.files.manage',
+  'platform.integrations.manage',
   'platform.design.manage',
   'platform.chat.report.review',
   'platform.audit.read',
@@ -35,7 +37,7 @@ const ROLE_KEYS = Object.freeze(Object.keys(ROLE_TEMPLATES));
 const SETS = Object.fromEntries(Object.entries(ROLE_TEMPLATES).map(([k, v]) => [k, new Set(v)]));
 
 /** Actions that need a fresh MFA step-up (and a reason) on top of the permission. */
-const STEP_UP = Object.freeze(new Set(['platform.users.suspend', 'platform.billing.review', 'platform.staff.manage', 'platform.sensitive.read', 'platform.events.replay', 'platform.pricing.manage']));
+const STEP_UP = Object.freeze(new Set(['platform.users.suspend', 'platform.billing.review', 'platform.staff.manage', 'platform.sensitive.read', 'platform.events.replay', 'platform.pricing.manage', 'platform.files.manage']));
 
 const roleHas = (roleKey, permission) => Boolean(SETS[roleKey]?.has(permission));
 const permissionsOf = (roleKey) => [...(ROLE_TEMPLATES[roleKey] ?? [])];

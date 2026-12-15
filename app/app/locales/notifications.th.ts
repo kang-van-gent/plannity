@@ -22,6 +22,13 @@ const nt = {
   generic: { title: 'มีอัปเดตที่คุณไม่มีสิทธิ์ดูแล้ว', body: 'รายการนี้ถูกลบ หรือสิทธิ์ของคุณเปลี่ยนไป' },
   fallback: { title: 'มีอัปเดตใหม่ใน{category}', body: 'เปิดเพื่อดูรายละเอียด' },
   tpl: {
+    files_docs_requested: { title: '{brand} ขอเอกสารจากคุณ', body: 'แคมเปญ {campaign} — เลือกไฟล์ที่จะแชร์ หรือปฏิเสธได้' },
+    files_docs_approved: { title: '{creator} แชร์เอกสารแล้ว', body: 'แคมเปญ {campaign} — ดาวน์โหลดได้จากรายชื่อผู้สมัคร' },
+    files_docs_declined: { title: '{creator} ปฏิเสธคำขอเอกสาร', body: 'แคมเปญ {campaign}' },
+    social_tiktok_access_added: { title: 'เชื่อมต่อ TikTok @{username} ได้แล้ว', body: '{brand} — เปิดหน้าช่องทางโซเชียลแล้วกด “เชื่อมต่อด้วย TikTok”' },
+    social_tiktok_access_rejected: { title: 'คำขอเชื่อมต่อ TikTok @{username} ไม่ผ่าน', body: '{brand} — ดูข้อความจากทีม Plannity ในหน้าช่องทางโซเชียล' },
+    social_tiktok_access_removed: { title: '@{username} ถูกนำออกจากแอป TikTok ของ Plannity', body: '{brand} — ส่งคำขอใหม่หากต้องการเชื่อมต่ออีกครั้ง' },
+    files_docs_revoked: { title: '{creator} หยุดแชร์เอกสาร', body: 'แคมเปญ {campaign} — ดาวน์โหลดไม่ได้แล้ว' },
     chat_message_from_brand: { title: 'ข้อความใหม่จาก {brand}', body: 'แคมเปญ {campaign} — เปิดแชทเพื่อตอบกลับ' },
     chat_message_from_creator: { title: 'ข้อความใหม่จาก {creator}', body: 'แคมเปญ {campaign} — เปิดแชทเพื่อตอบกลับ' },
     chat_message_from_team: { title: 'ข้อความใหม่ในแคมเปญ {campaign}', body: 'เพื่อนร่วมทีมส่งข้อความถึง {creator}' },

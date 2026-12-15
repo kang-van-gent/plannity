@@ -48,6 +48,10 @@
       "type": "boolean",
       "description": "TIKTOK_AUDITED. Turn on once TikTok approved Direct Post (until then TikTok posts can only be private). Empty = .env."
     },
+    "tiktokSandbox": {
+      "type": "boolean",
+      "description": "TIKTOK_SANDBOX. Turn on while the TikTok app is in Sandbox: only TikTok accounts added as target users in the TikTok developer portal can sign in, so brands first send their TikTok username (staff console \u2192 TikTok access) and Connect unlocks once staff mark it added. Turn off when the app is live. Empty = .env."
+    },
     "socialTestMode": {
       "type": "boolean",
       "description": "SOCIAL_FAKE. Local testing only: stand-in Meta/TikTok so Connect and Test can be tried without real apps. Always ignored in production."

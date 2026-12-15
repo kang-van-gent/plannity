@@ -44,6 +44,11 @@ module.exports = {
     r('POST', '/pricing/plans/:key/delete', 'deletePlanTier'),
     r('POST', '/pricing/settings', 'updatePricingSettings'),
 
+    r('GET', '/files', 'filesOverview'),
+    r('POST', '/files/policy', 'updateFilePolicy'),
+    r('GET', '/tiktok-access', 'listTiktokAccess'),
+    r('POST', '/tiktok-access/:id/decide', 'decideTiktokAccess'),
+
     r('GET', '/design/theme', 'designTheme'),
     r('POST', '/design/theme', 'saveDesignTheme'),
 

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { AlertCircle, BellOff, Bell, ChevronLeft, ExternalLink, Flag, Info, LoaderCircle, Lock, RotateCcw, SendHorizontal, Trash2, Wifi, WifiOff } from '@lucide/vue'
+import { AlertCircle, BellOff, Bell, ChevronLeft, ExternalLink, FileText, Flag, Info, LoaderCircle, Lock, Paperclip, RotateCcw, SendHorizontal, Trash2, Wifi, WifiOff, X } from '@lucide/vue'
 import type { ChatLine, ChatReportReason } from '~/types/chat'
 import { CHAT_REPORT_REASONS } from '~/types/chat'
 import { isApiError } from '~/services/api/contract'
 
-// One workroom conversation (04-realtime-chat.md §3). Used on /app/messages and inside the
-// assignment workroom. Messages are text only; fee, brief, delivery and payment changes stay
-// on the workroom's own buttons — the composer says so.
+// One conversation (04-realtime-chat.md §3): a work room, or an inquiry before the creator is
+// hired. Used on /app/messages and inside the assignment workroom. Text plus files/images
+// (kept for the staff policy's days); fee, brief, delivery and payment changes stay on the
+// workroom's own buttons — the composer says so.
 const props = withDefaults(defineProps<{ conversationId: string | null; showBack?: boolean; showAssignmentLink?: boolean }>(), { showBack: false, showAssignmentLink: true })
 const emit = defineEmits<{ back: [] }>()
 const { t, locale } = useLocale()
@@ -94,11 +95,45 @@ watch(draft, () => nextTick(autosize))
 watch(id, () => { draft.value = '' })
 async function submit() {
   const text = draft.value.trim()
-  if (!text || tooLong.value || !c.value?.canSend) return
+  if (tooLong.value || !c.value?.canSend) return
+  if (staged.value) {
+    const file = staged.value
+    staged.value = null
+    draft.value = ''
+    toBottom(true)
+    try { await th.sendFile(file, text || undefined) } catch (e) { explain(e) }
+    return
+  }
+  if (!text) return
   draft.value = ''
   toBottom(true)
   try { await th.send(text) } catch (e) { explain(e) }
 }
+
+// ---- files: pick, paste or drop one file; it is sent with the text as its caption
+const staged = ref<File | null>(null)
+const picker = ref<HTMLInputElement | null>(null)
+const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/jpeg,image/png,image/webp,image/heic'
+const OK_TYPES = /^(application\/pdf|image\/(jpeg|png|webp|heic|heif))$/
+const canAttach = computed(() => Boolean(c.value?.canSend && c.value.attachments?.enabled))
+function stage(file: File | null | undefined) {
+  if (!file || !c.value) return
+  const max = (c.value.attachments?.maxMb ?? 10) * 1_000_000
+  const typeOk = OK_TYPES.test(file.type) || /\.(pdf|jpe?g|png|webp|heic)$/i.test(file.name)
+  if (!typeOk) return notify.warning(t('ch.errors.FILE_TYPE'))
+  if (file.size > max) return notify.warning(t('ch.errors.FILE_TOO_LARGE', { mb: c.value.attachments.maxMb }))
+  staged.value = file
+  nextTick(() => box.value?.focus())
+}
+function onPick(e: Event) { const input = e.target as HTMLInputElement; stage(input.files?.[0]); input.value = '' }
+function onPaste(e: ClipboardEvent) {
+  if (!canAttach.value) return
+  const f = [...(e.clipboardData?.files ?? [])][0]
+  if (f) { e.preventDefault(); stage(f) }
+}
+const dragging = ref(false)
+function onDrop(e: DragEvent) { dragging.value = false; if (canAttach.value) stage(e.dataTransfer?.files?.[0]) }
+watch(id, () => { staged.value = null })
 // Touch keyboards have no Shift+Enter: there Enter is a new line and the button sends.
 const touch = ref(false)
 onMounted(() => { touch.value = window.matchMedia('(pointer: coarse)').matches })
@@ -109,11 +144,11 @@ function onKey(e: KeyboardEvent) {
 async function retry(l: ChatLine) { try { await th.retry(l) } catch (e) { explain(e) } }
 function explain(e: unknown) {
   if (!isApiError(e)) return notify.warning(t('ch.errors.NETWORK'))
-  const known = ['CHAT_READ_ONLY', 'CHAT_RESTRICTED', 'MESSAGE_TOO_LONG', 'IDEMPOTENCY_CONFLICT', 'RATE_LIMITED', 'FORBIDDEN', 'ACCOUNT_SUSPENDED']
-  if (known.includes(e.code)) return notify.warning(t(`ch.errors.${e.code}`))
+  const known = ['CHAT_READ_ONLY', 'CHAT_RESTRICTED', 'MESSAGE_TOO_LONG', 'IDEMPOTENCY_CONFLICT', 'RATE_LIMITED', 'FORBIDDEN', 'ACCOUNT_SUSPENDED', 'FILE_TYPE', 'FILE_TOO_LARGE', 'STORAGE_UNAVAILABLE']
+  if (known.includes(e.code)) return notify.warning(t(`ch.errors.${e.code}`, { mb: c.value?.attachments?.maxMb ?? 10 }))
   notify.fromError(e)
 }
-const failText = (l: ChatLine) => t(`ch.errors.${l.errorCode && ['CHAT_READ_ONLY', 'CHAT_RESTRICTED', 'MESSAGE_TOO_LONG', 'RATE_LIMITED', 'FORBIDDEN', 'ACCOUNT_SUSPENDED'].includes(l.errorCode) ? l.errorCode : 'NETWORK'}`)
+const failText = (l: ChatLine) => t(`ch.errors.${l.errorCode && ['CHAT_READ_ONLY', 'CHAT_RESTRICTED', 'MESSAGE_TOO_LONG', 'RATE_LIMITED', 'FORBIDDEN', 'ACCOUNT_SUSPENDED', 'FILE_TYPE', 'FILE_TOO_LARGE', 'STORAGE_UNAVAILABLE'].includes(l.errorCode) ? l.errorCode : 'NETWORK'}`, { mb: c.value?.attachments?.maxMb ?? 10 })
 
 // ---- mute
 const muting = ref(false)
@@ -143,7 +178,7 @@ async function sendReport() {
   } catch (e) { notify.fromError(e) } finally { reportBusy.value = false }
 }
 
-const workTone: Record<string, string> = { ACTIVE: 'bg-success/12 text-success', COMPLETED: 'bg-sky/15 text-sky-700 dark:text-sky', CANCELLED: 'bg-slate-500/10 text-muted' }
+const workTone: Record<string, string> = { INQUIRY: 'bg-sun/15 text-amber-700 dark:text-sun', ACTIVE: 'bg-success/12 text-success', COMPLETED: 'bg-sky/15 text-sky-700 dark:text-sky', CANCELLED: 'bg-slate-500/10 text-muted' }
 const connection = computed(() => (!features.realtime ? 'polling' : realtime.live.value ? 'live' : 'reconnecting'))
 </script>
 
@@ -164,6 +199,7 @@ const connection = computed(() => (!features.realtime ? 'polling' : realtime.liv
           <p class="flex items-center gap-2 truncate text-xs text-muted">
             <span class="truncate">{{ c.campaignTitle }}</span>
             <span class="shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-bold" :class="workTone[c.workStatus]">{{ t(`ch.work.${c.workStatus}`) }}</span>
+            <span v-if="c.type === 'INQUIRY'" class="shrink-0 text-[0.625rem]">{{ c.applicationStatus ? t(`cb.appStatus.${c.applicationStatus}`) : t('ch.notApplied') }}</span>
           </p>
         </div>
         <span class="hidden items-center gap-1 text-[0.6875rem] font-semibold sm:flex" :class="connection === 'live' ? 'text-success' : 'text-muted'" :title="t(`ch.connection.${connection}`)">
@@ -172,13 +208,13 @@ const connection = computed(() => (!features.realtime ? 'polling' : realtime.liv
         <button type="button" class="btn-icon" :disabled="muting" :aria-label="t(c.muted ? 'ch.unmute' : 'ch.mute')" v-tip="t(c.muted ? 'ch.unmute' : 'ch.mute')" @click="toggleMute">
           <BellOff v-if="c.muted" class="size-4" /><Bell v-else class="size-4" />
         </button>
-        <NuxtLink v-if="showAssignmentLink" :to="c.assignmentLink" class="btn-secondary btn-sm"><ExternalLink class="size-4" /><span class="hidden sm:inline">{{ t('ch.openWorkroom') }}</span></NuxtLink>
+        <NuxtLink v-if="showAssignmentLink" :to="c.assignmentLink" class="btn-secondary btn-sm"><ExternalLink class="size-4" /><span class="hidden sm:inline">{{ t(c.type === 'INQUIRY' ? 'ch.openCampaign' : 'ch.openWorkroom') }}</span></NuxtLink>
       </header>
 
       <!-- messages -->
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" role="log" aria-live="polite" :aria-label="t('ch.messages')" @scroll.passive="onScroll">
         <p class="mx-auto mb-4 flex max-w-md items-start gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
-          <Info class="mt-0.5 size-3.5 shrink-0" />{{ t(c.myRole === 'hiring' ? 'ch.historyHiring' : 'ch.historyCreator') }}
+          <Info class="mt-0.5 size-3.5 shrink-0" />{{ c.type === 'INQUIRY' ? t(c.myRole === 'hiring' ? 'ch.inquiryHiring' : 'ch.inquiryCreator') : t(c.myRole === 'hiring' ? 'ch.historyHiring' : 'ch.historyCreator') }}
         </p>
         <div v-if="th.loadingOlder.value" class="mb-3 flex justify-center"><LoaderCircle class="size-4 animate-spin text-muted" /></div>
         <button v-else-if="th.hasOlder.value" type="button" class="btn-ghost btn-sm mx-auto mb-3 flex" @click="loadOlder">{{ t('ch.older') }}</button>
@@ -200,10 +236,14 @@ const connection = computed(() => (!features.realtime ? 'polling' : realtime.liv
                   : r.line.mine ? 'bg-brand-500 text-white' : 'bg-surface-2 text-fg',
                   r.line.status === 'pending' ? 'opacity-70' : '', r.line.status === 'failed' ? 'ring-2 ring-danger/50' : '']">
                   <span v-if="r.line.hidden" class="inline-flex items-center gap-1.5"><Lock class="size-3.5" />{{ t('ch.hiddenMessage') }}</span>
+                  <template v-else-if="r.line.attachment">
+                    <ChatAttachment :att="r.line.attachment" :mine="r.line.mine" :local-preview="r.line.localPreview" :pending="r.line.status !== 'sent'" />
+                    <ChatMessageText v-if="r.line.bodyText" class="mt-1.5 block" :text="r.line.bodyText" />
+                  </template>
                   <ChatMessageText v-else :text="r.line.bodyText ?? ''" />
                 </div>
                 <p class="mt-0.5 flex items-center gap-2 px-1 text-[0.625rem] text-muted">
-                  <template v-if="r.line.status === 'pending'"><LoaderCircle class="size-3 animate-spin" />{{ t('ch.sending') }}</template>
+                  <template v-if="r.line.status === 'pending'"><LoaderCircle class="size-3 animate-spin" />{{ t(r.line.localFile ? 'ch.files.uploading' : 'ch.sending') }}</template>
                   <template v-else-if="r.line.status === 'failed'">
                     <span class="inline-flex items-center gap-1 text-danger"><AlertCircle class="size-3" />{{ failText(r.line) }}</span>
                     <button type="button" class="inline-flex items-center gap-0.5 font-semibold text-fg hover:underline" @click="retry(r.line)"><RotateCcw class="size-3" />{{ t('ch.retry') }}</button>
@@ -229,13 +269,26 @@ const connection = computed(() => (!features.realtime ? 'polling' : realtime.liv
           <Lock class="mt-0.5 size-4 shrink-0" />
           <span>{{ t(`ch.cannotSend.${c.cannotSendReason ?? 'READ_ONLY'}`) }} <NuxtLink v-if="c.cannotSendReason === 'RESTRICTED' || c.cannotSendReason === 'SUSPENDED'" to="/app/feedback" class="font-semibold text-fg underline">{{ t('ch.contactSupport') }}</NuxtLink></span>
         </p>
-        <form v-else class="flex items-end gap-2" @submit.prevent="submit">
-          <label class="sr-only" for="chat-box">{{ t('ch.placeholder') }}</label>
-          <textarea id="chat-box" ref="box" v-model="draft" rows="1" class="input max-h-[200px] min-h-[2.75rem] flex-1 resize-none py-2.5 leading-snug" :placeholder="t(touch ? 'ch.placeholderTouch' : 'ch.placeholder')" :aria-invalid="tooLong" :disabled="sending" @keydown="onKey" />
-          <button type="submit" class="btn-primary size-11 shrink-0 justify-center p-0" :disabled="!draft.trim() || tooLong" :aria-label="t('ch.send')"><SendHorizontal class="size-5" /></button>
+        <form v-else class="relative" @submit.prevent="submit" @dragover.prevent="dragging = canAttach" @dragleave="dragging = false" @drop.prevent="onDrop">
+          <div v-if="dragging" class="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-brand-400 bg-brand-500/10 text-sm font-semibold text-brand-600 dark:text-brand-300">{{ t('ch.files.drop') }}</div>
+          <div v-if="staged" class="mb-2 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+            <FileText class="size-4 shrink-0 text-brand-500" />
+            <span class="min-w-0 flex-1 truncate font-semibold">{{ staged.name }}</span>
+            <span class="shrink-0 text-xs text-muted">{{ formatBytes(staged.size) }}</span>
+            <button type="button" class="btn-icon -my-1 p-1" :aria-label="t('ch.files.remove')" @click="staged = null"><X class="size-4" /></button>
+          </div>
+          <div class="flex items-end gap-2">
+            <template v-if="canAttach">
+              <input ref="picker" type="file" class="sr-only" :accept="ACCEPT" tabindex="-1" aria-hidden="true" @change="onPick">
+              <button type="button" class="btn-icon size-11 shrink-0 justify-center p-0" :aria-label="t('ch.files.attach')" v-tip="t('ch.files.attachHint', { mb: c.attachments.maxMb })" @click="picker?.click()"><Paperclip class="size-5" /></button>
+            </template>
+            <label class="sr-only" for="chat-box">{{ t('ch.placeholder') }}</label>
+            <textarea id="chat-box" ref="box" v-model="draft" rows="1" class="input max-h-[200px] min-h-[2.75rem] flex-1 resize-none py-2.5 leading-snug" :placeholder="staged ? t('ch.files.caption') : t(touch ? 'ch.placeholderTouch' : 'ch.placeholder')" :aria-invalid="tooLong" :disabled="sending" @keydown="onKey" @paste="onPaste" />
+            <button type="submit" class="btn-primary size-11 shrink-0 justify-center p-0" :disabled="(!draft.trim() && !staged) || tooLong" :aria-label="t('ch.send')"><SendHorizontal class="size-5" /></button>
+          </div>
         </form>
         <div class="mt-1.5 flex items-start justify-between gap-3 text-[0.6875rem] text-muted">
-          <p>{{ t('ch.guidance') }}</p>
+          <p>{{ t('ch.guidance') }}<template v-if="canAttach"> {{ t('ch.files.policy', { days: c.attachments.days }) }}</template></p>
           <p v-if="c.canSend && count > max * 0.8" class="shrink-0 tabular-nums" :class="tooLong && 'font-bold text-danger'">{{ count }}/{{ max }}</p>
         </div>
       </footer>

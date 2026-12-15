@@ -350,6 +350,22 @@ const en: Messages = {
     notSetUpBody: 'This Plannity server has no {p} app configured, so it can’t be connected yet.',
     fakeMode: 'Test mode: Meta and TikTok are simulated on this server (SOCIAL_FAKE). Nothing is sent to them.',
     needTitle: 'Before connecting',
+    tiktokAccess: {
+      title: 'TikTok is in test mode',
+      body: 'Plannity’s TikTok app is waiting for TikTok’s approval. Until then, only accounts the Plannity team adds can connect. Send us the brand’s TikTok username and we’ll notify you when it’s ready.',
+      request: 'Request TikTok access', requestAgain: 'Send a new request', adminsOnly: 'A brand owner or admin can send the request',
+      pending: 'Waiting for Plannity to add @{username}', pendingBody: 'Sent {date}. We’ll notify you when it’s added.', cancel: 'Cancel request', cancelled: 'Request cancelled',
+      added: '@{username} has been added', addedBody: 'Press “Connect with TikTok” and sign in with this account.',
+      rejected: 'The request for @{username} wasn’t accepted', removed: '@{username} was removed from Plannity’s TikTok app. Send a new request to connect again.',
+      fromTeam: 'Message from the Plannity team',
+      panelTitle: 'Request TikTok access', panelSubtitle: 'For {brand}',
+      steps: ['Send the TikTok username you’ll connect', 'The Plannity team adds it to our TikTok app and notifies you', 'Come back here, press “Connect with TikTok” and sign in with the same account'],
+      username: 'TikTok username', usernameHint: 'e.g. @yourbrand, or paste the profile link. It must be the account you’ll sign in with.',
+      note: 'Message to the Plannity team', notePh: 'e.g. how to reach you, or when you want to start posting',
+      privacy: 'We only use this username to add the account to Plannity’s TikTok app. In test mode, posts made through Plannity are private (“Only me”).',
+      send: 'Send request', sent: 'Request sent', sentBody: 'We’ll notify you when @{username} is added.',
+      required: 'The Plannity team needs to add your TikTok account first. Send your username from the TikTok card.',
+    },
     need: {
       facebook: 'A Facebook Page where you are an admin (or have “Content” access).',
       instagram: 'An Instagram Business or Creator account linked to that Facebook Page.',
@@ -517,6 +533,7 @@ const en: Messages = {
 
   errors: {
     codes: {
+      TIKTOK_ACCESS_REQUIRED: 'Plannity needs to add your TikTok account first', ALREADY_REQUESTED: 'A request is already waiting', NOT_NEEDED: 'You can connect TikTok directly',
       FORBIDDEN: 'Your role doesn’t allow this', SEAT_LIMIT: 'All seats are in use', ALREADY_MEMBER: 'Already a member',
       DUPLICATE_INVITE: 'Already invited', INVITE_EXPIRED: 'Invitation expired', INVITE_INVALID: 'Invitation unavailable', LINK_EXPIRED: 'Payment link expired',
       EMAIL_MISMATCH: 'Different account', LAST_OWNER: 'A brand needs an owner', FILE_TYPE: 'Unsupported file',

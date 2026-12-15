@@ -23,6 +23,7 @@ const MAP = {
   tiktokClientKey: 'TIKTOK_CLIENT_KEY',
   tiktokClientSecret: 'TIKTOK_CLIENT_SECRET',
   tiktokAudited: 'TIKTOK_AUDITED',
+  tiktokSandbox: 'TIKTOK_SANDBOX',
   socialTestMode: 'SOCIAL_FAKE',
   promptpayId: 'PROMPTPAY_ID',
   promptpayName: 'PROMPTPAY_NAME',

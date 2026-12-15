@@ -64,6 +64,12 @@ const SECTIONS: Section[] = ['info', 'visibility', 'socials', 'work', 'apply', '
 watch(() => [onboarding.value, route.query.section] as const, ([o, s]) => {
   if (o === false && typeof s === 'string' && (SECTIONS as string[]).includes(s) && p.value) open(s as Section)
 }, { immediate: true })
+// A document request notification links to ?tab=documents: bring that section into view.
+watch(() => [onboarding.value, route.query.tab] as const, async ([o, tab]) => {
+  if (o !== false || tab !== 'documents' || !import.meta.client) return
+  await nextTick()
+  setTimeout(() => document.getElementById('documents')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+}, { immediate: true })
 const errors = ref<Record<string, string>>({})
 const busy = ref<string | null>(null)
 async function run(key: string, fn: () => Promise<CreatorProfile>, done: string) {
@@ -179,6 +185,8 @@ const STATUS_TONE = { DRAFT: 'sun', ACTIVE: 'success', SUSPENDED: 'danger' } as 
             </ul>
           </section>
           <NuxtLink to="/app/campboard" class="btn-secondary h-[3.25rem] w-full text-base"><Compass class="size-5" />{{ t('cb.profile.ob.findCampaigns') }}</NuxtLink>
+          <!-- private documents: shared only through a request the creator approves -->
+          <CbCreatorDocuments />
         </div>
       </div>
 

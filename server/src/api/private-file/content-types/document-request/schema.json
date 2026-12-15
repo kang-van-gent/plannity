@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "creator_document_requests",
+  "info": {
+    "singularName": "document-request",
+    "pluralName": "document-requests",
+    "displayName": "Creator document request",
+    "description": "A brand team asks an applicant for private documents. The creator approves (choosing which files) or declines; approved access ends after the policy's days or when the creator revokes it."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "brandId": { "type": "string", "maxLength": 80, "required": true },
+    "campaignId": { "type": "string", "maxLength": 80, "required": true },
+    "applicationId": { "type": "string", "maxLength": 80, "required": true },
+    "creatorUserId": { "type": "integer", "required": true },
+    "requestedBy": { "type": "integer", "required": true },
+    "kinds": { "type": "json" },
+    "note": { "type": "text" },
+    "status": { "type": "enumeration", "enum": ["PENDING", "APPROVED", "DECLINED", "CANCELLED", "REVOKED"], "default": "PENDING", "required": true },
+    "documentIds": { "type": "json" },
+    "decidedAt": { "type": "datetime" },
+    "decidedBy": { "type": "integer" },
+    "accessExpiresAt": { "type": "datetime" },
+    "version": { "type": "integer", "default": 1, "required": true }
+  }
+}

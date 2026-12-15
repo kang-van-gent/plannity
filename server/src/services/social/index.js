@@ -35,7 +35,7 @@ const hash = (state) => crypto.createHash('sha256').update(String(state)).digest
 function settings() {
   // Without SOCIAL_TOKEN_KEY (production) tokens can't be stored safely, so nothing is offered.
   const key = keyConfigured();
-  return { meta: key && meta.configured(), tiktok: key && tiktok.configured(), fake: fakeMode(), tiktokPrivateOnly: !tiktok.audited() };
+  return { meta: key && meta.configured(), tiktok: key && tiktok.configured(), fake: fakeMode(), tiktokPrivateOnly: !tiktok.audited(), tiktokSandbox: tiktok.sandbox() };
 }
 
 function view(c) {
@@ -64,6 +64,8 @@ async function startConnect(strapi, { brand, user, provider }) {
   const adapter = ADAPTERS[provider];
   if (!adapter) throw new SocialError('invalid', 'unknown_provider');
   if (!adapter.configured() || !keyConfigured()) throw new SocialError('invalid', 'not_configured');
+  // Sandbox TikTok app: only accounts staff added as target users can sign in (see tiktok-access.js).
+  if (provider === 'tiktok' && !(await require('./tiktok-access').createTiktokAccess(strapi).allowed(brand.documentId))) throw new SocialError('invalid', 'sandbox_access_required');
   // Old attempts are useless after 15 minutes; tidy them up here.
   const stale = await strapi.documents(REQ).findMany({ filters: { expiresAt: { $lt: new Date(Date.now() - 86400_000).toISOString() } }, fields: ['documentId'], limit: 100 });
   for (const r of stale) await strapi.documents(REQ).delete({ documentId: r.documentId });

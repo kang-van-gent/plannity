@@ -758,6 +758,7 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
         maxLength: 80;
       }>;
     tiktokClientSecret: Schema.Attribute.Text & Schema.Attribute.Private;
+    tiktokSandbox: Schema.Attribute.Boolean;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1619,10 +1620,90 @@ export interface ApiCampboardCreatorSocialAccount
   };
 }
 
+export interface ApiChatChatAttachment extends Struct.CollectionTypeSchema {
+  collectionName: 'chat_attachments';
+  info: {
+    description: "A file or image sent in a conversation. Private storage only; readable by the conversation's readers until expiresAt (staff policy), then the bytes are deleted and the message shows that the file expired.";
+    displayName: 'Chat Attachment';
+    pluralName: 'chat-attachments';
+    singularName: 'chat-attachment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    bytes: Schema.Attribute.Integer & Schema.Attribute.Required;
+    contentHash: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    conversationId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    filename: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    height: Schema.Attribute.Integer;
+    kind: Schema.Attribute.Enumeration<['IMAGE', 'FILE']> &
+      Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chat.chat-attachment'
+    > &
+      Schema.Attribute.Private;
+    messageId: Schema.Attribute.Integer;
+    mime: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    purgedAt: Schema.Attribute.DateTime;
+    storageBucket: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    storageKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    storageProvider: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    thumbKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uploaderUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    width: Schema.Attribute.Integer;
+  };
+}
+
 export interface ApiChatChatConversation extends Struct.CollectionTypeSchema {
   collectionName: 'chat_conversations';
   info: {
-    description: 'Workroom conversation (04-realtime-chat.md). One per accepted assignment; access is always re-derived from the assignment and brand membership.';
+    description: 'Conversation between a creator and a brand team (04-realtime-chat.md). INQUIRY: opened before the creator is hired (one per campaign \u00D7 creator); it becomes the ASSIGNMENT room when they are hired. Access is always re-derived from the campaign/assignment and brand membership.';
     displayName: 'Chat Conversation';
     pluralName: 'chat-conversations';
     singularName: 'chat-conversation';
@@ -1633,11 +1714,10 @@ export interface ApiChatChatConversation extends Struct.CollectionTypeSchema {
   attributes: {
     archivedAt: Schema.Attribute.DateTime;
     assignmentId: Schema.Attribute.String &
-      Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 80;
       }>;
-    assignmentRef: Schema.Attribute.Integer & Schema.Attribute.Required;
+    assignmentRef: Schema.Attribute.Integer;
     brandId: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -1684,7 +1764,7 @@ export interface ApiChatChatConversation extends Struct.CollectionTypeSchema {
     state: Schema.Attribute.Enumeration<['OPEN', 'READ_ONLY', 'ARCHIVED']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'OPEN'>;
-    type: Schema.Attribute.Enumeration<['ASSIGNMENT']> &
+    type: Schema.Attribute.Enumeration<['ASSIGNMENT', 'INQUIRY']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'ASSIGNMENT'>;
     updatedAt: Schema.Attribute.DateTime;
@@ -1699,7 +1779,7 @@ export interface ApiChatChatConversation extends Struct.CollectionTypeSchema {
 export interface ApiChatChatMessage extends Struct.CollectionTypeSchema {
   collectionName: 'chat_messages';
   info: {
-    description: 'Workroom message. Plain text only; never edited or deleted by users. Moderation hides text behind a tombstone.';
+    description: 'Conversation message: text, or a file/image (ATTACHMENT, optional caption in bodyText). Never edited or deleted by users. Moderation hides it behind a tombstone.';
     displayName: 'Chat Message';
     pluralName: 'chat-messages';
     singularName: 'chat-message';
@@ -1708,6 +1788,7 @@ export interface ApiChatChatMessage extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    attachmentId: Schema.Attribute.Integer;
     bodyHash: Schema.Attribute.String &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 64;
@@ -1742,7 +1823,7 @@ export interface ApiChatChatMessage extends Struct.CollectionTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 64;
       }>;
-    type: Schema.Attribute.Enumeration<['TEXT', 'SYSTEM']> &
+    type: Schema.Attribute.Enumeration<['TEXT', 'SYSTEM', 'ATTACHMENT']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'TEXT'>;
     updatedAt: Schema.Attribute.DateTime;
@@ -4191,6 +4272,267 @@ export interface ApiPricingPricingSetting extends Struct.SingleTypeSchema {
   };
 }
 
+export interface ApiPrivateFileCreatorDocument
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'creator_documents';
+  info: {
+    description: 'A private file a creator keeps on their profile (ID card, bank book\u2026). Never public: a brand team downloads it only through a request the creator approved, and every download is logged.';
+    displayName: 'Creator private document';
+    pluralName: 'creator-documents';
+    singularName: 'creator-document';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    bytes: Schema.Attribute.Integer & Schema.Attribute.Required;
+    contentHash: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deletedAt: Schema.Attribute.DateTime;
+    filename: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    kind: Schema.Attribute.Enumeration<
+      ['ID_CARD', 'PASSPORT', 'BANK_BOOK', 'TAX_DOC', 'COMPANY_DOC', 'OTHER']
+    > &
+      Schema.Attribute.Required;
+    label: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::private-file.creator-document'
+    > &
+      Schema.Attribute.Private;
+    mime: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    ownerUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    storageBucket: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    storageKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    storageProvider: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPrivateFileDocumentDownload
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'creator_document_downloads';
+  info: {
+    description: "One row per download of a creator's private document by a brand team member. The creator sees this log.";
+    displayName: 'Creator document download log';
+    pluralName: 'document-downloads';
+    singularName: 'document-download';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    creatorUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    documentRef: Schema.Attribute.Integer & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::private-file.document-download'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    requestId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiPrivateFileDocumentRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'creator_document_requests';
+  info: {
+    description: "A brand team asks an applicant for private documents. The creator approves (choosing which files) or declines; approved access ends after the policy's days or when the creator revokes it.";
+    displayName: 'Creator document request';
+    pluralName: 'document-requests';
+    singularName: 'document-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    accessExpiresAt: Schema.Attribute.DateTime;
+    applicationId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    campaignId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    creatorUserId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    decidedAt: Schema.Attribute.DateTime;
+    decidedBy: Schema.Attribute.Integer;
+    documentIds: Schema.Attribute.JSON;
+    kinds: Schema.Attribute.JSON;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::private-file.document-request'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    requestedBy: Schema.Attribute.Integer & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'APPROVED', 'DECLINED', 'CANCELLED', 'REVOKED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiPrivateFileFilePolicy extends Struct.SingleTypeSchema {
+  collectionName: 'file_policies';
+  info: {
+    description: 'How long chat files stay available, how long approved creator documents stay downloadable, and the size limit. Managed in the staff console at /admin/files (validated and audited); do not edit here.';
+    displayName: 'Files: chat attachment and private document policy';
+    pluralName: 'file-policies';
+    singularName: 'file-policy';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    chatAttachmentDays: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 90;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<7>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    documentAccessDays: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 90;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<7>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::private-file.file-policy'
+    > &
+      Schema.Attribute.Private;
+    maxFileMb: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 25;
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<10>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
 export interface ApiPromotionInquiryPromotionInquiry
   extends Struct.CollectionTypeSchema {
   collectionName: 'promotion_inquiries';
@@ -5232,6 +5574,66 @@ export interface ApiSocialConnectionSocialConnection
   };
 }
 
+export interface ApiSocialConnectionTiktokAccess
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tiktok_access_requests';
+  info: {
+    description: "While Plannity's TikTok app is in sandbox mode only accounts added as target users in the TikTok developer portal can sign in. A brand owner/admin sends their TikTok username; staff add it in the portal by hand and mark it ADDED here, which unlocks Connect for that brand.";
+    displayName: 'TikTok access request';
+    pluralName: 'tiktok-accesses';
+    singularName: 'tiktok-access';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    decidedAt: Schema.Attribute.DateTime;
+    decidedBy: Schema.Attribute.Integer;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::social-connection.tiktok-access'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    requestedBy: Schema.Attribute.Integer & Schema.Attribute.Required;
+    staffNote: Schema.Attribute.Text;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'ADDED', 'REJECTED', 'CANCELLED', 'REMOVED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    tiktokUsername: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
 export interface ApiSubscriptionAddOnSubscriptionAddOn
   extends Struct.CollectionTypeSchema {
   collectionName: 'subscription_add_ons';
@@ -6036,6 +6438,7 @@ declare module '@strapi/strapi' {
       'api::campboard.creator-external-job': ApiCampboardCreatorExternalJob;
       'api::campboard.creator-profile': ApiCampboardCreatorProfile;
       'api::campboard.creator-social-account': ApiCampboardCreatorSocialAccount;
+      'api::chat.chat-attachment': ApiChatChatAttachment;
       'api::chat.chat-conversation': ApiChatChatConversation;
       'api::chat.chat-message': ApiChatChatMessage;
       'api::chat.chat-mute': ApiChatChatMute;
@@ -6077,6 +6480,10 @@ declare module '@strapi/strapi' {
       'api::platform.review-decision': ApiPlatformReviewDecision;
       'api::pricing.plan-tier': ApiPricingPlanTier;
       'api::pricing.pricing-setting': ApiPricingPricingSetting;
+      'api::private-file.creator-document': ApiPrivateFileCreatorDocument;
+      'api::private-file.document-download': ApiPrivateFileDocumentDownload;
+      'api::private-file.document-request': ApiPrivateFileDocumentRequest;
+      'api::private-file.file-policy': ApiPrivateFileFilePolicy;
       'api::promotion-inquiry.promotion-inquiry': ApiPromotionInquiryPromotionInquiry;
       'api::publish-destination.publish-destination': ApiPublishDestinationPublishDestination;
       'api::reward.coupon': ApiRewardCoupon;
@@ -6094,6 +6501,7 @@ declare module '@strapi/strapi' {
       'api::site-setting.site-setting': ApiSiteSettingSiteSetting;
       'api::social-connection.social-auth-request': ApiSocialConnectionSocialAuthRequest;
       'api::social-connection.social-connection': ApiSocialConnectionSocialConnection;
+      'api::social-connection.tiktok-access': ApiSocialConnectionTiktokAccess;
       'api::subscription-add-on.subscription-add-on': ApiSubscriptionAddOnSubscriptionAddOn;
       'api::subscription.subscription': ApiSubscriptionSubscription;
       'api::task-event.task-event': ApiTaskEventTaskEvent;

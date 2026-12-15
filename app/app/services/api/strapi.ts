@@ -4,7 +4,7 @@
 // business operations (credits, generation, payments, export) call custom
 // Strapi controllers listed in README → "Strapi endpoints".
 
-import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
+import type { AccountStorage, ActivityEntry, Brand, BrandMember, Content, ContentImage, ContentImportResult, ContentQuery, ContentRevision, DashboardSummary, Entitlements, GenerationJob, Holiday, InvitationPreview, InviteResult, LedgerEntry, MyInvitation, PaymentHandoff, PaymentOrder, PromotionInquiry, Session, Task, TeamSummary, User, Wallet, ContentStatePatch, PublishDestination, MetaPageChoice, SocialConnection, SocialSettings, SocialTestResult, TiktokAccess, AutopostInfo, TikTokCreator, PublishOutcome, MediaAsset, MediaFolder, MediaPolicy, MediaSignedUrl, MediaUploadState, MediaRevision, ContentMediaState } from '~/types'
 import type { FeedbackTicket, Page } from '~/types/support'
 import { ApiError, type ApiErrorCode, type DataSource } from './contract'
 import { createStrapiCampboard } from './campboard-strapi'
@@ -305,6 +305,8 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
       },
       test: (id) => call<{ data: SocialTestResult }>(`${BFF}/social-connections/${id}/test`, { method: 'POST' }).then((r) => r.data),
       disconnect: (id) => call<{ data: SocialConnection[] }>(`${BFF}/social-connections/${id}`, { method: 'DELETE' }).then((r) => r.data),
+      requestTiktokAccess: (brandId, input) => call<{ data: TiktokAccess }>(`${BFF}/brands/${brandId}/social-connections/tiktok-access`, { method: 'POST', body: { data: input } }).then((r) => r.data),
+      cancelTiktokAccess: (brandId) => call<{ data: TiktokAccess | null }>(`${BFF}/brands/${brandId}/social-connections/tiktok-access/cancel`, { method: 'POST', body: { data: {} } }).then((r) => r.data),
     },
 
     calendar: {

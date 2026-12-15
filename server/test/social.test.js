@@ -83,3 +83,12 @@ test('fake provider: refused in production, and a revoked Page fails the Meta te
   assert.equal(tt.checks.find((c) => c.key === 'permissions').ok, false);
   delete process.env.SOCIAL_FAKE;
 });
+
+test('tiktok sandbox access: usernames from @handle, plain text or a profile link', () => {
+  const { normalizeUsername } = require('../src/services/social/tiktok-access');
+  assert.equal(normalizeUsername('@Plannity.Shop'), 'plannity.shop');
+  assert.equal(normalizeUsername('  my_brand '), 'my_brand');
+  assert.equal(normalizeUsername('https://www.tiktok.com/@cafe.bkk?lang=th'), 'cafe.bkk');
+  assert.equal(normalizeUsername('tiktok.com/@cafe_bkk/video/123'), 'cafe_bkk');
+  for (const bad of ['', '@', 'a', 'has space', 'trailing.', 'x'.repeat(25), 'emoji😀', 'https://instagram.com/@x']) assert.equal(normalizeUsername(bad), null, bad);
+});

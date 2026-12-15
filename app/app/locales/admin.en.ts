@@ -4,7 +4,7 @@ import type admTh from './admin.th'
 const adm: typeof admTh = {
   nav: {
     overview: 'Overview', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', feedback: 'Feedback',
-    billing: 'Billing', pricing: 'Pricing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', audit: 'Audit log', staff: 'Staff', design: 'Design system',
+    billing: 'Billing', pricing: 'Pricing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', files: 'Files & documents', tiktok: 'TikTok access', audit: 'Audit log', staff: 'Staff', design: 'Design system',
   },
   shell: {
     waitingN: '{n} waiting',
@@ -163,6 +163,32 @@ const adm: typeof admTh = {
     saved: 'Saved. The new prices are live.', created: 'Tier created', deleted: 'Tier deleted', noChange: 'Nothing changed', fixFields: 'Check the highlighted fields before saving', reasonHint: 'Kept in the audit log. At least 5 characters.',
   },
   audit: { title: 'Audit log', subtitle: 'Every staff action. Rows can’t be edited or deleted.', action: 'Action', actor: 'By', target: 'Target', when: 'When', empty: 'No entries' },
+  files: {
+    title: 'Files & documents', subtitle: 'How long chat files stay available, how long brands can download a creator’s private documents, and the largest file allowed.',
+    rules: 'New values apply to files sent and requests approved after you save. Existing files and requests keep their own expiry.',
+    chatDays: 'Chat files available for (days)', chatDaysHint: 'Files are deleted automatically afterwards. The message itself stays.',
+    docDays: 'Brands can download documents for (days)', docDaysHint: 'Counted from the creator’s approval. Creators can always stop sharing earlier.',
+    maxMb: 'Largest file (MB)', maxMbHint: 'Applies to chat files and private documents.',
+    range: 'Between {min} and {max}', reasonCode: 'Reason', reason: 'Details (saved in the audit log)', reasonPh: 'e.g. customers asked to keep files longer',
+    reasons: { POLICY_CHANGE: 'Policy change', PRIVACY: 'Privacy / PDPA', STORAGE_COST: 'Storage cost', SUPPORT: 'User request', OTHER: 'Other' },
+    save: 'Save', saved: 'File policy saved', noChange: 'Nothing changed yet', fixFields: 'Check the highlighted fields',
+    usage: 'Current usage', liveAttachments: 'Chat files still available', creatorDocuments: 'Creators’ private documents', pendingRequests: 'Document requests waiting for creators',
+    fe: { invalid: 'Enter a whole number in the allowed range', required: 'Required' },
+  },
+  tiktok: {
+    title: 'TikTok access (test mode)', subtitle: 'Brands asking to connect TikTok while Plannity’s TikTok app is in Sandbox',
+    sandboxOn: 'Sandbox is on: brands send their TikTok username and wait for staff to add it before they can connect.',
+    sandboxOff: 'Sandbox is off (TIKTOK_SANDBOX): every brand can connect TikTok directly. The list below is history only.',
+    howTo: 'How to add: open developers.tiktok.com → Plannity’s app → Sandbox → Target users → add the account by username, then press “Added” here. The brand gets notified.',
+    added: 'Accounts added: {n}', status: { PENDING: 'Waiting', ADDED: 'Added', REJECTED: 'Rejected', CANCELLED: 'Cancelled by brand', REMOVED: 'Removed' },
+    empty: 'No requests in this status', copy: 'Copy username', copied: 'Copied @{username}', open: 'Open TikTok profile',
+    by: 'Requested by {name}', at: 'Sent {date}', decided: '{status} by {name} · {date}', customerNote: 'Message from the brand', staffNote: 'Message to the brand',
+    markAdded: 'Added', reject: 'Reject', remove: 'Removed',
+    panel: { add: 'Confirm @{username} was added', reject: 'Reject @{username}', remove: 'Confirm @{username} was removed' },
+    panelBody: { add: 'Only after adding the account under TikTok’s Target users. The brand is notified and can connect right away.', reject: 'The brand sees this message on Social channels and can send a new request.', remove: 'Only after deleting the account from Target users. Its connection stops working and the brand is notified.' },
+    note: 'Message to the brand', noteRequired: 'Tell the brand why', notePh: 'e.g. we couldn’t find this username on TikTok — please check it',
+    done: { add: 'Saved. The brand has been notified.', reject: 'Request rejected', remove: 'Removal recorded' },
+  },
   staff: {
     title: 'Staff', subtitle: 'Staff permissions are separate from every brand role', cliHint: 'The first staff member is added on the server: npm run staff -- grant <email> SUPER_ADMIN --operator <your-name>',
     add: 'Add staff', userId: 'User ID', role: 'Role', mfa: 'MFA', on: 'On', off: 'Not set up', active: 'Active', revoked: 'Revoked', changeRole: 'Change role',

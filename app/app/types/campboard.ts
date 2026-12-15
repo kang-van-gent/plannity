@@ -239,6 +239,19 @@ export interface MarketCampaign {
   publishedAt: ISODateTime
   isOwnBrand: boolean
   myApplication: { id: string; status: ApplicationStatus } | null
+  /** What a creator may read about the brand before applying (listing detail only; null on board cards). */
+  brand?: BrandPublic | null
+}
+
+/** Public brand facts: profile fields the brand wrote for the public + its CampBoard track record. */
+export interface BrandPublic {
+  industry: string | null
+  description: string | null
+  products: string | null
+  platforms: string[]
+  memberSince: ISODateTime | null
+  campaignsPosted: number
+  collaborationsCompleted: number
 }
 
 export interface BoardQuery {
@@ -631,3 +644,24 @@ export interface CampboardApi {
   /** Demo only: acts as the other party (or staff review) for one step. */
   simulate?(target: DemoTarget): Promise<{ did: string }>
 }
+
+// ---- private creator documents (shared only through an approved request) ----------------
+export const CREATOR_DOC_KINDS = ['ID_CARD', 'PASSPORT', 'BANK_BOOK', 'TAX_DOC', 'COMPANY_DOC', 'OTHER'] as const
+export type CreatorDocKind = typeof CREATOR_DOC_KINDS[number]
+export type DocRequestStatus = 'PENDING' | 'APPROVED' | 'EXPIRED' | 'DECLINED' | 'CANCELLED' | 'REVOKED'
+export interface CreatorDoc { id: string; kind: CreatorDocKind; label: string | null; filename: string; mime: string; bytes: number; createdAt: string }
+export interface DocDownload { documentId: string; filename: string | null; by: string | null; at: string }
+export interface ReceivedDocRequest {
+  id: string; status: DocRequestStatus; kinds: CreatorDocKind[]; note: string | null
+  brand: { name: string; color: string; logoUrl: string | null }; campaign: { id: string; title: string }; requestedBy: string | null
+  documentIds: string[]; createdAt: string; decidedAt: string | null; accessExpiresAt: string | null; downloads: DocDownload[]
+}
+export interface MyDocs {
+  documents: CreatorDoc[]; requests: ReceivedDocRequest[]
+  policy: { maxFileMb: number; documentAccessDays: number; maxDocuments: number }; kinds: CreatorDocKind[]
+}
+export interface ApplicantDocs {
+  applicationId: string; applicationStatus: string; creatorName: string; requestable: boolean; availableKinds: CreatorDocKind[]
+  request: { id: string; status: DocRequestStatus; kinds: CreatorDocKind[]; note: string | null; createdAt: string; decidedAt: string | null; accessExpiresAt: string | null; files: CreatorDoc[] } | null
+}
+export interface CampaignDocs { items: ApplicantDocs[]; canRequest: boolean; documentAccessDays: number; kinds: CreatorDocKind[] }

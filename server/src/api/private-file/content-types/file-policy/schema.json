@@ -1,0 +1,18 @@
+{
+  "kind": "singleType",
+  "collectionName": "file_policies",
+  "info": {
+    "singularName": "file-policy",
+    "pluralName": "file-policies",
+    "displayName": "Files: chat attachment and private document policy",
+    "description": "How long chat files stay available, how long approved creator documents stay downloadable, and the size limit. Managed in the staff console at /admin/files (validated and audited); do not edit here."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "chatAttachmentDays": { "type": "integer", "required": true, "default": 7, "min": 1, "max": 90 },
+    "documentAccessDays": { "type": "integer", "required": true, "default": 7, "min": 1, "max": 90 },
+    "maxFileMb": { "type": "integer", "required": true, "default": 10, "min": 1, "max": 25 },
+    "version": { "type": "integer", "default": 1, "required": true }
+  }
+}

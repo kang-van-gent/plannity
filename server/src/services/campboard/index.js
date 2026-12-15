@@ -197,9 +197,30 @@ module.exports = ({ strapi }) => {
       version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt,
     };
   }
-  async function marketView(c, user, profile) {
+  /**
+   * What a creator may read about the brand before applying: its public profile fields only
+   * (industry, description, products, platforms) and its track record on CampBoard.
+   * Never the strategy fields (audience, competitors, pain points, guidelines, forbidden words…).
+   */
+  async function brandPublic(brandDocId) {
+    if (!brandDocId) return null;
+    const b = await docs(BRAND).findOne({ documentId: brandDocId, fields: ['profile', 'createdAt'] });
+    if (!b) return null;
+    const p = b.profile && typeof b.profile === 'object' ? b.profile : {};
+    const txt = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+    const [posted, completed] = await Promise.all([
+      docs(CAMPAIGN).count({ filters: { brand: { documentId: brandDocId }, lifecycle: { $ne: 'DRAFT' } } }),
+      docs(ASG).count({ filters: { brand: { documentId: brandDocId }, completedAt: { $notNull: true } } }),
+    ]);
+    return {
+      industry: txt(p.industry, 80), description: txt(p.description, 1200), products: txt(p.products, 600),
+      platforms: arr(p.platforms).filter((x) => typeof x === 'string').slice(0, 6), memberSince: b.createdAt ?? null,
+      campaignsPosted: posted, collaborationsCompleted: completed,
+    };
+  }
+  async function marketView(c, user, profile, { withBrand = false } = {}) {
     const br = briefOf(c);
-    const [cap, role] = await Promise.all([capacity(c.documentId), roleIn(user, c.brand?.documentId)]);
+    const [cap, role, brand] = await Promise.all([capacity(c.documentId), roleIn(user, c.brand?.documentId), withBrand ? brandPublic(c.brand?.documentId) : null]);
     const app = profile ? await docs(APP).findFirst({ filters: { appKey: `${c.documentId}:${profile.documentId}` }, fields: ['documentId', 'status'] }) : null;
     return {
       id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: c.brand?.campboardVerification === 'VERIFIED',
@@ -208,7 +229,7 @@ module.exports = ({ strapi }) => {
       giftDescription: br.giftDescription, shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: br.rights, disclosure: br.disclosure,
       permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote, dates: br.dates, slotLimit: c.slotLimit,
       slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed), briefRevision: c.briefRevision, publishedAt: c.listedAt ?? c.createdAt,
-      isOwnBrand: !!role, myApplication: app ? { id: app.documentId, status: app.status } : null,
+      isOwnBrand: !!role, myApplication: app ? { id: app.documentId, status: app.status } : null, brand,
     };
   }
 
@@ -684,7 +705,7 @@ module.exports = ({ strapi }) => {
       const profile = await profileOf(user.id);
       const involved = profile && (await docs(APP).findFirst({ filters: { appKey: `${c.documentId}:${profile.documentId}` }, fields: ['id'] }));
       if (!isListedRow(c) && !involved && !(await roleIn(user, c.brand.documentId))) notFound('This campaign is not open');
-      return marketView(c, user, profile);
+      return marketView(c, user, profile, { withBrand: true });
     },
     async eligibility(user, id) {
       await sweep();

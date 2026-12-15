@@ -38,6 +38,9 @@ function createLookups(strapi) {
   return {
     /** Chat owns who may read a room; it answers with readers (minus sender, muted, already-read). */
     chatAlert: (conversationId, messageId) => require('../chat/service').createChat(strapi).alertRecipients(conversationId, messageId),
+    /** Private-document requests own their names; the event carries ids only. */
+    docRequest: (requestId) => require('../private-files/documents').createDocuments(strapi).noticeContext(requestId),
+    tiktokAccess: (requestId) => require('../services/social/tiktok-access').createTiktokAccess(strapi).noticeContext(requestId),
     async members(brandId) {
       if (!brandId) return [];
       const rows = await docs(UID.MEMBERSHIP).findMany({ filters: { brand: { documentId: brandId }, status: 'active' }, fields: ['role'], populate: { user: { fields: ['id', 'blocked'] } }, limit: 500 });
@@ -308,6 +311,41 @@ RULES['chat.message.created'] = async (e, L) => {
     params: { campaign: r.campaignTitle, brand: r.brandName, creator: r.creatorName },
     resource: { type: 'conversation', id: String(r.conv.id) }, brandId: r.conv.brand_id,
     groupKey: `chat:${r.conv.id}`, semanticKey: `chat:${r.conv.id}:after:${x.lastReadSeq}`,
+  }));
+};
+
+/** A brand team asked a creator for private documents (one notice per creator). */
+RULES['creator.documents.requested'] = async (e, L) => {
+  const r = await L.docRequest(e.data.requestId);
+  if (!r || r.status !== 'PENDING') return [];
+  return [{
+    userId: String(r.request.creator_user_id), category: 'CAMPBOARD', templateKey: 'files.docs_requested', params: { brand: r.brandName, campaign: r.campaignTitle },
+    resource: { type: 'document_request', id: String(r.request.id) }, priority: 'HIGH', semanticKey: `docreq:${r.request.id}:requested`,
+  }];
+};
+/** The creator answered (or revoked): tell the person who asked. */
+RULES['creator.documents.decided'] = async (e, L) => {
+  const r = await L.docRequest(e.data.requestId);
+  const key = { APPROVED: 'files.docs_approved', DECLINED: 'files.docs_declined', REVOKED: 'files.docs_revoked' }[e.data.status];
+  if (!r || !key) return [];
+  return [{
+    userId: String(r.request.requested_by), category: 'CAMPBOARD', templateKey: key, params: { creator: r.creatorName, campaign: r.campaignTitle },
+    resource: { type: 'document_request', id: String(r.request.id) }, brandId: r.request.brand_id, groupKey: `docreq:${r.request.campaign_id}`,
+    semanticKey: `docreq:${r.request.id}:${e.data.status}:${e.aggregateVersion ?? e.id}`,
+  }];
+};
+
+// TikTok sandbox: staff added (or rejected / removed) the brand's TikTok account. Whoever asked,
+// plus the brand's owners/admins (they are the ones who can connect).
+RULES['social.tiktok_access.decided'] = async (e, L) => {
+  const r = await L.tiktokAccess(e.data.requestId);
+  const key = { ADDED: 'social.tiktok_access_added', REJECTED: 'social.tiktok_access_rejected', REMOVED: 'social.tiktok_access_removed' }[e.data.status];
+  if (!r || !key) return [];
+  const admins = (await L.members(r.request.brand_id)).filter((m) => m.role === 'owner' || m.role === 'admin').map((m) => m.userId);
+  return each([s(r.request.requested_by), ...admins], (userId) => ({
+    userId, category: 'ACCOUNT', templateKey: key, params: { brand: r.brandName, username: r.request.tiktok_username },
+    resource: { type: 'channels', id: r.request.brand_id }, brandId: r.request.brand_id, priority: e.data.status === 'ADDED' ? 'HIGH' : undefined,
+    semanticKey: `tiktok-access:${r.request.id}:${e.data.status}:${userId}`,
   }));
 };
 
