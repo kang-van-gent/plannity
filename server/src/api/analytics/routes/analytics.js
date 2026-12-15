@@ -4,7 +4,7 @@
 // src/index.js, so a signed-in browser is identified by its JWT and a visitor is anonymous.
 module.exports = {
   routes: [
-    { method: 'POST', path: '/analytics/events', handler: 'analytics.ingest' },
+    { method: 'POST', path: '/journey/batch', handler: 'analytics.ingest' },
     { method: 'GET', path: '/analytics/status', handler: 'analytics.status', config: { auth: false } },
   ],
 };

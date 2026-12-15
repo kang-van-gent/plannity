@@ -54,7 +54,7 @@ async function load() {
     const extra: Record<string, string> = {}
     if (tab.value === 'funnels') Object.assign(extra, { preset: preset.value, window: String(windowDays.value) })
     if (tab.value === 'retention' && activatedOnly.value) extra.activatedOnly = 'true'
-    data.value = await admin.call<Any>(`analytics/${tab.value}${qs(extra)}`)
+    data.value = await admin.call<Any>(`insights/${tab.value}${qs(extra)}`)
   } catch (e) { error.value = isApiError(e) ? e : toApiError(e); data.value = null } finally { loading.value = false }
 }
 watch([tab, query, preset, windowDays, activatedOnly], () => { data.value = null; void load() })
@@ -115,7 +115,7 @@ async function loadLive(background = false) {
   if (liveFilter.event) extra.event = liveFilter.event
   if (liveFilter.failures) extra.failures = 'true'
   if (liveFilter.meaningful) extra.meaningful = 'true'
-  live.value = await admin.call<Any>(`analytics/events${qs(extra)}`, { background })
+  live.value = await admin.call<Any>(`insights/activity${qs(extra)}`, { background })
 }
 watch(liveFilter, () => { if (tab.value === 'live') void load() })
 watch([tab, paused], () => {
@@ -133,7 +133,7 @@ async function loadUsers(cursor?: string) {
   const extra: Record<string, string> = {}
   if (refSearch.value.trim()) extra.ref = refSearch.value.trim()
   if (cursor) extra.cursor = cursor
-  const r = await admin.call<Any>(`analytics/users${qs(extra)}`)
+  const r = await admin.call<Any>(`insights/users${qs(extra)}`)
   users.value = cursor && users.value ? { ...r, items: [...users.value.items, ...r.items] } : r
 }
 async function moreUsers() { loadingMore.value = true; try { await loadUsers(users.value?.next_cursor) } catch (e) { admin.explain(e) } finally { loadingMore.value = false } }
@@ -144,7 +144,7 @@ async function openTimeline(ref: string | null, cursor?: string) {
   if (!ref || !canDetail.value || !ref.startsWith('u_')) return
   timelineRef.value = ref
   try {
-    const r = await admin.call<Any>(`analytics/users/${ref}/timeline?tz=${encodeURIComponent(f.tz)}${cursor ? `&cursor=${cursor}` : ''}`)
+    const r = await admin.call<Any>(`insights/users/${ref}/timeline?tz=${encodeURIComponent(f.tz)}${cursor ? `&cursor=${cursor}` : ''}`)
     timeline.value = cursor && timeline.value ? { ...r, items: [...timeline.value.items, ...r.items] } : r
   } catch (e) { admin.explain(e); timelineRef.value = null }
 }
@@ -159,7 +159,7 @@ async function exportCsv() {
   exporting.value = true
   try {
     const filters = { ...query.value, ...(kind === 'funnel' ? { preset: preset.value, window: String(windowDays.value) } : {}) }
-    const r = await admin.call<{ filename: string; csv: string }>('analytics/exports', { method: 'POST', body: { kind, filters } })
+    const r = await admin.call<{ filename: string; csv: string }>('insights/exports', { method: 'POST', body: { kind, filters } })
     const url = URL.createObjectURL(new Blob([`﻿${r.csv}`], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url; a.download = r.filename; a.click()

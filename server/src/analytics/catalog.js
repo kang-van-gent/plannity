@@ -3,7 +3,7 @@
 /**
  * Product analytics event catalog v1 (spec §4.3). The ONLY events and properties accepted.
  *
- *  - source 'client': intent / navigation, sent by the browser (POST /api/analytics/events).
+ *  - source 'client': intent / navigation, sent by the browser (POST /api/journey/batch).
  *  - source 'server': authoritative outcomes, written after commit (outbox consumer or auth hook).
  *    The ingestion endpoint refuses server names, so a browser can never claim an outcome.
  *  - `meaningful`: counts toward meaningful-active users (ACTIVE_DEFINITION_VERSION). Passive

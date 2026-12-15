@@ -1,7 +1,7 @@
 /**
  * First-party product telemetry (plannity-super-admin-analytics-announcements-spec.md §4).
  *
- * Sends allowlisted intent/navigation events to /api/bff/analytics/events in small batches.
+ * Sends allowlisted intent/navigation events to /api/bff/journey/batch in small batches.
  * Never sends text people typed, URLs with query strings, emails, ids of other users or
  * anything from a form field. Outcomes (content created, post published…) are recorded by the
  * server, never here.
@@ -106,7 +106,7 @@ async function flush(keepalive = false) {
       sessionId: s.id, anonymousId: anonymousId(),
       events: batch.map(({ low: _l, tries: _t, brand_id, entity_id, ...e }) => ({ ...e, ...(brand_id ? { brand_id } : {}), ...(entity_id ? { entity_id } : {}) })),
     })
-    const res = await fetch('/api/bff/analytics/events', { method: 'POST', body, keepalive, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'plannity' } })
+    const res = await fetch('/api/bff/journey/batch', { method: 'POST', body, keepalive, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'plannity' } })
     if (res.status === 202) {
       const r = await res.json().catch(() => null) as { data?: { enabled?: boolean } } | null
       if (r?.data?.enabled === false) stop()

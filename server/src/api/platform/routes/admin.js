@@ -52,17 +52,17 @@ module.exports = {
     // Income dashboard (real payment orders)
     r('GET', '/income', 'incomeSummary'),
     r('POST', '/income/exports', 'incomeExport'),
-    // Product analytics (spec §7: /api/super-admin/analytics/* → /api/admin/analytics/* here)
-    r('GET', '/analytics/overview', 'analyticsOverview'),
-    r('GET', '/analytics/events', 'analyticsEvents'),
-    r('GET', '/analytics/users', 'analyticsUsers'),
-    r('GET', '/analytics/users/:ref/timeline', 'analyticsTimeline'),
-    r('GET', '/analytics/funnels', 'analyticsFunnels'),
-    r('GET', '/analytics/retention', 'analyticsRetention'),
-    r('GET', '/analytics/features', 'analyticsFeatures'),
-    r('GET', '/analytics/campboard', 'analyticsCampboard'),
-    r('GET', '/analytics/health', 'analyticsHealth'),
-    r('POST', '/analytics/exports', 'analyticsExport'),
+    // Product analytics (spec §7: /api/super-admin/analytics/* → /api/admin/insights/* here; 'insights'/'activity' because ad blockers drop URLs with /analytics/ and /events)
+    r('GET', '/insights/overview', 'analyticsOverview'),
+    r('GET', '/insights/activity', 'analyticsEvents'),
+    r('GET', '/insights/users', 'analyticsUsers'),
+    r('GET', '/insights/users/:ref/timeline', 'analyticsTimeline'),
+    r('GET', '/insights/funnels', 'analyticsFunnels'),
+    r('GET', '/insights/retention', 'analyticsRetention'),
+    r('GET', '/insights/features', 'analyticsFeatures'),
+    r('GET', '/insights/campboard', 'analyticsCampboard'),
+    r('GET', '/insights/health', 'analyticsHealth'),
+    r('POST', '/insights/exports', 'analyticsExport'),
 
     // Announcements (spec §7)
     r('GET', '/announcements', 'listAnnouncements'),
