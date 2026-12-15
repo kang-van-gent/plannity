@@ -17,7 +17,11 @@ export interface StaffMe {
   permissions: string[]
   mfa: { enrolled: boolean; recoveryCodesLeft: number }
   unlocked: boolean
+  /** Locks after this unless the person keeps using the console (sliding idle window). */
   sessionExpiresAt: string | null
+  /** Hard limit since the MFA unlock: the authenticator code is needed again after this. */
+  sessionLimitAt?: string | null
+  idleMinutes?: number
   steppedUp: boolean
   /** Local-only PLATFORM_ADMIN_DEV_BYPASS: no staff row / MFA needed. Never true in production. */
   devBypass?: boolean

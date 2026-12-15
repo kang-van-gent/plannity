@@ -545,7 +545,7 @@ const th = {
       UPLOADS_DISABLED: 'ปิดการอัปโหลดอยู่', GLOBAL_STORAGE_LIMIT: 'หยุดรับอัปโหลดชั่วคราว', UPLOADS_PAUSED: 'หยุดรับอัปโหลดชั่วคราว', FOLDER_NOT_EMPTY: 'โฟลเดอร์ยังมีไฟล์', STORAGE_UNAVAILABLE: 'พื้นที่จัดเก็บใช้งานไม่ได้', PROCESSING_FAILED: 'ตรวจสอบไฟล์ไม่สำเร็จ', SIZE_MISMATCH: 'อัปโหลดไม่ครบ',
       INVALID_EXTERNAL_URL: 'ใช้ลิงก์นี้ไม่ได้', SOURCE_NOT_SUPPORTED: 'ไม่รองรับลิงก์นี้', EXTERNAL_LINKS_DISABLED: 'ปิดการเพิ่มลิงก์อยู่', MEDIA_IN_USE: 'ใช้อยู่ในโพสต์', EXTERNAL_AUTO_PUBLISH_UNSUPPORTED: 'ต้องโพสต์เอง',
     },
-    generic: 'เกิดข้อผิดพลาด', loadFailed: 'โหลดข้อมูลไม่สำเร็จ', notFound: 'ไม่พบข้อมูลนี้ หรือคุณไม่มีสิทธิ์เข้าถึง',
+    generic: 'เกิดข้อผิดพลาด', networkHint: 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ — ตรวจการเชื่อมต่อ หรือรอสักครู่แล้วลองอีกครั้ง', serverDownHint: 'เซิร์ฟเวอร์ข้อมูลไม่ตอบสนองชั่วคราว ลองอีกครั้งในอีกสักครู่', loadFailed: 'โหลดข้อมูลไม่สำเร็จ', notFound: 'ไม่พบข้อมูลนี้ หรือคุณไม่มีสิทธิ์เข้าถึง',
     insufficientCredits: 'เครดิตไม่พอ', insufficientCreditsHint: 'เติมเครดิตก่อน แล้วลองอีกครั้ง — ยังไม่มีการหักเครดิต',
     versionConflict: 'ข้อมูลถูกแก้ไขจากที่อื่น', versionConflictHint: 'โหลดเวอร์ชันล่าสุดก่อนบันทึกอีกครั้ง',
     rateLimited: 'ทำรายการบ่อยเกินไป', invalidInput: 'ข้อมูลยังไม่ครบหรือไม่ถูกต้อง', invalidInputHint: 'ตรวจสอบช่องที่ไฮไลต์ไว้',

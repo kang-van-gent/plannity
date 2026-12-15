@@ -26,7 +26,7 @@ const badges = ref<Record<string, number>>({})
 let badgeTimer: ReturnType<typeof setInterval> | undefined
 async function loadBadges() {
   if (!showNav.value || admin.isMock.value || document.visibilityState !== 'visible') return
-  try { badges.value = await admin.call<Record<string, number>>('badges') } catch { /* keep the last counts */ }
+  try { badges.value = await admin.call<Record<string, number>>('badges', { background: true }) } catch { /* keep the last counts */ }
 }
 watch(showNav, (on) => { if (on) loadBadges() })
 watch(() => route.fullPath, () => loadBadges())

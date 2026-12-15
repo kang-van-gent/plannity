@@ -11,7 +11,7 @@ const { t } = useLocale()
     <ResultIcon type="error" :size="compact ? 44 : 64" />
     <div>
       <p class="font-display text-lg font-bold">{{ error?.code === 'NOT_FOUND' ? t('errors.notFound') : t('errors.loadFailed') }}</p>
-      <p class="mt-1 text-sm text-muted">{{ error?.message }}<span v-if="error?.requestId" class="ml-1 opacity-70">· {{ t('errors.requestId') }} {{ error.requestId }}</span></p>
+      <p class="mt-1 text-sm text-muted">{{ error?.code === 'NETWORK' ? t('errors.networkHint') : error?.code === 'PROVIDER_UNAVAILABLE' ? t('errors.serverDownHint') : error?.message }}<span v-if="error?.requestId" class="ml-1 opacity-70">· {{ t('errors.requestId') }} {{ error.requestId }}</span></p>
     </div>
     <button type="button" class="btn-secondary" @click="emit('retry')"><RefreshCw class="size-4" />{{ t('common.retry') }}</button>
   </div>

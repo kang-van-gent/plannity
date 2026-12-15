@@ -34,7 +34,17 @@ export function toApiError(e: unknown): ApiError {
   // { error: true, data: { error: {...} } }.
   const top = err.data?.error
   const body = top && typeof top === 'object' ? top : (typeof err.data?.data?.error === 'object' ? err.data.data.error : undefined)
-  if (!status) return new ApiError(0, 'NETWORK', 'Network error — check your connection')
+  if (!status) {
+    // A bug in page code (TypeError…) is not a connection problem: say so, and keep the real error for the console.
+    const name = (e as { name?: string } | null)?.name
+    if (e instanceof Error && name !== 'FetchError' && name !== 'AbortError' && !('request' in e) && !/failed to fetch|networkerror|load failed|network request/i.test(e.message)) {
+      if (import.meta.client) console.error(e)
+      return new ApiError(0, 'CLIENT_ERROR', e.message || 'Something went wrong on this page', {}, '')
+    }
+    // No response at all: offline, the request was cut off (page reload), or the app server is restarting.
+    // No reference code: nothing on a server logged it.
+    return new ApiError(0, 'NETWORK', 'Network error — check your connection', {}, '')
+  }
   const fieldErrors: Record<string, string> = { ...(body?.fieldErrors ?? {}) }
   for (const fe of body?.details?.errors ?? []) if (fe.path?.length) fieldErrors[fe.path.join('.')] = fe.message ?? 'invalid'
   return new ApiError(status, body?.code ?? CODE_BY_STATUS[status] ?? 'UNKNOWN', body?.message ?? err.message ?? 'Request failed', fieldErrors, body?.requestId)
