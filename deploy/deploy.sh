@@ -65,7 +65,17 @@ restart_pair() {
 echo "==> Strapi (server/)"
 cd "$APP_DIR/server"
 npm ci --no-audit --no-fund
+# The admin build replaces build/ and deletes the previous build's files, so an admin tab
+# opened before this deploy fails with "Failed to fetch dynamically imported module".
+# Keep the previous build's files (from the last 7 days) next to the new ones; their names
+# carry content hashes, so they never clash with the new files.
+prev_admin="$(mktemp -d)"
+[ -d build ] && cp -a build/. "$prev_admin"/
 NODE_ENV=production NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2048}" npm run build
+if [ -d build ]; then
+  (cd "$prev_admin" && find . -type f -mtime -7 ! -name index.html -print0 | xargs -0 -r cp -an --parents -t "$APP_DIR/server/build")
+fi
+rm -rf "$prev_admin"
 restart_pair "$API_PM2" plannity-api-replica http://127.0.0.1:1350/_health
 
 echo "==> Nuxt (app/)"
