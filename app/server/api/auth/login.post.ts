@@ -12,6 +12,11 @@ export default defineEventHandler(async (event) => {
     setJwtCookie(event, res.jwt, res.refreshToken)
     return { user: toAppUser(res.user), token: '1' }
   } catch (e) {
+    // Signed up by email but never clicked the link: say so (the page offers to resend it).
+    const msg = (e as { data?: { error?: { message?: string } } }).data?.error?.message ?? ''
+    if (/email is not confirmed/i.test(msg)) {
+      throw createError({ statusCode: 403, data: { error: { code: 'EMAIL_NOT_CONFIRMED', message: 'Confirm your email first' } } })
+    }
     rethrow(e)
   }
 })

@@ -19,6 +19,8 @@ export interface DataSource {
     /** Verifies email and grants trial credits exactly once (idempotent). */
     verifyEmail(): Promise<{ granted: number; user: User }>
     forgot(email: string): Promise<void>
+    /** Sends the sign-up confirmation link again (never reveals whether the account exists). */
+    resendConfirmation(email: string): Promise<void>
     /** Sets a new password with the code from the reset email, and signs in. */
     resetPassword(code: string, password: string): Promise<Session>
     logout(): Promise<void>
@@ -305,6 +307,8 @@ export type ApiErrorCode =
   | 'LAST_SUPER_ADMIN' | 'TRANSFER_ALREADY_USED' | 'AMOUNT_MISMATCH' | 'NOT_CONFIGURED'
   // TikTok sandbox access
   | 'TIKTOK_ACCESS_REQUIRED' | 'ALREADY_REQUESTED' | 'NOT_NEEDED'
+  // Sign-up email confirmation
+  | 'EMAIL_NOT_CONFIRMED' | 'CONFIRMATION_EMAIL_FAILED'
   // Workroom chat (04-realtime-chat.md)
   | 'CHAT_READ_ONLY' | 'CHAT_RESTRICTED' | 'MESSAGE_TOO_LONG' | 'IDEMPOTENCY_CONFLICT' | 'ACCOUNT_SUSPENDED'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Eye, EyeOff, Gift, MailCheck, Store, UserPlus, UserRound } from '@lucide/vue'
+import { ChevronRight, Eye, EyeOff, Gift, MailCheck, RefreshCw, Store, UserPlus, UserRound } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
@@ -7,6 +7,7 @@ const { t } = useLocale()
 useSeoMeta({ title: () => t('auth.registerTitle') })
 const session = useSession()
 const notify = useNotify()
+const api = useApi()
 const isMock = useIsMock()
 const config = useRuntimeConfig()
 
@@ -75,15 +76,55 @@ async function submit() {
   try {
     await session.register({ ...form, ...(showReferral.value && referral.code.trim() ? { referralCode: referral.code.trim(), referralSource: referral.source } : {}) })
     refCookie.value = null
+    // Email confirmation switched off in Strapi: the account is confirmed and signed in
+    // already, and no email is sent. Grant the trial and go straight in.
+    if (!isMock && session.isLoggedIn.value) { await verify(); return }
     pending.remember(next.value) // survives the confirmation-email round trip (login.vue)
     step.value = 'verify'
+    startCooldown()
     notify.info(t('auth.checkInbox'), t('auth.checkInboxBody', { email: form.email }))
   } catch (e) {
+    if (isApiError(e) && e.code === 'CONFIRMATION_EMAIL_FAILED') {
+      // The account exists; only the email failed. Let them resend instead of signing up again.
+      refCookie.value = null
+      pending.remember(next.value)
+      step.value = 'verify'
+      notify.warning(t('auth.sendFailed'), t('auth.sendFailedBody'))
+      return
+    }
     if (isApiError(e) && e.fieldErrors) for (const [k, v] of Object.entries(e.fieldErrors)) errors[k] = t(`validation.${v}`)
     notify.fromError(e)
   } finally {
     loading.value = false
   }
+}
+
+// Resend the confirmation link (Strapi rate-limits this too).
+const cooldown = ref(0)
+const resending = ref(false)
+let timer: ReturnType<typeof setInterval> | null = null
+function startCooldown(s = 60) {
+  cooldown.value = s
+  if (timer) clearInterval(timer)
+  timer = setInterval(() => { if (--cooldown.value <= 0 && timer) { clearInterval(timer); timer = null } }, 1000)
+}
+onBeforeUnmount(() => { if (timer) clearInterval(timer) })
+async function resend() {
+  if (cooldown.value > 0 || resending.value) return
+  resending.value = true
+  try {
+    await api.auth.resendConfirmation(form.email)
+    startCooldown()
+    notify.success(t('auth.resent'), t('auth.resentBody', { email: form.email }))
+  } catch (e) {
+    notify.fromError(e)
+  } finally {
+    resending.value = false
+  }
+}
+function restart() {
+  step.value = 'form'
+  form.password = ''
 }
 
 async function verify() {
@@ -182,6 +223,16 @@ async function verify() {
       </div>
       <h1 v-anim="1" class="mt-6 font-display text-3xl font-bold">{{ t('auth.verifyTitle') }}</h1>
       <p v-anim="2" class="mt-2 text-muted">{{ t('auth.checkInboxBody', { email: form.email }) }}</p>
+      <div v-if="!isMock" v-anim="3" class="mt-6 rounded-3xl border border-line bg-surface p-5 text-left">
+        <p class="text-sm text-muted">{{ t('auth.verifyNoMail') }}</p>
+        <button type="button" class="btn-secondary mt-4 w-full" :disabled="cooldown > 0 || resending" @click="resend">
+          <RefreshCw class="size-4" :class="resending && 'animate-spin'" />{{ cooldown > 0 ? t('auth.resendIn', { s: cooldown }) : t('auth.resend') }}
+        </button>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <button type="button" class="font-semibold text-brand-600 underline-offset-4 hover:underline dark:text-brand-300" @click="restart">{{ t('auth.wrongEmail') }}</button>
+          <NuxtLink to="/login" class="font-semibold text-brand-600 underline-offset-4 hover:underline dark:text-brand-300">{{ t('auth.backToLogin') }}</NuxtLink>
+        </div>
+      </div>
       <div v-if="isMock" v-anim="3" class="mt-6 rounded-3xl border border-dashed border-sun bg-sun/10 p-5 text-left">
         <p class="text-sm font-semibold text-amber-700 dark:text-sun">{{ t('common.mockBadge') }}</p>
         <p class="mt-1 text-sm text-muted">{{ t('auth.mockVerifyHint') }}</p>
