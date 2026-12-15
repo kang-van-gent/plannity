@@ -289,7 +289,28 @@ function createRewards(strapi) {
     return due.length;
   }
 
-  return { factsOf, listEvents, claim, issueGrant, myGrants, redeem, autoClaim, expireGrants, grantView, versionOf, claimWindowOpen };
+  /**
+   * Menu badge (GET /rewards/me/summary): what's waiting for this person right now.
+   *  - claimable: event cards they can get now (automatic ones are added when they open Rewards)
+   *  - unused:    coupons / trials they hold and haven't used yet (still within their redeem window)
+   *  - live:      "<eventId>:<version>" of running events shown to them, so the app can mark
+   *               ones they haven't opened yet (seen state lives in the browser)
+   */
+  async function summary(user, at = Date.now()) {
+    if (!enabled()) return { claimable: 0, unused: 0, live: [] };
+    const cards = await listEvents(user, at);
+    const unused = await docs(UID.GRANT).count({ filters: {
+      beneficiaryId: String(user.id), status: 'AVAILABLE', kind: { $in: ['COUPON', 'SUBSCRIPTION_TRIAL'] },
+      $or: [{ redeemBy: { $null: true } }, { redeemBy: { $gt: new Date(at).toISOString() } }],
+    } });
+    return {
+      claimable: cards.filter((c) => c.status === 'AVAILABLE').length,
+      unused,
+      live: cards.filter((c) => c.phase === 'ACTIVE' && c.status !== 'ENDED').map((c) => `${c.id}:${c.version}`),
+    };
+  }
+
+  return { factsOf, listEvents, summary, claim, issueGrant, myGrants, redeem, autoClaim, expireGrants, grantView, versionOf, claimWindowOpen };
 }
 
 const MESSAGES = {

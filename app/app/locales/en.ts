@@ -523,7 +523,7 @@ const en: Messages = {
     sections: { workspace: 'Workspace', content: 'Content', campboard: 'CampBoard', account: 'Account' },
     comingSoon: 'Soon', lockedTitle: 'Coming soon', lockedBody: 'We’re still building this feature. It will unlock in a future update.',
     collapse: 'Collapse sidebar', expand: 'Expand sidebar',
-    unreadN: '{n} unread', hasUnread: 'unread updates', more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',
+    rewardsWaitingN: '{n} waiting for you', newBadge: 'New', newEvent: 'new event', unreadN: '{n} unread', hasUnread: 'unread updates', more: 'More', tabHome: 'Home', tabLibrary: 'Library', tabCreate: 'Create', theme: 'Theme',
     main: 'Main menu', menu: 'Menu', howItWorks: 'How it works', features: 'Features', pricing: 'Pricing', faq: 'FAQ', blog: 'Blog', login: 'Log in',
     tryFree: 'Try free', openApp: 'Open app', dashboard: 'Dashboard', brands: 'Brands', media: 'Media library', generate: 'Generate with AI',
     library: 'Content library', calendar: 'Calendar', promote: 'Promote', credits: 'Credits', plan: 'Plan & billing', myTasks: 'My Tasks', settings: 'Settings', profile: 'Profile',

@@ -17,6 +17,7 @@
     "status": { "type": "enumeration", "enum": ["PENDING", "ADDED", "REJECTED", "CANCELLED", "REMOVED"], "default": "PENDING", "required": true },
     "staffNote": { "type": "text" },
     "decidedAt": { "type": "datetime" },
+    "staffNotifiedAt": { "type": "datetime" },
     "decidedBy": { "type": "integer" },
     "version": { "type": "integer", "default": 1, "required": true }
   }

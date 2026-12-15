@@ -11,6 +11,7 @@ const myTasks = useMyTasks()
 const cb = useCampboard()
 const ntf = useNotifications()
 const chat = useChat()
+const rewardsBadge = useRewardsBadge()
 onMounted(() => { myTasks.load(); cb.load() })
 const items = computed(() => ([
   { to: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, exact: true, section: 'workspace' },
@@ -34,11 +35,12 @@ const items = computed(() => ([
     ] : []),
   ] : []),
   // Rewards Center: hidden entirely while its flag is off (App settings → rewardsEnabled).
-  ...(features.rewards ? [{ to: '/app/rewards', label: t('rw.title'), icon: Gift, section: 'account' }] : []),
+  // Badge: rewards to get or unused coupons/trials; otherwise "New" while a running event is unopened.
+  ...(features.rewards ? [{ to: '/app/rewards', label: t('rw.title'), icon: Gift, section: 'account', badge: rewardsBadge.count.value, fresh: rewardsBadge.fresh.value, badgeLabel: t('nav.rewardsWaitingN', { n: rewardsBadge.count.value }) }] : []),
   { to: '/app/plan', label: t('nav.plan'), icon: Gem, section: 'account' },
   { to: '/app/credits', label: t('nav.credits'), icon: Coins, section: 'account' },
   { to: '/app/settings', label: t('nav.settings'), icon: Settings, section: 'account' },
-] as { to: string; label: string; icon: unknown; exact?: boolean; also?: string; section: string; badge?: number; capped?: boolean }[]).map((i) => ({ ...i, locked: isLockedPath(i.to, features) })))
+] as { to: string; label: string; icon: unknown; exact?: boolean; also?: string; section: string; badge?: number; capped?: boolean; fresh?: boolean; badgeLabel?: string }[]).map((i) => ({ ...i, locked: isLockedPath(i.to, features) })))
 /** Items grouped under section labels, in menu order. */
 const sections = computed(() => {
   const out: { key: string; items: typeof items.value }[] = []
@@ -78,16 +80,17 @@ function isActive(i: { to: string; exact?: boolean; also?: string }) {
       <NuxtLink v-else :to="i.to" :aria-current="isActive(i) ? 'page' : undefined"
         class="group relative flex items-center gap-3 whitespace-nowrap rounded-2xl py-2.5 text-sm font-semibold transition"
         :class="[isActive(i) ? 'bg-brand-500 text-white shadow-pop' : 'text-muted hover:bg-surface-2 hover:text-fg', collapsed ? 'justify-center px-0' : 'px-3.5']"
-        v-tip="collapsed ? { text: i.badge ? `${i.label} · ${badgeText(i.badge, i.capped)}` : i.label, side: 'right' } : null" :aria-label="collapsed ? (i.badge ? `${i.label} (${t('nav.unreadN', { n: i.badge })})` : i.label) : undefined"
+        v-tip="collapsed ? { text: i.badge ? `${i.label} · ${badgeText(i.badge, i.capped)}` : i.fresh ? `${i.label} · ${t('nav.newBadge')}` : i.label, side: 'right' } : null" :aria-label="collapsed ? (i.badge ? `${i.label} (${i.badgeLabel ?? t('nav.unreadN', { n: i.badge })})` : i.fresh ? `${i.label} (${t('nav.newEvent')})` : i.label) : undefined"
         @click="emit('navigate')">
         <span class="relative shrink-0">
           <component :is="i.icon" class="size-[18px] transition-transform group-hover:scale-110 group-hover:-rotate-6" />
           <!-- Collapsed rail: a dot instead of the number -->
-          <span v-if="collapsed && i.badge" class="absolute -right-1 -top-1 size-2.5 rounded-full bg-pink ring-2" :class="isActive(i) ? 'ring-brand-500' : 'ring-surface'" aria-hidden="true" />
+          <span v-if="collapsed && (i.badge || i.fresh)" class="absolute -right-1 -top-1 size-2.5 rounded-full bg-pink ring-2" :class="isActive(i) ? 'ring-brand-500' : 'ring-surface'" aria-hidden="true" />
         </span>
         <template v-if="!collapsed">
           {{ i.label }}
-          <span v-if="i.badge" class="ml-auto rounded-full px-1.5 text-[0.6875rem] font-bold" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'" :aria-label="t('nav.unreadN', { n: i.badge })">{{ badgeText(i.badge, i.capped) }}</span>
+          <span v-if="i.badge" class="ml-auto rounded-full px-1.5 text-[0.6875rem] font-bold" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'" :aria-label="i.badgeLabel ?? t('nav.unreadN', { n: i.badge })">{{ badgeText(i.badge, i.capped) }}</span>
+          <span v-else-if="i.fresh" class="ml-auto rounded-full px-2 text-[0.625rem] font-bold uppercase tracking-wide" :class="isActive(i) ? 'bg-white/25' : 'bg-pink/15 text-pink'" :aria-label="t('nav.newEvent')">{{ t('nav.newBadge') }}</span>
           <span v-else-if="isActive(i)" class="ml-auto size-2 rounded-full bg-brand-500" aria-hidden="true" />
         </template>
       </NuxtLink>

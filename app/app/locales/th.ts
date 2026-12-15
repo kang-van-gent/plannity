@@ -522,7 +522,7 @@ const th = {
     sections: { workspace: 'พื้นที่ทำงาน', content: 'คอนเทนต์', campboard: 'CampBoard', account: 'บัญชี' },
     comingSoon: 'เร็วๆ นี้', lockedTitle: 'เร็วๆ นี้', lockedBody: 'ฟีเจอร์นี้กำลังพัฒนา จะเปิดให้ใช้ในอัปเดตถัดไป',
     collapse: 'ย่อแถบเมนู', expand: 'ขยายแถบเมนู',
-    unreadN: 'ยังไม่อ่าน {n}', hasUnread: 'มีรายการที่ยังไม่อ่าน', more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',
+    rewardsWaitingN: '{n} รายการรอรับ', newBadge: 'ใหม่', newEvent: 'มีกิจกรรมใหม่', unreadN: 'ยังไม่อ่าน {n}', hasUnread: 'มีรายการที่ยังไม่อ่าน', more: 'เพิ่มเติม', tabHome: 'หน้าหลัก', tabLibrary: 'คลัง', tabCreate: 'สร้าง', theme: 'ธีม',
     main: 'เมนูหลัก', menu: 'เมนู', howItWorks: 'วิธีใช้งาน', features: 'ฟีเจอร์', pricing: 'ราคา', faq: 'คำถามที่พบบ่อย', blog: 'บล็อก', login: 'เข้าสู่ระบบ',
     tryFree: 'ทดลองฟรี', openApp: 'เข้าสู่แอป', dashboard: 'แดชบอร์ด', brands: 'แบรนด์', media: 'คลังสื่อ', generate: 'สร้างด้วย AI',
     library: 'คลังคอนเทนต์', calendar: 'ปฏิทิน', promote: 'โปรโมต', credits: 'เครดิต', plan: 'แพ็กเกจ', myTasks: 'งานของฉัน', settings: 'ตั้งค่า', profile: 'โปรไฟล์',
