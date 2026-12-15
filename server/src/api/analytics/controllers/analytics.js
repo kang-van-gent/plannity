@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * POST /api/analytics/events — browser telemetry batches (spec §4.4). Open to signed-in users
+ * POST /api/journey/batch — browser telemetry batches (spec §4.4). Open to signed-in users
  * and anonymous visitors (public role); identity always comes from the session, never the body.
  * Answers 202 with counts only. While analytics is off it accepts nothing and says so, so the
  * client stops sending.
