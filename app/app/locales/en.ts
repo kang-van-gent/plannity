@@ -5,10 +5,12 @@ import rw from './rewards.en'
 import nt from './notifications.en'
 import ch from './chat.en'
 import mk from './marketing.en'
+import { news } from './insights.en'
 
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
   cb,
+  news,
   adm,
   rw,
   nt,

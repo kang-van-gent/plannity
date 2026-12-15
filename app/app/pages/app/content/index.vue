@@ -79,6 +79,7 @@ function openCreate() {
   createForm.value = emptyContentForm(scoped)
   createErrors.value = {}
   createOpen.value = true
+  useTelemetry().track('content_creation_started', { entry_point: 'library' }, { brandId: scoped?.id })
 }
 // Import a content plan (CSV / Excel) into a brand where the user may create.
 const importOpen = ref(false)

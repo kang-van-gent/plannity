@@ -10,6 +10,7 @@ useSeoMeta({ title: () => t('cb.board.title') })
 const api = useApi()
 const cb = useCampboard()
 onMounted(() => cb.load())
+onMounted(() => useTelemetry().track('campaign_list_viewed', { filter_type: 'board' }))
 
 const route = useRoute()
 const router = useRouter()

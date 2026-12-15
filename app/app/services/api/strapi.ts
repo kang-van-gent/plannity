@@ -9,6 +9,7 @@ import type { FeedbackTicket, Page } from '~/types/support'
 import { ApiError, isApiError, type ApiErrorCode, type DataSource } from './contract'
 import { createStrapiCampboard } from './campboard-strapi'
 import { sniffFile } from '~/utils/images'
+import { analyticsSessionHeader } from '~/composables/useTelemetry'
 
 type Row = Record<string, unknown> & { id?: number | string; documentId?: string }
 type Query = Record<string, string | number | boolean | undefined | null>
@@ -116,7 +117,7 @@ export function createStrapiSource(opts0: { mediaBaseUrl?: string } = {}): DataS
         method: opts.method ?? 'GET',
         body: opts.body as Record<string, unknown> | undefined,
         // Custom header + SameSite cookie = CSRF mitigation for cookie-authenticated mutations.
-        headers: { 'X-Requested-With': 'plannity', ...opts.headers },
+        headers: { 'X-Requested-With': 'plannity', ...analyticsSessionHeader(), ...opts.headers },
         responseType: opts.raw ? 'text' : 'json',
       })
     } catch (e) {

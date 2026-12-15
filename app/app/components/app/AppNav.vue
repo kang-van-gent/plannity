@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, Briefcase, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, Wand } from '@lucide/vue'
+import { Bell, Briefcase, Newspaper, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, Wand } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -12,6 +12,7 @@ const cb = useCampboard()
 const ntf = useNotifications()
 const chat = useChat()
 const rewardsBadge = useRewardsBadge()
+const news = useAnnouncements()
 onMounted(() => { myTasks.load(); cb.load() })
 const items = computed(() => ([
   { to: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, exact: true, section: 'workspace' },
@@ -20,6 +21,8 @@ const items = computed(() => ([
   // Inbox and workroom messages: unread counts come from the server (durable), not from socket hints.
   ...(features.notifications ? [{ to: '/app/notifications', label: t('nt.title'), icon: Bell, section: 'workspace', badge: ntf.unread.value, capped: ntf.capped.value }] : []),
   ...(features.chat ? [{ to: '/app/messages', label: t('ch.title'), icon: MessagesSquare, section: 'workspace', badge: chat.unread.value, capped: chat.capped.value }] : []),
+  // ข่าวสาร / What's New: notices from the Plannity team (App settings → announcementsEnabled).
+  ...(features.announcements ? [{ to: '/app/news', label: t('news.nav'), icon: Newspaper, section: 'workspace', badge: news.unread.value }] : []),
   { to: '/app/generate', label: t('nav.generate'), icon: Wand, also: '/app/jobs', section: 'content' },
   { to: '/app/content', label: t('nav.library'), icon: Library, section: 'content' },
   { to: '/app/media', label: t('nav.media'), icon: Images, section: 'content' },

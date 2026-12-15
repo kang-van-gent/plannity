@@ -1,8 +1,10 @@
+import insights from './insights.th'
 // Staff console (01-super-admin-panel.md) — Thai is the source; admin.en.ts is typed against it.
 const adm = {
+  ...insights,
   nav: {
-    overview: 'ภาพรวม', reviews: 'คิวตรวจสอบ', users: 'ผู้ใช้', brands: 'แบรนด์', campboard: 'CampBoard', feedback: 'ฟีดแบ็ก',
-    billing: 'การชำระเงิน', pricing: 'ราคาและแพ็กเกจ', rewards: 'รางวัล', notifications: 'การแจ้งเตือน', 'chat-reports': 'รายงานแชท', files: 'ไฟล์และเอกสาร', tiktok: 'สิทธิ์ TikTok', audit: 'บันทึกการทำงาน', staff: 'ทีมงาน', design: 'ระบบดีไซน์',
+    overview: 'ภาพรวม', analytics: 'Product analytics', announcements: 'ประกาศ / ข่าวสาร', reviews: 'คิวตรวจสอบ', users: 'ผู้ใช้', brands: 'แบรนด์', campboard: 'CampBoard', feedback: 'ฟีดแบ็ก',
+    billing: 'การชำระเงิน', income: 'รายได้', pricing: 'ราคาและแพ็กเกจ', rewards: 'รางวัล', notifications: 'การแจ้งเตือน', 'chat-reports': 'รายงานแชท', files: 'ไฟล์และเอกสาร', tiktok: 'สิทธิ์ TikTok', audit: 'บันทึกการทำงาน', staff: 'ทีมงาน', design: 'ระบบดีไซน์',
   },
   shell: {
     waitingN: 'รอ {n} รายการ',

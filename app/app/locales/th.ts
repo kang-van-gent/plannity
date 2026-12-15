@@ -5,9 +5,11 @@ import rw from './rewards.th'
 import nt from './notifications.th'
 import ch from './chat.th'
 import mk from './marketing.th'
+import { news } from './insights.th'
 
 const th = {
   cb,
+  news,
   adm,
   rw,
   nt,

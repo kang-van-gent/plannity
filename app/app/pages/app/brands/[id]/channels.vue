@@ -39,10 +39,13 @@ const anyReady = computed(() => !!settings.value && (settings.value.meta || sett
 
 // ---- connect -----------------------------------------------------------------
 const busy = ref<string | null>(null) // 'connect:meta' | 'test:<id>' | 'disconnect:<id>' | 'choose'
+const telemetry = useTelemetry()
 async function connect(provider: ChannelProvider) {
   busy.value = `connect:${provider}`
   try {
     const { url } = await api.social.connect(id.value, provider)
+    // Product analytics: the auto-post funnel's first step (the page leaves next, so send it now).
+    if (provider === 'meta') { telemetry.track('facebook_connect_started', { entry_point: 'channels', platform: 'facebook' }, { brandId: id.value }); await telemetry.flush(true).catch(() => {}) }
     window.location.assign(url)
   } catch (e) {
     busy.value = null

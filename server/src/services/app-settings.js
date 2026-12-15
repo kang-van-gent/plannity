@@ -77,6 +77,9 @@ const MAP = {
   notificationsEnabled: 'NOTIFICATIONS_ENABLED',
   realtimeEnabled: 'REALTIME_ENABLED',
   chatEnabled: 'CHAT_ENABLED',
+  analyticsEnabled: 'ANALYTICS_ENABLED',
+  analyticsLiveEnabled: 'ANALYTICS_LIVE_ENABLED',
+  announcementsEnabled: 'ANNOUNCEMENTS_ENABLED',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

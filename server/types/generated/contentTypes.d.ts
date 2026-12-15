@@ -529,6 +529,414 @@ export interface ApiActivityLogActivityLog extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiAnalyticsAnalyticsEvent
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'analytics_events';
+  info: {
+    description: 'First-party product telemetry (spec \u00A74). Allowlisted event names and properties only: no captions, briefs, chats, credentials, emails, full URLs or file contents. actorId is the internal user key (never shown to staff; they see actorRef). Raw rows are purged after ANALYTICS_RAW_RETENTION_DAYS.';
+    displayName: 'Analytics event';
+    pluralName: 'analytics-events';
+    singularName: 'analytics-event';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    actorId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    actorRef: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 16;
+      }>;
+    anonymousId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    brandId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    entityId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    entityType: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    environment: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    eventId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    eventName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    feature: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::analytics.analytics-event'
+    > &
+      Schema.Attribute.Private;
+    meaningful: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    occurredAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    properties: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    receivedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    roleSnapshot: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    schemaVersion: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    sessionId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    source: Schema.Attribute.Enumeration<['client', 'server']> &
+      Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAnalyticsAnalyticsRollup
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'analytics_daily_rollups';
+  info: {
+    description: 'Aggregate counts per day (Asia/Bangkok calendar day) that outlive the raw events. Unique per date/metric/dimension; recomputed for recent days when late events arrive.';
+    displayName: 'Analytics daily rollup';
+    pluralName: 'analytics-rollups';
+    singularName: 'analytics-rollup';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    computedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dateBucket: Schema.Attribute.Date & Schema.Attribute.Required;
+    dimensionKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }> &
+      Schema.Attribute.DefaultTo<'all'>;
+    dimensionValue: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }> &
+      Schema.Attribute.DefaultTo<'all'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::analytics.analytics-rollup'
+    > &
+      Schema.Attribute.Private;
+    metric: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    value: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+  };
+}
+
+export interface ApiAnalyticsAnalyticsSession
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'analytics_sessions';
+  info: {
+    description: 'Estimated app sessions (spec \u00A74.4): 30-minute inactivity timeout; end and active time are estimates from the last event / visible heartbeats, never from browser close.';
+    displayName: 'Analytics session';
+    pluralName: 'analytics-sessions';
+    singularName: 'analytics-session';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    acquisitionChannel: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    activeSeconds: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    actorId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    anonymousId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deviceCategory: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    entryRoute: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    environment: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
+    eventCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    exitRoute: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    lastHeartbeatAt: Schema.Attribute.DateTime;
+    lastSeenAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::analytics.analytics-session'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    sessionId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 64;
+      }>;
+    startedAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAnnouncementAnnouncement
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'announcements';
+  info: {
+    description: "Official one-to-many notices from Plannity staff (spec \u00A76), shown under \u0E02\u0E48\u0E32\u0E27\u0E2A\u0E32\u0E23 / What's New. Body is sanitized Markdown (no HTML). releasedAt = when it went live (Strapi reserves publishedAt). version = content version for acknowledgements; rowVersion = optimistic concurrency for edits.";
+    displayName: 'Announcement';
+    pluralName: 'announcements';
+    singularName: 'announcement';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    archivedAt: Schema.Attribute.DateTime;
+    audienceAtRelease: Schema.Attribute.Integer;
+    audienceRoles: Schema.Attribute.JSON;
+    audienceType: Schema.Attribute.Enumeration<['ALL', 'ROLES', 'USERS']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'ALL'>;
+    audienceUserIds: Schema.Attribute.JSON;
+    authorId: Schema.Attribute.Integer;
+    body: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 10000;
+      }>;
+    category: Schema.Attribute.Enumeration<
+      ['feature', 'maintenance', 'service', 'tip', 'event', 'policy', 'general']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'general'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    ctaLabel: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    ctaUrl: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    editorId: Schema.Attribute.Integer;
+    expiresAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::announcement.announcement'
+    > &
+      Schema.Attribute.Private;
+    pinned: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    placements: Schema.Attribute.JSON;
+    priority: Schema.Attribute.Enumeration<
+      ['normal', 'important', 'critical']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'normal'>;
+    publishedAt: Schema.Attribute.DateTime;
+    releasedAt: Schema.Attribute.DateTime;
+    requiresAck: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    rowVersion: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+    scheduledAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'ARCHIVED', 'EXPIRED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    summary: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 300;
+      }>;
+    title: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 140;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiAnnouncementAnnouncementDelivery
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'announcement_deliveries';
+  info: {
+    description: 'Notification-inbox fan-out record (snapshot at publish time). Unique per announcement, user, channel and version, so retries never deliver twice.';
+    displayName: 'Announcement delivery';
+    pluralName: 'announcement-deliverys';
+    singularName: 'announcement-delivery';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    announcementId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    attempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    channel: Schema.Attribute.Enumeration<['inbox']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'inbox'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::announcement.announcement-delivery'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    sentAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'SENT', 'SKIPPED', 'FAILED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiAnnouncementAnnouncementUserState
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'announcement_user_states';
+  info: {
+    description: 'Per-user read / dismiss / acknowledge state (sparse: a row exists only after the user did something). Unique per announcement and user.';
+    displayName: 'Announcement user state';
+    pluralName: 'announcement-user-states';
+    singularName: 'announcement-user-state';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    acknowledgedAt: Schema.Attribute.DateTime;
+    acknowledgedVersion: Schema.Attribute.Integer;
+    announcementId: Schema.Attribute.Integer & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dismissedAt: Schema.Attribute.DateTime;
+    firstViewedAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::announcement.announcement-user-state'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    readAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    userId: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
 export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
   collectionName: 'app_settings';
   info: {
@@ -541,6 +949,12 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    analyticsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    analyticsLiveEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    announcementsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     brevoApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
     campboardEnabled: Schema.Attribute.Boolean;
     chatEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
@@ -3239,6 +3653,7 @@ export interface ApiNotificationNotification
         'REWARDS',
         'FEEDBACK',
         'REMINDERS',
+        'NEWS',
       ]
     > &
       Schema.Attribute.Required;
@@ -6426,6 +6841,12 @@ declare module '@strapi/strapi' {
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
       'api::activity-log.activity-log': ApiActivityLogActivityLog;
+      'api::analytics.analytics-event': ApiAnalyticsAnalyticsEvent;
+      'api::analytics.analytics-rollup': ApiAnalyticsAnalyticsRollup;
+      'api::analytics.analytics-session': ApiAnalyticsAnalyticsSession;
+      'api::announcement.announcement': ApiAnnouncementAnnouncement;
+      'api::announcement.announcement-delivery': ApiAnnouncementAnnouncementDelivery;
+      'api::announcement.announcement-user-state': ApiAnnouncementAnnouncementUserState;
       'api::app-setting.app-setting': ApiAppSettingAppSetting;
       'api::blog-post.blog-post': ApiBlogPostBlogPost;
       'api::brand-invitation.brand-invitation': ApiBrandInvitationBrandInvitation;

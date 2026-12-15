@@ -6,11 +6,12 @@ import type { SocialProvider } from '~/types'
 // doesn't exist yet is created on first use. Only Google is offered for now;
 // Facebook and Apple come later — add them back to PROVIDERS (their styles and
 // icons are kept below) and to SOCIAL_PROVIDERS in server/utils/session.ts.
-const props = withDefaults(defineProps<{ next?: string }>(), { next: '/app' })
+const props = withDefaults(defineProps<{ next?: string; signup?: boolean }>(), { next: '/app' })
 const { t } = useLocale()
 const session = useSession()
 const notify = useNotify()
 const busy = ref<SocialProvider | null>(null)
+const telemetry = useTelemetry()
 
 const PROVIDERS: { id: SocialProvider; label: string }[] = [
   { id: 'google', label: 'Google' },
@@ -21,6 +22,8 @@ const PROVIDERS: { id: SocialProvider; label: string }[] = [
 async function go(p: SocialProvider) {
   if (busy.value) return
   busy.value = p
+  // On the sign-up page: the funnel's second step (the redirect leaves the page, so send it now).
+  if (props.signup) { telemetry.track('signup_started', { entry_point: 'register', auth_method: p }); await telemetry.flush(true).catch(() => {}) }
   try {
     const user = await session.socialLogin(p, props.next)
     if (!user) return // full-page redirect to the provider is under way; keep the spinner

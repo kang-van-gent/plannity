@@ -1,0 +1,32 @@
+{
+  "kind": "collectionType",
+  "collectionName": "analytics_events",
+  "info": {
+    "singularName": "analytics-event",
+    "pluralName": "analytics-events",
+    "displayName": "Analytics event",
+    "description": "First-party product telemetry (spec §4). Allowlisted event names and properties only: no captions, briefs, chats, credentials, emails, full URLs or file contents. actorId is the internal user key (never shown to staff; they see actorRef). Raw rows are purged after ANALYTICS_RAW_RETENTION_DAYS."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "eventId": { "type": "string", "maxLength": 64, "required": true },
+    "schemaVersion": { "type": "integer", "default": 1 },
+    "eventName": { "type": "string", "maxLength": 64, "required": true },
+    "source": { "type": "enumeration", "enum": ["client", "server"], "required": true },
+    "actorId": { "type": "string", "maxLength": 40 },
+    "actorRef": { "type": "string", "maxLength": 16 },
+    "anonymousId": { "type": "string", "maxLength": 64 },
+    "sessionId": { "type": "string", "maxLength": 64 },
+    "brandId": { "type": "string", "maxLength": 80 },
+    "entityType": { "type": "string", "maxLength": 40 },
+    "entityId": { "type": "string", "maxLength": 80 },
+    "occurredAt": { "type": "datetime", "required": true },
+    "receivedAt": { "type": "datetime", "required": true },
+    "environment": { "type": "string", "maxLength": 20 },
+    "roleSnapshot": { "type": "string", "maxLength": 60 },
+    "feature": { "type": "string", "maxLength": 40 },
+    "meaningful": { "type": "boolean", "default": false },
+    "properties": { "type": "json" }
+  }
+}

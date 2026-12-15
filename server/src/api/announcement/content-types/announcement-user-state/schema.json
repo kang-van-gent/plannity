@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "announcement_user_states",
+  "info": {
+    "singularName": "announcement-user-state",
+    "pluralName": "announcement-user-states",
+    "displayName": "Announcement user state",
+    "description": "Per-user read / dismiss / acknowledge state (sparse: a row exists only after the user did something). Unique per announcement and user."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "announcementId": {
+      "type": "integer",
+      "required": true
+    },
+    "userId": {
+      "type": "integer",
+      "required": true
+    },
+    "firstViewedAt": {
+      "type": "datetime"
+    },
+    "readAt": {
+      "type": "datetime"
+    },
+    "dismissedAt": {
+      "type": "datetime"
+    },
+    "acknowledgedAt": {
+      "type": "datetime"
+    },
+    "acknowledgedVersion": {
+      "type": "integer"
+    }
+  }
+}

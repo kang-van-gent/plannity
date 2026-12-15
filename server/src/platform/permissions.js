@@ -24,14 +24,23 @@ const PLATFORM_PERMISSIONS = Object.freeze([
   'platform.staff.manage',
   'platform.sensitive.read',
   'platform.events.replay',
+  // Product analytics & announcements (plannity-super-admin-analytics-announcements-spec.md §3)
+  'platform.analytics.read',
+  'platform.analytics.user_detail',
+  'platform.analytics.export',
+  'platform.announcements.read',
+  'platform.announcements.write',
+  'platform.announcements.publish',
+  // Income dashboard (real payment orders; Finance + Super Admin)
+  'platform.income.read',
 ]);
 
 const ROLE_TEMPLATES = Object.freeze({
   SUPER_ADMIN: PLATFORM_PERMISSIONS,
   MODERATOR: ['platform.users.read', 'platform.verification.review', 'platform.campaign.moderate', 'platform.dispute.review', 'platform.chat.report.review', 'platform.sensitive.read'],
   SUPPORT: ['platform.users.read', 'platform.feedback.manage'],
-  FINANCE_REVIEWER: ['platform.users.read', 'platform.billing.review'],
-  GROWTH_MANAGER: ['platform.rewards.manage'],
+  FINANCE_REVIEWER: ['platform.users.read', 'platform.billing.review', 'platform.income.read'],
+  GROWTH_MANAGER: ['platform.rewards.manage', 'platform.analytics.read', 'platform.announcements.read', 'platform.announcements.write', 'platform.announcements.publish'],
 });
 const ROLE_KEYS = Object.freeze(Object.keys(ROLE_TEMPLATES));
 const SETS = Object.fromEntries(Object.entries(ROLE_TEMPLATES).map(([k, v]) => [k, new Set(v)]));

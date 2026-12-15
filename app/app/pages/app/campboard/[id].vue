@@ -21,6 +21,10 @@ const c = computed(() => q.data.value)
 const mine = computed<Application | null>(() => (apps.data.value ?? []).find((a) => a.campaignId === id.value) ?? null)
 const offer = computed(() => (mine.value?.status === 'OFFERED' && mine.value.offer?.status === 'PENDING' ? mine.value.offer : null))
 const applyOpen = ref(false)
+// Product analytics: the creator funnel (the server records the submitted application).
+const telemetry = useTelemetry()
+watch(id, (v) => telemetry.track('campaign_viewed', { entry_point: route.query.from === 'notification' ? 'notification' : 'board' }, { entityId: v }), { immediate: true })
+watch(applyOpen, (on) => { if (on) telemetry.track('application_started', { entry_point: 'listing' }, { entityId: id.value }) })
 const reportOpen = ref(false)
 const busy = ref(false)
 

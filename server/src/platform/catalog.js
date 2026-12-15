@@ -81,6 +81,10 @@ const CATALOG = Object.freeze({
   'creator.documents.decided': ['requestId', 'campaignId'],
   'social.tiktok_access.requested': ['requestId'],
   'social.tiktok_access.decided': ['requestId', 'status'],
+  // Product analytics (src/analytics/producers.js): an allowlisted product outcome, recorded after commit.
+  'product.activity': ['name', 'entityType', 'entityRowId'],
+  // Announcement board
+  'announcement.published': ['announcementId', 'version'],
 });
 
 /** Keys that must never travel in an event payload (checked recursively). */

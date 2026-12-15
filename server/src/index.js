@@ -66,6 +66,9 @@ const AUTHENTICATED_ACTIONS = {
   'api::chat.admin-chat': Object.keys(require('./api/chat/controllers/admin-chat')),
   // Creator private documents + brand requests: every handler re-checks the owner / brand role.
   'api::private-file.private-file': Object.keys(require('./api/private-file/controllers/private-file')),
+  // Product analytics ingestion (signed-in browsers) and the user's own announcement board.
+  'api::analytics.analytics': ['ingest'],
+  'api::announcement.announcement': Object.keys(require('./api/announcement/controllers/announcement')).filter((a) => a !== 'status'),
 };
 
 /** Actions anyone may call without signing in (the public blog). */
@@ -79,6 +82,10 @@ const PUBLIC_ACTIONS = {
   'api::notification.notification': ['status'],
   // Whether workroom chat is on, so the app can show Messages.
   'api::chat.chat': ['status'],
+  // Product analytics: anonymous visitors' events (only with their analytics consent) + on/off.
+  'api::analytics.analytics': ['ingest', 'status'],
+  // Whether the announcement board is on, so the app can show ข่าวสาร.
+  'api::announcement.announcement': ['status'],
 };
 
 async function grantPermissions(strapi, roleType, map) {
@@ -176,6 +183,9 @@ module.exports = {
     require('./platform').registerConsumer(require('./services/social/tiktok-access').staffMail);
     // Workroom chat: after notifications (it registers rooms on that module's realtime gateway).
     await require('./chat').bootstrap(strapi);
+    // Product analytics & announcements (plannity-super-admin-analytics-announcements-spec.md): indexes,
+    // after-commit producers, outbox consumers and timers. Everything stays idle while their flags are off.
+    await require('./analytics').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

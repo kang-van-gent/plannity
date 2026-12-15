@@ -9,7 +9,7 @@
  *    settings page is stable, but nothing sends on them yet.
  */
 
-const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS'];
+const CATEGORIES = ['ACCOUNT', 'TEAM', 'CONTENT', 'CAMPBOARD', 'MESSAGES', 'BILLING', 'REWARDS', 'FEEDBACK', 'REMINDERS', 'NEWS'];
 /** Categories the person cannot switch off in-app (they still choose email later). */
 const LOCKED = new Set(['ACCOUNT', 'BILLING']);
 const CHANNELS = ['in_app', 'email'];
@@ -94,7 +94,7 @@ function wantsInApp(prefs, category, essential) {
  * Safe params: short plain strings/numbers only. Anything else is dropped, and strings are
  * trimmed to 120 characters. The app renders them as text (never HTML).
  */
-const PARAM_KEYS = new Set(['brand', 'campaign', 'creator', 'member', 'content', 'role', 'n', 'kind', 'outcome', 'status', 'credits', 'plan', 'days', 'hours', 'decision', 'reward', 'state']);
+const PARAM_KEYS = new Set(['brand', 'campaign', 'creator', 'member', 'content', 'role', 'n', 'kind', 'outcome', 'status', 'credits', 'plan', 'days', 'hours', 'decision', 'reward', 'state', 'title']);
 function safeParams(params = {}) {
   const out = {};
   for (const [k, v] of Object.entries(params ?? {})) {

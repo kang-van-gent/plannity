@@ -22,6 +22,49 @@ const pricing = () => require('../../../platform/pricing').createPricingAdmin(st
 const files = () => require('../../../platform/files').createFilesAdmin(strapi);
 const tiktokAccess = () => require('../../../services/social/tiktok-access').createTiktokAccess(strapi);
 const KNOWN = [ReviewError, FeedbackError, AdminError, require('../../../services/social/tiktok-access').AccessError];
+const insights = () => require('../../../analytics/queries').createQueries(strapi);
+const notices = () => require('../../../announcements/service').createAnnouncements(strapi);
+const income = () => require('../../../income').createIncome(strapi);
+const { flag } = require('../../../platform/capabilities');
+
+// Analytics reads: 60-second cache per (endpoint, filters); every staff role with the permission sees
+// the same aggregates, so the permission is part of the route, not the key.
+const insightCache = new Map();
+async function cachedInsight(name, query, fn) {
+  const key = `${name}:${JSON.stringify(Object.entries(query ?? {}).sort())}`;
+  const hit = insightCache.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit.v;
+  const v = await fn();
+  insightCache.set(key, { v, at: Date.now() });
+  if (insightCache.size > 300) insightCache.delete(insightCache.keys().next().value);
+  return v;
+}
+// Per-staff limits: 120 analytics reads / minute, 5 exports / hour (per process).
+const hits = new Map();
+function limited(key, max, windowMs) {
+  const now = Date.now();
+  const a = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (a.length >= max) { hits.set(key, a); return true; }
+  a.push(now); hits.set(key, a);
+  return false;
+}
+/** Analytics handler: flag on, permission, rate limit. */
+const insight = (permission, fn, { live = false } = {}) => staff(permission, async (ctx, who) => {
+  if (!flag('analytics_enabled') || (live && !flag('analytics_live_enabled'))) { G.fail(ctx, 409, 'MODULE_UNAVAILABLE', live ? 'Live activity is off (App settings → analyticsLiveEnabled)' : 'Product analytics is off (App settings → analyticsEnabled)'); return null; }
+  if (limited(`q:${who.user.id}`, 120, 60_000)) { G.fail(ctx, 429, 'RATE_LIMITED', 'Too many requests. Wait a minute.'); return null; }
+  return fn(ctx, who);
+}, { stepUp: false });
+const announcementsOn = (fn) => async (ctx, who, meta) => {
+  if (!flag('announcements_enabled')) { G.fail(ctx, 409, 'MODULE_UNAVAILABLE', 'Announcements are off (App settings → announcementsEnabled)'); return null; }
+  return fn(ctx, who, meta);
+};
+/** Spreadsheet formula-injection safe CSV. */
+const csvCell = (v) => {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const toCsv = (rows) => (rows.length ? [Object.keys(rows[0]), ...rows.map((r) => Object.values(r))].map((r) => r.map(csvCell).join(',')).join('\r\n') : '');
 
 async function respond(ctx, fn) {
   try {
@@ -217,6 +260,69 @@ module.exports = {
   updateFilePolicy: command('platform.files.manage', 'files.policy.update', (ctx, who, meta) => files().update(who, body(ctx), meta)),
   listTiktokAccess: staff('platform.integrations.manage', (ctx) => tiktokAccess().list(ctx.query ?? {})),
   decideTiktokAccess: command('platform.integrations.manage', 'tiktok.access.', (ctx, who, meta) => tiktokAccess().decide(who, ctx.params.id, body(ctx), meta)),
+
+  // ---------------------------------------------------------------- product analytics (spec §5, §7)
+  analyticsOverview: insight('platform.analytics.read', (ctx) => cachedInsight('overview', ctx.query, () => insights().overview(ctx.query ?? {}))),
+  analyticsEvents: insight('platform.analytics.read', (ctx) => insights().feed(ctx.query ?? {}), { live: true }),
+  analyticsUsers: insight('platform.analytics.read', (ctx) => insights().users(ctx.query ?? {})),
+  /** One person's journey: separate permission, audited on every open. */
+  analyticsTimeline: insight('platform.analytics.user_detail', async (ctx, who) => {
+    const data = await insights().timeline(String(ctx.params.ref), ctx.query ?? {});
+    if (!ctx.query?.cursor) await G.audit(strapi, ctx, who, { permission: 'platform.analytics.user_detail', action: 'analytics.timeline.view', targetType: 'user_ref', targetId: String(ctx.params.ref) });
+    return data;
+  }),
+  analyticsFunnels: insight('platform.analytics.read', (ctx) => cachedInsight('funnels', ctx.query, () => insights().funnels(ctx.query ?? {}))),
+  analyticsRetention: insight('platform.analytics.read', (ctx) => cachedInsight('retention', ctx.query, () => insights().retention(ctx.query ?? {}))),
+  analyticsFeatures: insight('platform.analytics.read', (ctx) => cachedInsight('features', ctx.query, () => insights().features(ctx.query ?? {}))),
+  analyticsCampboard: insight('platform.analytics.read', (ctx) => cachedInsight('campboard', ctx.query, () => insights().campboard(ctx.query ?? {}))),
+  analyticsHealth: staff('platform.analytics.read', (ctx) => insights().health(ctx.query ?? {}, {
+    rejections: require('../../../analytics/ingest').rejectionCounts(),
+    flags: { analytics: flag('analytics_enabled'), live: flag('analytics_live_enabled'), announcements: flag('announcements_enabled') },
+  }), { stepUp: false }),
+  /** Minimized CSV (aggregates or pseudonymous rows only). Audited, 5 per hour per staff member. */
+  analyticsExport: insight('platform.analytics.export', async (ctx, who) => {
+    const b = body(ctx);
+    const kind = ['features', 'retention', 'funnel', 'series', 'users'].includes(b.kind) ? b.kind : null;
+    if (!kind) { G.fail(ctx, 400, 'INVALID_INPUT', 'Pick what to export', { kind: 'invalid' }); return null; }
+    if (limited(`x:${who.user.id}`, 5, 3600_000)) { G.fail(ctx, 429, 'RATE_LIMITED', 'Export limit reached (5 per hour)'); return null; }
+    const q = b.filters && typeof b.filters === 'object' ? b.filters : {};
+    const I = insights();
+    let rows = [];
+    if (kind === 'features') rows = (await I.features(q)).items.map((f) => ({ feature: f.feature, instrumented: f.instrumented, users: f.users, actions: f.actions, adoption_pct: f.adoption, actions_per_user: f.actionsPerUser, repeat_users: f.repeatUsers }));
+    if (kind === 'retention') rows = (await I.retention(q)).cohorts.map((c) => ({ cohort_date: c.date, size: c.size, d1: c.d1?.rate ?? c.d1?.status, d7: c.d7?.rate ?? c.d7?.status, d14: c.d14?.rate ?? c.d14?.status, d30: c.d30?.rate ?? c.d30?.status, partial_coverage: c.partialCoverage }));
+    if (kind === 'funnel') rows = (await I.funnels(q)).steps.map((st) => ({ step: st.event, users: st.users, step_conversion_pct: st.stepConversion, drop_off: st.dropOff, median_seconds_from_previous: st.medianSecondsFromPrevious }));
+    if (kind === 'series') rows = (await I.overview(q)).series.map((d) => ({ date: d.date, active_users: d.activeUsers, signups: d.signups, brands_created: d.brandsCreated }));
+    if (kind === 'users') rows = (await I.users({ ...q, limit: 100 })).items.map((u) => ({ ref: u.ref, role: u.role, signed_up_at: u.signedUpAt, first_activity_at: u.firstActivityAt, last_activity_at: u.lastActivityAt, brands: u.brands, meaningful_events: u.meaningfulEvents, sessions: u.sessions, activation: u.activation }));
+    await G.audit(strapi, ctx, who, { permission: 'platform.analytics.export', action: 'analytics.export', targetType: 'analytics', targetId: kind, sanitizedDiff: { kind, rows: rows.length, filters: Object.keys(q) } });
+    return { filename: `plannity-${kind}-${new Date().toISOString().slice(0, 10)}.csv`, csv: toCsv(rows), rows: rows.length };
+  }),
+
+  // ---------------------------------------------------------------- income (real payment orders)
+  incomeSummary: staff('platform.income.read', (ctx, who) => {
+    if (limited(`q:${who.user.id}`, 120, 60_000)) { G.fail(ctx, 429, 'RATE_LIMITED', 'Too many requests. Wait a minute.'); return null; }
+    return income().summary(ctx.query ?? {});
+  }, { stepUp: false }),
+  /** Paid orders in the range as CSV: references and amounts only (no names, emails or slips). Audited, 5 per hour. */
+  incomeExport: staff('platform.income.read', async (ctx, who) => {
+    if (limited(`x:${who.user.id}`, 5, 3600_000)) { G.fail(ctx, 429, 'RATE_LIMITED', 'Export limit reached (5 per hour)'); return null; }
+    const b = body(ctx);
+    const q = b.filters && typeof b.filters === 'object' ? b.filters : {};
+    const rows = await income().orders(q);
+    await G.audit(strapi, ctx, who, { permission: 'platform.income.read', action: 'income.export', targetType: 'income', targetId: 'orders', sanitizedDiff: { rows: rows.length, from: q.from ?? null, to: q.to ?? null } });
+    return { filename: `plannity-income-${q.from ?? ''}-${q.to ?? ''}.csv`.replace('--', '-'), csv: toCsv(rows), rows: rows.length };
+  }, { stepUp: false }),
+
+  // ---------------------------------------------------------------- announcements (spec §6, §7)
+  listAnnouncements: staff('platform.announcements.read', announcementsOn((ctx) => notices().list(ctx.query ?? {})), { stepUp: false }),
+  getAnnouncement: staff('platform.announcements.read', announcementsOn((ctx) => notices().detail(ctx.params.id)), { stepUp: false }),
+  announcementMetrics: staff('platform.announcements.read', announcementsOn((ctx) => notices().metrics(ctx.params.id)), { stepUp: false }),
+  announcementAudiencePreview: staff('platform.announcements.write', announcementsOn((ctx) => notices().preview(body(ctx))), { stepUp: false }),
+  createAnnouncement: command('platform.announcements.write', 'announcement.create', announcementsOn((ctx, who, meta) => notices().create(who, body(ctx), meta)), { stepUp: false }),
+  updateAnnouncement: command('platform.announcements.write', 'announcement.', announcementsOn((ctx, who, meta) => notices().update(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
+  publishAnnouncement: command('platform.announcements.publish', 'announcement.', announcementsOn((ctx, who, meta) => notices().publish(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
+  cancelAnnouncement: command('platform.announcements.publish', 'announcement.cancel', announcementsOn((ctx, who, meta) => notices().cancel(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
+  archiveAnnouncement: command('platform.announcements.publish', 'announcement.archive', announcementsOn((ctx, who, meta) => notices().archive(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
+  deleteAnnouncement: command('platform.announcements.write', 'announcement.delete_draft', announcementsOn((ctx, who, meta) => notices().removeDraft(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
   updatePricingSettings: command('platform.pricing.manage', 'pricing.settings.update', (ctx, who, meta) => pricing().updateSettings(who, body(ctx), meta)),
 
   // ---------------------------------------------------------------- audit / staff / events
