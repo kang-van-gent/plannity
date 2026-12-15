@@ -1,0 +1,75 @@
+{
+  "kind": "collectionType",
+  "collectionName": "analytics_sessions",
+  "info": {
+    "singularName": "analytics-session",
+    "pluralName": "analytics-sessions",
+    "displayName": "Analytics session",
+    "description": "Estimated app sessions (spec \u00a74.4): 30-minute inactivity timeout; end and active time are estimates from the last event / visible heartbeats, never from browser close."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "sessionId": {
+      "type": "string",
+      "maxLength": 64,
+      "required": true
+    },
+    "actorId": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "anonymousId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "startedAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "lastSeenAt": {
+      "type": "datetime",
+      "required": true
+    },
+    "entryRoute": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "exitRoute": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "acquisitionChannel": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "deviceCategory": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "activeSeconds": {
+      "type": "integer",
+      "default": 0
+    },
+    "eventCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "environment": {
+      "type": "string",
+      "maxLength": 20
+    },
+    "lastHeartbeatAt": {
+      "type": "datetime"
+    }
+  }
+}

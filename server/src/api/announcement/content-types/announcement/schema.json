@@ -1,0 +1,136 @@
+{
+  "kind": "collectionType",
+  "collectionName": "announcements",
+  "info": {
+    "singularName": "announcement",
+    "pluralName": "announcements",
+    "displayName": "Announcement",
+    "description": "Official one-to-many notices from Plannity staff (spec §6), shown under ข่าวสาร / What's New. Body is sanitized Markdown (no HTML). releasedAt = when it went live (Strapi reserves publishedAt). version = content version for acknowledgements; rowVersion = optimistic concurrency for edits."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "title": {
+      "type": "string",
+      "maxLength": 140,
+      "required": true
+    },
+    "summary": {
+      "type": "text",
+      "maxLength": 300
+    },
+    "body": {
+      "type": "text",
+      "maxLength": 10000
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "feature",
+        "maintenance",
+        "service",
+        "tip",
+        "event",
+        "policy",
+        "general"
+      ],
+      "default": "general",
+      "required": true
+    },
+    "priority": {
+      "type": "enumeration",
+      "enum": [
+        "normal",
+        "important",
+        "critical"
+      ],
+      "default": "normal",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DRAFT",
+        "SCHEDULED",
+        "PUBLISHED",
+        "ARCHIVED",
+        "EXPIRED"
+      ],
+      "default": "DRAFT",
+      "required": true
+    },
+    "pinned": {
+      "type": "boolean",
+      "default": false
+    },
+    "placements": {
+      "type": "json"
+    },
+    "ctaLabel": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "ctaUrl": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "audienceType": {
+      "type": "enumeration",
+      "enum": [
+        "ALL",
+        "ROLES",
+        "USERS"
+      ],
+      "default": "ALL",
+      "required": true
+    },
+    "audienceRoles": {
+      "type": "json"
+    },
+    "audienceUserIds": {
+      "type": "json"
+    },
+    "requiresAck": {
+      "type": "boolean",
+      "default": false
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    },
+    "rowVersion": {
+      "type": "integer",
+      "default": 1
+    },
+    "scheduledAt": {
+      "type": "datetime"
+    },
+    "releasedAt": {
+      "type": "datetime"
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "archivedAt": {
+      "type": "datetime"
+    },
+    "audienceAtRelease": {
+      "type": "integer"
+    },
+    "authorId": {
+      "type": "integer"
+    },
+    "editorId": {
+      "type": "integer"
+    }
+  }
+}

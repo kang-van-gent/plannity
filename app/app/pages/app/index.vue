@@ -42,6 +42,7 @@ const brandOf = (id: string) => brands.byId(id)
       <NuxtLink v-if="features.aiGenerate" to="/app/generate" class="btn-primary"><Wand class="size-4" />{{ t('nav.generate') }}</NuxtLink>
     </UiPageHeader>
 
+    <AppNewsBanners />
     <TeamInvitationsBanner @changed="q.refresh({ silent: true })" />
     <CbOnboardingPanel />
     <BillingRenewNotice class="mb-5" />

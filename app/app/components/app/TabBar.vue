@@ -14,7 +14,8 @@ const notify = useNotify()
 const ntf = useNotifications()
 const chat = useChat()
 const rewardsBadge = useRewardsBadge()
-const moreUnread = computed(() => (features.notifications && ntf.unread.value > 0) || (features.chat && chat.unread.value > 0) || rewardsBadge.attention.value)
+const news = useAnnouncements()
+const moreUnread = computed(() => (features.notifications && ntf.unread.value > 0) || (features.chat && chat.unread.value > 0) || rewardsBadge.attention.value || (features.announcements && news.unread.value > 0))
 // Tabs follow the working view (mobile spec §2):
 // - creator view: Home · Find jobs · My work · Profile; "More" sits in the header instead.
 // - hiring view (brand/agency): Home · Calendar · Campaigns · More.

@@ -17,6 +17,9 @@ const FLAGS = Object.freeze({
   realtime_enabled: 'REALTIME_ENABLED',
   chat_enabled: 'CHAT_ENABLED',
   chat_attachments_enabled: 'CHAT_ATTACHMENTS_ENABLED',
+  analytics_enabled: 'ANALYTICS_ENABLED',
+  analytics_live_enabled: 'ANALYTICS_LIVE_ENABLED',
+  announcements_enabled: 'ANNOUNCEMENTS_ENABLED',
 });
 
 /**
@@ -44,6 +47,8 @@ function getModuleCapabilities(env = process.env) {
     notifications: on('notifications', 'notifications_enabled'),
     realtime: on('realtime', 'realtime_enabled'),
     chat: on('chat', 'chat_enabled'),
+    analytics: on('analytics', 'analytics_enabled'),
+    announcements: on('announcements', 'announcements_enabled'),
   };
 }
 

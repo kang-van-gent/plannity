@@ -49,11 +49,13 @@ function fillDemo() {
   form.password = DEMO_PASSWORD
 }
 
+const telemetry = useTelemetry()
+
 async function submit() {
   Object.keys(errors).forEach((k) => delete errors[k])
   if (!form.email) errors.email = t('validation.required')
   if (!form.password) errors.password = t('validation.required')
-  if (Object.keys(errors).length) return
+  if (Object.keys(errors).length) { telemetry.invalid('login', Object.keys(errors)); return }
   unconfirmed.value = ''
   loading.value = true
   try {

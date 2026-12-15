@@ -49,6 +49,33 @@ module.exports = {
     r('GET', '/tiktok-access', 'listTiktokAccess'),
     r('POST', '/tiktok-access/:id/decide', 'decideTiktokAccess'),
 
+    // Income dashboard (real payment orders)
+    r('GET', '/income', 'incomeSummary'),
+    r('POST', '/income/exports', 'incomeExport'),
+    // Product analytics (spec §7: /api/super-admin/analytics/* → /api/admin/analytics/* here)
+    r('GET', '/analytics/overview', 'analyticsOverview'),
+    r('GET', '/analytics/events', 'analyticsEvents'),
+    r('GET', '/analytics/users', 'analyticsUsers'),
+    r('GET', '/analytics/users/:ref/timeline', 'analyticsTimeline'),
+    r('GET', '/analytics/funnels', 'analyticsFunnels'),
+    r('GET', '/analytics/retention', 'analyticsRetention'),
+    r('GET', '/analytics/features', 'analyticsFeatures'),
+    r('GET', '/analytics/campboard', 'analyticsCampboard'),
+    r('GET', '/analytics/health', 'analyticsHealth'),
+    r('POST', '/analytics/exports', 'analyticsExport'),
+
+    // Announcements (spec §7)
+    r('GET', '/announcements', 'listAnnouncements'),
+    r('POST', '/announcements', 'createAnnouncement'),
+    r('POST', '/announcements/audience-preview', 'announcementAudiencePreview'),
+    r('GET', '/announcements/:id', 'getAnnouncement'),
+    r('PATCH', '/announcements/:id', 'updateAnnouncement'),
+    r('GET', '/announcements/:id/metrics', 'announcementMetrics'),
+    r('POST', '/announcements/:id/publish', 'publishAnnouncement'),
+    r('POST', '/announcements/:id/cancel', 'cancelAnnouncement'),
+    r('POST', '/announcements/:id/archive', 'archiveAnnouncement'),
+    r('POST', '/announcements/:id/delete', 'deleteAnnouncement'),
+
     r('GET', '/design/theme', 'designTheme'),
     r('POST', '/design/theme', 'saveDesignTheme'),
 

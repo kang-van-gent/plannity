@@ -22,6 +22,9 @@ export default defineEventHandler(async (event): Promise<unknown> => {
   }
   const idem = getHeader(event, 'idempotency-key')
   if (idem) headers['idempotency-key'] = idem
+  // Product analytics: ties server outcomes to the browser's (random, rotating) session id. UUID only.
+  const sid = getHeader(event, 'x-analytics-session')
+  if (sid && /^[0-9a-f-]{36}$/i.test(sid)) headers['x-analytics-session'] = sid
 
   let body: string | Uint8Array | undefined
   if (method !== 'GET' && method !== 'HEAD') {

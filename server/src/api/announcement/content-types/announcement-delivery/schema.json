@@ -1,0 +1,61 @@
+{
+  "kind": "collectionType",
+  "collectionName": "announcement_deliveries",
+  "info": {
+    "singularName": "announcement-delivery",
+    "pluralName": "announcement-deliverys",
+    "displayName": "Announcement delivery",
+    "description": "Notification-inbox fan-out record (snapshot at publish time). Unique per announcement, user, channel and version, so retries never deliver twice."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "announcementId": {
+      "type": "integer",
+      "required": true
+    },
+    "userId": {
+      "type": "integer",
+      "required": true
+    },
+    "channel": {
+      "type": "enumeration",
+      "enum": [
+        "inbox"
+      ],
+      "default": "inbox",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "SENT",
+        "SKIPPED",
+        "FAILED"
+      ],
+      "default": "PENDING",
+      "required": true
+    },
+    "sentAt": {
+      "type": "datetime"
+    },
+    "attempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}

@@ -6,9 +6,9 @@
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
 export interface CampboardFees { publish: number; apply: number; maxSlots: number }
-export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean }
+export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean }
 
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' }[] = [
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
@@ -20,6 +20,7 @@ export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 
   { prefix: '/app/notifications', flag: 'notifications' },
   { prefix: '/app/settings/notifications', flag: 'notifications' },
   { prefix: '/app/messages', flag: 'chat' },
+  { prefix: '/app/news', flag: 'announcements' },
 ]
 
 const truthy = (v: unknown) => v === true || v === 'true' || v === '1'
@@ -45,6 +46,9 @@ export function useFeatures() {
     realtime: remote?.realtime === true,
     // Workroom chat between a brand team and its assigned creators: App settings → chatEnabled.
     chat: remote?.chat === true,
+    // Product analytics (first-party telemetry) and the ข่าวสาร board: App settings → analyticsEnabled / announcementsEnabled.
+    analytics: remote?.analytics === true,
+    announcements: remote?.announcements === true,
   }
 }
 

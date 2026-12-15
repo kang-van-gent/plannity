@@ -65,13 +65,17 @@ const strength = computed(() => {
   return s
 })
 
+const telemetry = useTelemetry()
+let signupTracked = false
+
 async function submit() {
   Object.keys(errors).forEach((k) => delete errors[k])
   if (!form.name.trim()) errors.name = t('validation.required')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = t('validation.email')
   if (form.password.length < 8) errors.password = t('validation.password_short')
   if (!form.acceptTerms) errors.acceptTerms = t('validation.must_accept')
-  if (Object.keys(errors).length) { notify.warning(t('errors.invalidInput'), t('errors.invalidInputHint')); return }
+  if (!signupTracked) { signupTracked = true; telemetry.track('signup_started', { entry_point: 'register', auth_method: 'email' }) }
+  if (Object.keys(errors).length) { telemetry.invalid('register', Object.keys(errors)); notify.warning(t('errors.invalidInput'), t('errors.invalidInputHint')); return }
   loading.value = true
   try {
     await session.register({ ...form, ...(showReferral.value && referral.code.trim() ? { referralCode: referral.code.trim(), referralSource: referral.source } : {}) })
@@ -169,7 +173,7 @@ async function verify() {
       <h1 v-anim="1" class="mt-6 font-display text-[1.75rem] font-bold leading-snug sm:text-4xl lg:mt-0">{{ creatorFlow ? t('auth.intent.creatorTitle') : t('auth.registerTitle') }}</h1>
       <p v-anim="2" class="mt-2 text-muted">{{ creatorFlow ? t('auth.intent.creatorBody') : t('auth.registerSubtitle', { n: config.public.trialCredits }) }}</p>
       <button v-if="as && !given" v-anim="2" type="button" class="mt-2 text-sm font-semibold text-brand-600 underline-offset-4 hover:underline dark:text-brand-300" @click="navigateTo({ query: { ...route.query, as: undefined } })">{{ as === 'creator' ? t('auth.intent.switchToBrand') : t('auth.intent.switchToCreator') }}</button>
-      <AuthSocialAuthButtons v-anim="3" class="mt-7" :next="next" />
+      <AuthSocialAuthButtons v-anim="3" class="mt-7" :next="next" signup />
       <p v-anim="3" class="mt-2.5 text-center text-xs text-muted">{{ t('auth.socialTerms') }} <NuxtLink to="/terms" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.terms') }}</NuxtLink> {{ t('common.and') }} <NuxtLink to="/privacy" target="_blank" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('footer.privacy') }}</NuxtLink></p>
       <div v-anim="4"><div class="my-5 flex items-center gap-3 text-xs font-semibold text-muted"><span class="h-px flex-1 bg-line" />{{ t('auth.orEmail') }}<span class="h-px flex-1 bg-line" /></div></div>
       <form v-anim="5" class="space-y-4" novalidate @submit.prevent="submit">

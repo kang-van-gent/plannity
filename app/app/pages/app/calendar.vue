@@ -320,6 +320,7 @@ function openCreate(date: string) {
   createForm.value = emptyContentForm(scoped, date)
   createErrors.value = {}
   createOpen.value = true
+  useTelemetry().track('content_creation_started', { entry_point: 'calendar' }, { brandId: scoped?.id })
 }
 const createContent = useCreateContent()
 async function create() {

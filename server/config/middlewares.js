@@ -2,6 +2,8 @@ module.exports = [
   // Instead of strapi::logger (which logs query strings): route pattern, status, time,
   // request id shared with the proxy, slow requests at warn. See src/middlewares/request-log.js.
   'global::request-log',
+  // Product analytics: login / server-error outcomes (src/analytics/producers.js). Off unless analyticsEnabled.
+  'global::analytics-hook',
   'strapi::errors',
   'strapi::security',
   'strapi::cors',

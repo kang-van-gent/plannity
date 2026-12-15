@@ -5,7 +5,7 @@
     "singularName": "notification",
     "pluralName": "notifications",
     "displayName": "Notification",
-    "description": "In-app notice for one user (03-notifications.md \u00a75). Safe params only; links resolved at read time."
+    "description": "In-app notice for one user (03-notifications.md §5). Safe params only; links resolved at read time."
   },
   "options": {
     "draftAndPublish": false
@@ -28,7 +28,8 @@
         "BILLING",
         "REWARDS",
         "FEEDBACK",
-        "REMINDERS"
+        "REMINDERS",
+        "NEWS"
       ],
       "required": true
     },

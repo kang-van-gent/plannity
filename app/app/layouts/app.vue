@@ -17,7 +17,7 @@ watch(() => route.fullPath, () => { navOpen.value = false })
 const features = useFeatures()
 const cb = useCampboard()
 const creatorView = computed(() => features.campboard && cb.view.value === 'creator')
-const menuUnread = computed(() => (features.notifications && notifications.unread.value > 0) || (features.chat && chat.unread.value > 0) || rewardsBadge.attention.value)
+const menuUnread = computed(() => (features.notifications && notifications.unread.value > 0) || (features.chat && chat.unread.value > 0) || rewardsBadge.attention.value || (features.announcements && news.unread.value > 0))
 
 useSeoMeta({ robots: 'noindex, nofollow' })
 // The person's text size (Settings → Appearance), only inside the app panel.
@@ -27,13 +27,15 @@ useHead({ htmlAttrs: { 'data-font-size': computed(() => (fontSize.pref.value ===
 const notifications = useNotifications()
 const chat = useChat()
 const rewardsBadge = useRewardsBadge()
+const news = useAnnouncements()
 // One socket per tab for the inbox and workroom chat; each falls back to polling without it.
 const realtime = useRealtime()
-onBeforeUnmount(() => { notifications.stop(); chat.stop(); realtime.stop(); rewardsBadge.stop() })
+onBeforeUnmount(() => { notifications.stop(); chat.stop(); realtime.stop(); rewardsBadge.stop(); news.stop() })
 onMounted(async () => {
   watch(notifications.enabled, (on) => (on ? notifications.start() : notifications.stop()), { immediate: true })
   watch(chat.enabled, (on) => (on ? chat.start() : chat.stop()), { immediate: true })
   watch(rewardsBadge.enabled, (on) => (on ? rewardsBadge.start() : rewardsBadge.stop()), { immediate: true })
+  watch(news.enabled, (on) => (on ? news.start() : news.stop()), { immediate: true })
   watch(() => realtime.available.value && (notifications.enabled.value || chat.enabled.value), (on) => (on ? realtime.start() : realtime.stop()), { immediate: true })
   refresh()
   try { await brands.load() } catch (e) { notify.fromError(e, { retry: () => brands.load(true) }) }

@@ -30,6 +30,7 @@ const loading = computed(() => !profileQ.loaded.value || !workQ.loaded.value)
       <p class="mt-1 text-muted">{{ work.length ? t('cb.home.subtitleWork', { n: work.length }) : t('cb.home.subtitle') }}</p>
     </div>
 
+    <AppNewsBanners class="!mb-0" />
     <TeamInvitationsBanner />
 
     <UiSkeletonList v-if="loading" :rows="3" />

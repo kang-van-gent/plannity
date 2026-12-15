@@ -97,6 +97,11 @@ const RESOLVERS = {
     const g = await strapi.documents(UID.grant).findOne({ documentId: id, fields: ['beneficiaryId'] });
     return g && String(g.beneficiaryId) === String(actor.id) ? '/app/rewards?tab=my-rewards' : null;
   },
+  /** Announcement board: only while the notice is live and the user is in its audience. */
+  async announcement(strapi, actor, id) {
+    const a = await strapi.documents('api::announcement.announcement').findOne({ documentId: id });
+    return a && (await require('../announcements/service').createAnnouncements(strapi).eligible(actor, a)) ? `/app/news?id=${encodeURIComponent(id)}` : null;
+  },
 };
 
 /** resourceRef = { type, id }. Unknown types and any lookup error resolve to null. */

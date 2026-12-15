@@ -1,10 +1,12 @@
 import type admTh from './admin.th'
+import insights from './insights.en'
 
 // Staff console — English. Typed against the Thai source so a missing key fails type-checking.
 const adm: typeof admTh = {
+  ...insights,
   nav: {
-    overview: 'Overview', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', feedback: 'Feedback',
-    billing: 'Billing', pricing: 'Pricing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', files: 'Files & documents', tiktok: 'TikTok access', audit: 'Audit log', staff: 'Staff', design: 'Design system',
+    overview: 'Overview', analytics: 'Product analytics', announcements: 'Announcements', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', feedback: 'Feedback',
+    billing: 'Billing', income: 'Income', pricing: 'Pricing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', files: 'Files & documents', tiktok: 'TikTok access', audit: 'Audit log', staff: 'Staff', design: 'Design system',
   },
   shell: {
     waitingN: '{n} waiting',

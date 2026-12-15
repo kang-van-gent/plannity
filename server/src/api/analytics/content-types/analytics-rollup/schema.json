@@ -1,0 +1,20 @@
+{
+  "kind": "collectionType",
+  "collectionName": "analytics_daily_rollups",
+  "info": {
+    "singularName": "analytics-rollup",
+    "pluralName": "analytics-rollups",
+    "displayName": "Analytics daily rollup",
+    "description": "Aggregate counts per day (Asia/Bangkok calendar day) that outlive the raw events. Unique per date/metric/dimension; recomputed for recent days when late events arrive."
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "content-manager": { "visible": false }, "content-type-builder": { "visible": false } },
+  "attributes": {
+    "dateBucket": { "type": "date", "required": true },
+    "metric": { "type": "string", "maxLength": 60, "required": true },
+    "dimensionKey": { "type": "string", "maxLength": 40, "default": "all" },
+    "dimensionValue": { "type": "string", "maxLength": 80, "default": "all" },
+    "value": { "type": "decimal", "default": 0 },
+    "computedAt": { "type": "datetime" }
+  }
+}
