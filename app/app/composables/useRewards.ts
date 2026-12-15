@@ -1,4 +1,4 @@
-import type { CouponQuote, MyRewards, Predicate, ReferralView, RewardCard, RewardDefinition, RewardGrant } from '~/types/rewards'
+import type { CouponQuote, MyRewards, RewardSummary, Predicate, ReferralView, RewardCard, RewardDefinition, RewardGrant } from '~/types/rewards'
 import type { OrderInput } from '~/types'
 import { toApiError } from '~/services/api/strapi'
 
@@ -26,6 +26,7 @@ export function useRewards() {
   return {
     enabled,
     events: () => call<RewardCard[]>('events'),
+    summary: () => call<RewardSummary>('me/summary'),
     mine: () => call<MyRewards>('me/grants'),
     sync: () => call<{ claimed: RewardGrant[] }>('me/sync', { method: 'POST', body: {} }),
     claim: (id: string) => call<RewardGrant>(`events/${id}/claim`, { method: 'POST', body: {}, idempotent: true }),

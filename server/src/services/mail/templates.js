@@ -132,4 +132,43 @@ function resetPassword({ locale, siteUrl, name, link }) {
   });
 }
 
-module.exports = { invitation, confirmEmail, resetPassword, formatDate };
+/** Staff alert: a brand asked to be added to Plannity's sandbox TikTok app (staff console → TikTok access). */
+function tiktokAccessRequested({ locale, siteUrl, name, brandName, username, requesterName, requesterEmail, note, requestedAt }) {
+  const l = lang(locale);
+  const link = `${siteUrl}/admin/tiktok`;
+  const when = formatDate(requestedAt, l);
+  const who = requesterName && requesterName !== requesterEmail ? `${requesterName} (${requesterEmail})` : requesterEmail || requesterName || '—';
+  const portal = 'developers.tiktok.com → Sandbox → Target users';
+  if (l === 'th') {
+    return render({
+      locale: l, siteUrl,
+      subject: `คำขอเชื่อมต่อ TikTok ใหม่: @${username} (${brandName})`,
+      preheader: `${brandName} ขอให้เพิ่ม @${username} ในแอป TikTok ของ Plannity`,
+      eyebrow: 'คอนโซลทีมงาน · สิทธิ์ TikTok',
+      title: `เพิ่ม @${username} ในแอป TikTok`,
+      introHtml: `${esc(COMMON.th.hi(name))} แบรนด์ ${b(brandName)} ขอเชื่อมต่อ TikTok ระหว่างที่แอปยังอยู่ในโหมดทดสอบ เพิ่มบัญชีนี้ใน ${esc(portal)} แล้วกด “เพิ่มแล้ว” ในคอนโซลทีมงาน แบรนด์จะได้รับแจ้งเตือนทันที`,
+      introText: `${COMMON.th.hi(name)} แบรนด์ "${brandName}" ขอให้เพิ่ม @${username} ในแอป TikTok ของ Plannity (${portal}) แล้วกด "เพิ่มแล้ว" ในคอนโซลทีมงาน`,
+      details: [{ label: 'บัญชี TikTok', value: `@${username}` }, { label: 'แบรนด์', value: brandName }, { label: 'ขอโดย', value: who }, { label: 'ส่งเมื่อ', value: when }, ...(note ? [{ label: 'ข้อความ', value: note }] : [])],
+      button: { label: 'เปิดคำขอในคอนโซล', url: link },
+      note: 'ต้องเพิ่มบัญชีใน TikTok ก่อนกด “เพิ่มแล้ว” ไม่เช่นนั้นแบรนด์จะเข้าสู่ระบบไม่ได้',
+      fallbackLabel: COMMON.th.fallback,
+      footer: 'คุณได้รับอีเมลนี้เพราะเป็นทีมงาน Plannity ที่ดูแลสิทธิ์ TikTok',
+    });
+  }
+  return render({
+    locale: l, siteUrl,
+    subject: `New TikTok access request: @${username} (${brandName})`,
+    preheader: `${brandName} asked to add @${username} to Plannity's TikTok app`,
+    eyebrow: 'Staff console · TikTok access',
+    title: `Add @${username} to the TikTok app`,
+    introHtml: `${esc(COMMON.en.hi(name))} ${b(brandName)} wants to connect TikTok while the app is in test mode. Add the account under ${esc(portal)}, then press “Added” in the staff console. The brand is notified right away.`,
+    introText: `${COMMON.en.hi(name)} "${brandName}" asked to add @${username} to Plannity's TikTok app (${portal}). Then press "Added" in the staff console.`,
+    details: [{ label: 'TikTok account', value: `@${username}` }, { label: 'Brand', value: brandName }, { label: 'Requested by', value: who }, { label: 'Sent', value: when }, ...(note ? [{ label: 'Message', value: note }] : [])],
+    button: { label: 'Open the request', url: link },
+    note: 'Add the account on TikTok before pressing “Added”, or the brand won’t be able to sign in.',
+    fallbackLabel: COMMON.en.fallback,
+    footer: 'You got this email because you handle TikTok access on the Plannity staff team.',
+  });
+}
+
+module.exports = { invitation, confirmEmail, resetPassword, tiktokAccessRequested, formatDate };

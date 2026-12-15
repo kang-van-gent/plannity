@@ -188,6 +188,48 @@ function createTiktokAccess(strapi) {
   return { forBrand, allowed, request, cancel, list, decide, noticeContext };
 }
 
+/**
+ * Emails the staff who can act on it (active staff whose role has platform.integrations.manage)
+ * when a brand sends a request. Runs from the outbox (at-least-once, outside the request), and
+ * staff_notified_at keeps a retry from emailing twice. Mail off → logged only.
+ */
+const staffMail = {
+  key: 'tiktok.access.staff-mail',
+  types: ['social.tiktok_access.requested'],
+  async handle(event, { strapi }) {
+    const knex = strapi.db.connection;
+    const id = Number(event.data?.requestId);
+    if (!Number.isInteger(id)) return;
+    const r = await knex(T).where({ id }).first();
+    if (!r || r.status !== 'PENDING' || r.staff_notified_at) return;
+    const mail = require('../mail');
+    if (!mail.ready()) {
+      strapi.log.info(`[tiktok-access] new request #${id} (@${r.tiktok_username}); email off, staff see it in the console`);
+      return;
+    }
+    const perms = require('../../platform/permissions');
+    const staff = (await strapi.documents('api::platform.platform-staff').findMany({ filters: { status: 'ACTIVE' }, fields: ['userKey', 'roleKey'], limit: 200 }))
+      .filter((s) => perms.roleHas(s.roleKey, PERMISSION)).map((s) => Number(s.userKey)).filter(Number.isInteger);
+    if (!staff.length) { strapi.log.warn(`[tiktok-access] request #${id}: no active staff can handle TikTok access`); return; }
+    const [users, requester, brand] = await Promise.all([
+      knex('up_users').whereIn('id', staff).where({ blocked: false }).select('id', 'email', 'name', 'locale'),
+      knex('up_users').where({ id: r.requested_by }).first('name', 'username', 'email'),
+      knex('brands').where({ document_id: r.brand_id }).first('name'),
+    ]);
+    let sent = 0;
+    for (const u of users.filter((x) => x.email)) {
+      const ok = await mail.sendTemplate(strapi, 'tiktokAccessRequested', u.email, {
+        locale: u.locale, name: u.name || null, brandName: brand?.name ?? r.brand_id, username: r.tiktok_username,
+        requesterName: requester?.name || requester?.username || null, requesterEmail: requester?.email ?? null, note: r.note ?? null, requestedAt: r.created_at,
+      }, { tags: ['staff-tiktok-access'] });
+      if (ok) sent += 1;
+    }
+    // Delivered to at least one person: don't email again on a retry. None went out: let the outbox retry.
+    if (!sent) throw new Error(`could not email staff about TikTok request #${id}`);
+    await knex(T).where({ id }).update({ staff_notified_at: new Date() });
+  },
+};
+
 async function guards(strapi) {
   if (strapi.db.config.connection.client !== 'postgres') return;
   const run = (sql) => strapi.db.connection.raw(sql).catch((e) => strapi.log.warn(`[tiktok-access] ${sql.slice(0, 70)}…: ${e.message}`));
@@ -195,4 +237,4 @@ async function guards(strapi) {
   await run('create index if not exists tiktok_access_status_idx on tiktok_access_requests (status, created_at)');
 }
 
-module.exports = { createTiktokAccess, guards, normalizeUsername, AccessError, PERMISSION, STATUSES };
+module.exports = { createTiktokAccess, guards, staffMail, normalizeUsername, AccessError, PERMISSION, STATUSES };

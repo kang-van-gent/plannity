@@ -8,6 +8,7 @@ module.exports = {
   routes: [
     r('GET', '/status', 'status', { auth: false }),
     r('GET', '/events', 'events'),
+    r('GET', '/me/summary', 'summary'),
     r('GET', '/me/progress', 'progress'),
     r('GET', '/me/grants', 'grants'),
     r('POST', '/me/sync', 'sync'),

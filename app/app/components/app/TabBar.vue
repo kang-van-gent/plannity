@@ -13,7 +13,8 @@ const notify = useNotify()
 // Unread inbox/messages live under "More" on phones: show a dot there.
 const ntf = useNotifications()
 const chat = useChat()
-const moreUnread = computed(() => (features.notifications && ntf.unread.value > 0) || (features.chat && chat.unread.value > 0))
+const rewardsBadge = useRewardsBadge()
+const moreUnread = computed(() => (features.notifications && ntf.unread.value > 0) || (features.chat && chat.unread.value > 0) || rewardsBadge.attention.value)
 // Tabs follow the working view (mobile spec §2):
 // - creator view: Home · Find jobs · My work · Profile; "More" sits in the header instead.
 // - hiring view (brand/agency): Home · Calendar · Campaigns · More.

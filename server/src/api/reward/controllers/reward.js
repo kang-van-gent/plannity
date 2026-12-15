@@ -53,6 +53,9 @@ module.exports = {
 
   events: (ctx) => respond(ctx, (u) => rewards().listEvents(u)),
 
+  /** Menu badge: claimable cards, unused coupons/trials, running events (ids only). */
+  summary: (ctx) => respond(ctx, (u) => rewards().summary(u)),
+
   /** Per-event eligibility checklist (missions with counted progress are P1). */
   progress: (ctx) => respond(ctx, async (u) => (await rewards().listEvents(u)).map((e) => ({ eventId: e.id, state: e.status === 'AVAILABLE' ? 'ELIGIBLE' : e.status === 'NOT_ELIGIBLE' ? 'INELIGIBLE' : e.status, unmet: e.unmet }))),
 

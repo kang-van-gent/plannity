@@ -165,6 +165,8 @@ module.exports = {
     // Private files (file policy + creator documents) before chat, which reads the policy.
     await require('./private-files').bootstrap(strapi);
     await require('./services/social/tiktok-access').guards(strapi);
+    // New TikTok sandbox requests → email the staff who handle them.
+    require('./platform').registerConsumer(require('./services/social/tiktok-access').staffMail);
     // Workroom chat: after notifications (it registers rooms on that module's realtime gateway).
     await require('./chat').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);

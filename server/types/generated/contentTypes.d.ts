@@ -5615,6 +5615,7 @@ export interface ApiSocialConnectionTiktokAccess
     publishedAt: Schema.Attribute.DateTime;
     requestedBy: Schema.Attribute.Integer & Schema.Attribute.Required;
     staffNote: Schema.Attribute.Text;
+    staffNotifiedAt: Schema.Attribute.DateTime;
     status: Schema.Attribute.Enumeration<
       ['PENDING', 'ADDED', 'REJECTED', 'CANCELLED', 'REMOVED']
     > &

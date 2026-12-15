@@ -29,6 +29,8 @@ export interface RewardGrant {
   id: string; kind: RewardKind; source: 'EVENT' | 'REFERRAL' | 'STAFF'; status: GrantStatus; eventId: string | null
   reward: RewardDefinition; redeemBy: string | null; redeemedAt: string | null; createdAt: string; couponId: string | null; title: L10n | null
 }
+/** Menu badge: rewards to get now, unused coupons/trials, and running events ("<id>:<version>"). */
+export interface RewardSummary { claimable: number; unused: number; live: string[] }
 export interface PromoLot { id: string; available: number; expiresAt: string | null; skus: string[]; expiringSoon: boolean }
 export interface WalletSplit { available: number; reserved: number; purchasedAvailable: number; promoAvailable: number; promoLots: PromoLot[] }
 export interface MyRewards { grants: RewardGrant[]; wallet: WalletSplit }

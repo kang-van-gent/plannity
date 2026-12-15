@@ -17,6 +17,7 @@ const text = useRewardText()
 const l10n = useL10n()
 const features = useFeatures()
 const { refresh: refreshWallet } = useWallet()
+const badge = useRewardsBadge()
 
 const TABS = ['events', 'missions', 'my-rewards', 'referrals'] as const
 type Tab = typeof TABS[number]
@@ -38,6 +39,9 @@ onMounted(async () => {
   events.refresh()
   mine.refresh()
   if (features.referrals) referral.refresh()
+  // Opening Rewards = every running event is seen; the number updates after the auto-claims above.
+  await badge.refresh()
+  badge.markSeen()
 })
 
 // ---- events -------------------------------------------------------------------
@@ -55,6 +59,7 @@ async function claim(card: RewardCard) {
     busy.value = null
     events.refresh({ silent: true })
     mine.refresh({ silent: true })
+    badge.refresh()
   }
 }
 function explain(e: unknown) {
@@ -102,6 +107,7 @@ async function activate(g: RewardGrant) {
   } finally {
     busy.value = null
     mine.refresh({ silent: true })
+    badge.refresh()
   }
 }
 const useCoupon = (g: RewardGrant) => navigateTo({ path: '/app/plan', query: { coupon: g.couponId ?? undefined } })

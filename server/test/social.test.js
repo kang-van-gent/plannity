@@ -92,3 +92,46 @@ test('tiktok sandbox access: usernames from @handle, plain text or a profile lin
   assert.equal(normalizeUsername('tiktok.com/@cafe_bkk/video/123'), 'cafe_bkk');
   for (const bad of ['', '@', 'a', 'has space', 'trailing.', 'x'.repeat(25), 'emoji😀', 'https://instagram.com/@x']) assert.equal(normalizeUsername(bad), null, bad);
 });
+
+test('tiktok sandbox access: new request emails each staff member who handles it, once', async () => {
+  const mailPath = require.resolve('../src/services/mail');
+  const realMail = require.cache[mailPath];
+  const sent = [];
+  require.cache[mailPath] = { id: mailPath, filename: mailPath, loaded: true, exports: { ready: () => true, sendTemplate: async (_s, name, to, data) => { sent.push({ name, to, data }); return true; } } };
+  try {
+    delete require.cache[require.resolve('../src/services/social/tiktok-access')];
+    const { staffMail } = require('../src/services/social/tiktok-access');
+    const tables = {
+      tiktok_access_requests: [{ id: 7, status: 'PENDING', tiktok_username: 'cafe.bkk', brand_id: 'b1', requested_by: 5, note: 'ด่วน', created_at: new Date(), staff_notified_at: null }],
+      up_users: [{ id: 1, email: 'boss@x.test', name: 'Boss', locale: 'th', blocked: false }, { id: 2, email: 'mod@x.test', name: 'Mod', locale: 'en', blocked: false }, { id: 5, email: 'mai@x.test', name: 'Mai', username: 'mai' }],
+      brands: [{ document_id: 'b1', name: 'Cafe BKK' }],
+    };
+    const knex = (t) => {
+      let rows = [...tables[t]];
+      const q = {
+        where(o) { rows = rows.filter((r) => Object.entries(o).every(([k, v]) => r[k] === v)); return q; },
+        whereIn(k, vs) { rows = rows.filter((r) => vs.includes(r[k])); return q; },
+        select() { return Promise.resolve(rows); },
+        first() { return Promise.resolve(rows[0]); },
+        update(patch) { rows.forEach((r) => Object.assign(tables[t].find((x) => x.id === r.id), patch)); return Promise.resolve(rows.length); },
+      };
+      return q;
+    };
+    const strapi = {
+      db: { connection: knex },
+      log: { info() {}, warn() {} },
+      documents: () => ({ findMany: async () => [{ userKey: '1', roleKey: 'SUPER_ADMIN' }, { userKey: '2', roleKey: 'MODERATOR' }] }),
+    };
+    const event = { data: { requestId: '7' } };
+    await staffMail.handle(event, { strapi });
+    assert.deepEqual(sent.map((m) => m.to), ['boss@x.test'], 'only staff whose role can manage TikTok access');
+    assert.equal(sent[0].name, 'tiktokAccessRequested');
+    assert.equal(sent[0].data.username, 'cafe.bkk');
+    assert.equal(sent[0].data.brandName, 'Cafe BKK');
+    assert.ok(tables.tiktok_access_requests[0].staff_notified_at, 'marked as notified');
+    await staffMail.handle(event, { strapi });
+    assert.equal(sent.length, 1, 'a redelivered event does not email again');
+  } finally {
+    if (realMail) require.cache[mailPath] = realMail; else delete require.cache[mailPath];
+  }
+});
