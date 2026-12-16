@@ -134,7 +134,7 @@ test('transfer policy: recruitment stage, confirmed permission, no money/offers/
   assert.deepEqual(G.transferBlockers({ ...base, pendingTransfer: true, dest }), ['TRANSFER_IN_PROGRESS']);
   assert.deepEqual(G.transferBlockers({ ...base, dest: null }), ['DESTINATION_NOT_FOUND']);
   assert.deepEqual(G.transferBlockers({ ...base, dest: { ...dest, documentId: 'agent1' } }), ['SAME_BRAND', 'DESTINATION_IS_SOURCING_BRAND']);
-  assert.deepEqual(G.transferBlockers({ ...base, dest: { ...dest, campboardVerification: 'PENDING', ownerId: null, archivedAt: 'x' } }), ['DESTINATION_ARCHIVED', 'DESTINATION_UNVERIFIED', 'DESTINATION_NO_OWNER']);
+  assert.deepEqual(G.transferBlockers({ ...base, dest: { ...dest, campboardVerification: 'PENDING', ownerId: null, archivedAt: 'x' } }), ['DESTINATION_ARCHIVED', 'DESTINATION_NO_OWNER']);
   assert.deepEqual(G.transferBlockers({ campaign: null }), ['CAMPAIGN_NOT_FOUND']);
 });
 

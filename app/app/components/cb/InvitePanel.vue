@@ -60,7 +60,7 @@ async function send(close: () => void) {
       <CbField :label="t('cbd.invite.campaign')" for="inv-c"><UiSelect id="inv-c" v-model="campaignId" :options="options" /></CbField>
       <div v-if="selected" class="rounded-2xl bg-surface-2 p-3 text-sm">
         <p class="font-semibold">{{ selected.brief.title }}</p>
-        <p class="text-muted">{{ selected.brief.cashPerCreatorSatang ? formatTHB(selected.brief.cashPerCreatorSatang, locale) : t('cb.common.noCash') }} · {{ t('cb.common.closes', { date: formatDate(selected.brief.dates.applicationClosesAt, locale) }) }}</p>
+        <p class="text-muted">{{ hasCash(selected.brief) ? formatCashRange(selected.brief.cashPerCreatorSatang, selected.brief.cashMaxPerCreatorSatang, locale) : t('cb.common.noCash') }} · {{ t('cb.common.closes', { date: formatDate(selected.brief.dates.applicationClosesAt, locale) }) }}</p>
       </div>
       <p v-if="selected && pendingIds.has(selected.id)" class="rounded-2xl bg-sun/10 p-3 text-sm">{{ t('cbd.invite.alreadyInvitedBody') }}</p>
       <CbField :label="t('cbd.invite.message')" for="inv-m" :hint="`${message.length}/500`" :error="error" optional>

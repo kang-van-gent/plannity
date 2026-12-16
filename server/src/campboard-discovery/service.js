@@ -502,7 +502,7 @@ function createDiscovery(strapi) {
     return {
       id: i.documentId, campaignId: i.campaignId, brandId: i.brandId, profileId: i.profileId, status: i.status, message: i.message ?? '',
       expiresAt: i.expiresAt ?? null, respondedAt: i.respondedAt ?? null, createdAt: i.createdAt, applicationId: i.applicationId ?? null, version: i.version,
-      campaign: c ? { id: c.documentId, title: c.brief?.title ?? c.title ?? '—', brandName: c.brand?.name ?? '—', brandColor: c.brand?.color ?? '#6C4CF5', brandLogoUrl: c.brand?.logoUrl ?? null, closesOn: c.closesOn ?? null, cashPerCreatorSatang: c.brief?.cashPerCreatorSatang ?? 0, giftValueSatang: c.brief?.giftValueSatang ?? 0, deliverables: arr(c.brief?.deliverables) } : null,
+      campaign: c ? { id: c.documentId, title: c.brief?.title ?? c.title ?? '—', brandName: c.brand?.name ?? '—', brandColor: c.brand?.color ?? '#6C4CF5', brandLogoUrl: c.brand?.logoUrl ?? null, closesOn: c.closesOn ?? null, cashPerCreatorSatang: c.brief?.cashPerCreatorSatang ?? 0, cashMaxPerCreatorSatang: c.brief?.cashMaxPerCreatorSatang ?? null, giftValueSatang: c.brief?.giftValueSatang ?? 0, deliverables: arr(c.brief?.deliverables) } : null,
       ...extra,
     };
   }
@@ -513,7 +513,7 @@ function createDiscovery(strapi) {
     const c = await loadCampaign(campaignId);
     if (!c?.brand) notFound('Campaign not found');
     await brandRole(user, c.brand.documentId, 'campaign.manage');
-    if (!isOpenCampaign(c) || c.brand.campboardVerification !== 'VERIFIED' || c.brand.archivedAt) fail(409, 'CAMPAIGN_CLOSED', 'Invite creators while the campaign is open for applications');
+    if (!isOpenCampaign(c) || c.brand.archivedAt) fail(409, 'CAMPAIGN_CLOSED', 'Invite creators while the campaign is open for applications');
     const profileId = String(input.profileId ?? '');
     const p = await docs(UID.PROFILE).findOne({ documentId: profileId, populate: { user: { fields: ['id', 'blocked'] } } });
     // Only listed creators can get a NEW directory invitation; anything else looks like "not found".

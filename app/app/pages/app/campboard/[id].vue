@@ -121,7 +121,7 @@ const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.va
         <dl class="mt-4 grid grid-cols-3 gap-2 lg:hidden">
           <div class="col-span-3 rounded-2xl bg-surface px-4 py-3 shadow-soft">
             <dt class="text-xs text-muted">{{ t('cb.common.perCreator') }}</dt>
-            <dd v-if="c.cashPerCreatorSatang" class="font-display text-2xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}</dd>
+            <dd v-if="hasCash(c)" class="font-display text-2xl font-bold tabular-nums">{{ formatCashRange(c.cashPerCreatorSatang, c.cashMaxPerCreatorSatang, locale) }}</dd>
             <dd v-else class="font-display text-lg font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</dd>
             <dd v-if="c.giftValueSatang" class="text-sm text-muted">{{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}</dd>
           </div>
@@ -143,7 +143,7 @@ const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.va
         <aside class="space-y-4 lg:sticky lg:top-24">
           <!-- pay & capacity (phones show it in the header) -->
           <section v-anim class="card card-pad max-lg:hidden">
-            <p v-if="c.cashPerCreatorSatang" class="font-display text-3xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}</p>
+            <p v-if="hasCash(c)" class="font-display text-3xl font-bold tabular-nums">{{ formatCashRange(c.cashPerCreatorSatang, c.cashMaxPerCreatorSatang, locale) }}</p>
             <p v-else class="font-display text-xl font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
             <p class="text-xs text-muted">{{ t('cb.common.perCreator') }}<template v-if="c.giftValueSatang"> · {{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}</template></p>
             <div class="mt-3 grid grid-cols-2 gap-2 text-sm">

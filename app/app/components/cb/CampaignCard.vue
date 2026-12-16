@@ -3,7 +3,7 @@ import { CalendarClock, Gift, Package, Users } from '@lucide/vue'
 import type { MarketCampaign } from '~/types/campboard'
 
 // A CampBoard listing card. `preview` = the wizard's "what creators will see".
-const props = defineProps<{ c: Pick<MarketCampaign, 'brandName' | 'brandColor' | 'brandLogoUrl' | 'brandVerified' | 'title' | 'type' | 'objective' | 'category' | 'description' | 'platforms' | 'cashPerCreatorSatang' | 'giftValueSatang' | 'shippingRequired' | 'dates' | 'slotLimit' | 'slotsOpen' | 'eligibility'> & Partial<Pick<MarketCampaign, 'id' | 'isOwnBrand' | 'myApplication'>>; preview?: boolean }>()
+const props = defineProps<{ c: Pick<MarketCampaign, 'brandName' | 'brandColor' | 'brandLogoUrl' | 'brandVerified' | 'title' | 'type' | 'objective' | 'category' | 'description' | 'platforms' | 'cashPerCreatorSatang' | 'cashMaxPerCreatorSatang' | 'giftValueSatang' | 'shippingRequired' | 'dates' | 'slotLimit' | 'slotsOpen' | 'eligibility'> & Partial<Pick<MarketCampaign, 'id' | 'isOwnBrand' | 'myApplication'>>; preview?: boolean }>()
 const { t, locale } = useLocale()
 const today = todayISO()
 const closesSoon = computed(() => diffDays(props.c.dates.applicationClosesAt, today) <= 3)
@@ -29,7 +29,7 @@ const linked = computed(() => !props.preview && !!props.c.id)
     <div class="mt-auto pt-4">
       <div class="flex flex-wrap items-end justify-between gap-2 rounded-2xl bg-surface-2 px-3 py-2.5">
         <div>
-          <p v-if="c.cashPerCreatorSatang > 0" class="font-display text-xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}<span class="ml-1 text-xs font-medium text-muted">{{ t('cb.common.perCreator') }}</span></p>
+          <p v-if="hasCash(c)" class="font-display text-xl font-bold tabular-nums">{{ formatCashRange(c.cashPerCreatorSatang, c.cashMaxPerCreatorSatang, locale) }}<span class="ml-1 text-xs font-medium text-muted">{{ t('cb.common.perCreator') }}</span></p>
           <p v-else class="font-display text-base font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
           <p v-if="c.giftValueSatang > 0" class="mt-0.5 flex items-center gap-1 text-xs text-muted"><Gift class="size-3.5 text-pink" />{{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}<Package v-if="c.shippingRequired" class="size-3.5" /></p>
         </div>

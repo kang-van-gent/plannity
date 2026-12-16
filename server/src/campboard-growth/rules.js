@@ -214,7 +214,6 @@ function transferBlockers({ campaign, source, dest, counts = {}, sourcing = [], 
     else {
       if (dest.documentId === from) b.push('SAME_BRAND');
       if (dest.archivedAt) b.push('DESTINATION_ARCHIVED');
-      if (dest.campboardVerification !== 'VERIFIED') b.push('DESTINATION_UNVERIFIED');
       if (!dest.ownerId) b.push('DESTINATION_NO_OWNER');
       if (sourcing.includes(dest.documentId)) b.push('DESTINATION_IS_SOURCING_BRAND');
     }

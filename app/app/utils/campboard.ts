@@ -12,7 +12,8 @@ import type { ISODate } from '~/types'
 
 // ---------------------------------------------------------------- config (spec §16)
 export const CAMPBOARD_CONFIG = {
-  publishCredits: 10,
+  /** Free to start (pricing v2). The server's publish quote is authoritative. */
+  publishCredits: 0,
   /** Paid applications are behind their own flag and off at beta. */
   applyCredits: 0,
   offerTtlHours: 48,
@@ -151,7 +152,10 @@ export function validateCampaignDraft(input: CampaignDraftInput, today: ISODate)
   if (!Number.isInteger(input.slotLimit) || input.slotLimit < 1 || input.slotLimit > CAMPBOARD_CONFIG.maxSlots) e.slotLimit = 'slots'
   if (!Number.isInteger(b.cashPerCreatorSatang) || b.cashPerCreatorSatang < 0) e.cash = 'invalid_money'
   if (!Number.isInteger(b.giftValueSatang) || b.giftValueSatang < 0) e.gift = 'invalid_money'
-  if (b.cashPerCreatorSatang === 0 && b.giftValueSatang === 0) e.cash = 'no_compensation'
+  const max = b.cashMaxPerCreatorSatang ?? null
+  if (max !== null && (!Number.isInteger(max) || max < 0)) e.cashMax = 'invalid_money'
+  else if (max !== null && !e.cash && max <= b.cashPerCreatorSatang) e.cashMax = 'range_order'
+  if (b.cashPerCreatorSatang === 0 && !max && b.giftValueSatang === 0) e.cash = 'no_compensation'
   if (b.giftValueSatang > 0 && !b.giftDescription.trim()) e.giftDescription = 'required'
   if (!Number.isInteger(input.budgetSatang) || input.budgetSatang < 0) e.budget = 'invalid_money'
   else if (input.budgetSatang < b.cashPerCreatorSatang) e.budget = 'budget_below_one'
@@ -203,3 +207,11 @@ export function compactNumber(n: number | null | undefined, locale: string): str
 
 /** Month key (YYYY-MM) for grouping. */
 export const monthKey = (iso: string) => iso.slice(0, 7)
+
+/** Per-creator pay as shown to people: "฿3,000", "฿2,000 – ฿5,000" or "Up to ฿5,000". '' when there is no cash. */
+export function formatCashRange(min: number, max: number | null | undefined, locale: string): string {
+  if (max && max > min) return min > 0 ? `${formatTHB(min, locale)} – ${formatTHB(max, locale)}` : `${locale === 'th' ? 'ไม่เกิน' : 'Up to'} ${formatTHB(max, locale)}`
+  return min > 0 ? formatTHB(min, locale) : ''
+}
+/** Any cash on offer (fixed or a range). */
+export const hasCash = (c: { cashPerCreatorSatang: number; cashMaxPerCreatorSatang?: number | null }) => c.cashPerCreatorSatang > 0 || (c.cashMaxPerCreatorSatang ?? 0) > 0

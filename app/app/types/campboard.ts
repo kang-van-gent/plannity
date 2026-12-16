@@ -152,6 +152,8 @@ export interface CampaignBrief {
   eligibility: CampaignEligibility
   /** 0 = gifting only (shown explicitly as "no cash"). */
   cashPerCreatorSatang: number
+  /** Top of a pay range; null/absent = fixed pay. cashPerCreatorSatang is then the bottom. */
+  cashMaxPerCreatorSatang?: number | null
   giftValueSatang: number
   giftDescription: string
   /** Days after delivery is accepted. */
@@ -247,6 +249,8 @@ export interface MarketCampaign {
   deliverables: DeliverableSpec[]
   eligibility: CampaignEligibility
   cashPerCreatorSatang: number
+  /** Top of a pay range; null/absent = fixed pay. cashPerCreatorSatang is then the bottom. */
+  cashMaxPerCreatorSatang?: number | null
   giftValueSatang: number
   giftDescription: string
   shippingRequired: boolean

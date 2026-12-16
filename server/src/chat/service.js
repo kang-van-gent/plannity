@@ -223,7 +223,7 @@ function createChat(strapi) {
       const prof = await docs(UID.PROFILE).findFirst({ filters: { user: { id: uid } }, fields: ['documentId'] });
       if (!prof) fail(409, 'VERIFICATION_REQUIRED', 'Create your creator profile first');
       const app = await docs(UID.APP).findFirst({ filters: { appKey: `${c.documentId}:${prof.documentId}` }, fields: ['documentId', 'assignmentId'] });
-      const listed = ['RECRUITING', 'ACTIVE'].includes(c.lifecycle) && !c.moderationHidden && c.brand.campboardVerification === 'VERIFIED' && !c.brand.archivedAt;
+      const listed = ['RECRUITING', 'ACTIVE'].includes(c.lifecycle) && !c.moderationHidden && !c.brand.archivedAt;
       if (!listed && !app) notFound();
       creatorUid = uid;
       assignmentId = app?.assignmentId ?? null;

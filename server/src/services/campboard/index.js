@@ -174,7 +174,7 @@ module.exports = ({ strapi }) => {
       asg,
     };
   }
-  const isListedRow = (c) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && c.brand?.campboardVerification === 'VERIFIED' && !c.brand?.archivedAt && !c.moderationHidden;
+  const isListedRow = (c) => (c.lifecycle === 'RECRUITING' || c.lifecycle === 'ACTIVE') && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today() && !c.brand?.archivedAt && !c.moderationHidden;
 
   async function campaignView(c, user) {
     const brandDoc = c.brand?.documentId;
@@ -194,7 +194,7 @@ module.exports = ({ strapi }) => {
         : { budgetSatang: 0, reservedSatang: 0, committedSatang: 0, paidNetSatang: 0, withholdingSatang: 0, remainingSatang: 0 },
       caps: {
         manage: roleCan(role, 'campaign.manage'), review: roleCan(role, 'campaign.review'), finance, payment: roleCan(role, 'campaign.payment_report'),
-        publish: role === 'owner' && c.brand?.owner?.id === user.id,
+        publish: R.CONFIG.publishCredits > 0 ? role === 'owner' && c.brand?.owner?.id === user.id : roleCan(role, 'campaign.manage'),
       },
       version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt,
       // Discovery spec §4.3: where the draft came from (the template itself never changes it later).
@@ -230,7 +230,7 @@ module.exports = ({ strapi }) => {
     return {
       id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: c.brand?.campboardVerification === 'VERIFIED',
       title: br.title, type: br.type, objective: br.objective, category: br.category, description: br.description, platforms: R.platformsOfBrief(br),
-      deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, giftValueSatang: br.giftValueSatang,
+      deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, cashMaxPerCreatorSatang: br.cashMaxPerCreatorSatang ?? null, giftValueSatang: br.giftValueSatang,
       giftDescription: br.giftDescription, shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: br.rights, disclosure: br.disclosure,
       permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote, dates: br.dates, slotLimit: c.slotLimit,
       slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed), briefRevision: c.briefRevision, publishedAt: c.listedAt ?? c.createdAt,
@@ -691,7 +691,7 @@ module.exports = ({ strapi }) => {
     // ---------------------------------------------------------- marketplace
     async board(user, q = {}) {
       await sweep();
-      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { campboardVerification: 'VERIFIED', archivedAt: { $null: true } }, $or: [{ moderationHidden: false }, { moderationHidden: { $null: true } }] }, { populate: CAMPAIGN_POP });
+      const all = await many(CAMPAIGN, { lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { archivedAt: { $null: true } }, $or: [{ moderationHidden: false }, { moderationHidden: { $null: true } }] }, { populate: CAMPAIGN_POP });
       const profile = await profileOf(user.id);
       let rows = await Promise.all(all.map((c) => marketView(c, user, profile)));
       const search = String(q.search ?? '').trim().toLowerCase().slice(0, 100);
@@ -702,9 +702,9 @@ module.exports = ({ strapi }) => {
         && (!q.objective || q.objective === 'all' || c.objective === q.objective)
         && (!q.category || q.category === 'all' || c.category === q.category)
         && (!q.region || q.region === 'all' || !c.eligibility.region || c.eligibility.region === q.region || c.eligibility.region === 'nationwide')
-        && (!minCash || c.cashPerCreatorSatang >= minCash));
+        && (!minCash || (c.cashMaxPerCreatorSatang ?? c.cashPerCreatorSatang) >= minCash));
       const sort = ['closing', 'cash'].includes(q.sort) ? q.sort : 'newest';
-      rows.sort((a, b) => (sort === 'closing' ? a.dates.applicationClosesAt.localeCompare(b.dates.applicationClosesAt) : sort === 'cash' ? b.cashPerCreatorSatang - a.cashPerCreatorSatang : String(b.publishedAt).localeCompare(String(a.publishedAt))) || a.id.localeCompare(b.id));
+      rows.sort((a, b) => (sort === 'closing' ? a.dates.applicationClosesAt.localeCompare(b.dates.applicationClosesAt) : sort === 'cash' ? (b.cashMaxPerCreatorSatang ?? b.cashPerCreatorSatang) - (a.cashMaxPerCreatorSatang ?? a.cashPerCreatorSatang) : String(b.publishedAt).localeCompare(String(a.publishedAt))) || a.id.localeCompare(b.id));
       const pageSize = Math.min(48, Math.max(1, Number(q.pageSize) || 12));
       const page = Math.max(1, Number(q.page) || 1);
       return { data: rows.slice((page - 1) * pageSize, page * pageSize), meta: { page, pageSize, total: rows.length, pageCount: Math.max(1, Math.ceil(rows.length / pageSize)) } };
@@ -732,7 +732,7 @@ module.exports = ({ strapi }) => {
       return {
         id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: true,
         title: br.title, type: br.type, objective: br.objective, category: br.category, description: br.description, platforms: R.platformsOfBrief(br),
-        deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, giftValueSatang: br.giftValueSatang,
+        deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, cashMaxPerCreatorSatang: br.cashMaxPerCreatorSatang ?? null, giftValueSatang: br.giftValueSatang,
         giftDescription: br.giftDescription, shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: br.rights, disclosure: br.disclosure,
         permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote, dates: br.dates, slotLimit: c.slotLimit, selectionCriteria: br.selectionCriteria ?? [], checklist: br.checklist ?? [],
         slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed), briefRevision: c.briefRevision, publishedAt: c.listedAt ?? c.createdAt,
@@ -831,12 +831,14 @@ module.exports = ({ strapi }) => {
     async publishQuote(user, id) {
       const c = await campaignAccess(user, id, 'campaign.read');
       const payerIsMe = c.brand.owner?.id === user.id;
-      return { feeCredits: R.CONFIG.publishCredits, available: payerIsMe ? n((await walletFor(strapi, user.id)).available) : 0, payerIsMe };
+      const fee = R.CONFIG.publishCredits;
+      return { feeCredits: fee, available: payerIsMe && fee > 0 ? n((await walletFor(strapi, user.id)).available) : 0, payerIsMe };
     },
     async publish(user, id, input = {}) {
       await sweep();
       const c0 = await campaignAccess(user, id, 'campaign.read');
       const ownerId = c0.brand.owner?.id;
+      const fee = R.CONFIG.publishCredits;
       const key = String(input.idempotencyKey ?? '').slice(0, 100);
       if (!key) invalid({ idempotencyKey: 'required' });
       return tx([`campaign:${id}`, `wallet:${ownerId}`], async () => {
@@ -844,9 +846,11 @@ module.exports = ({ strapi }) => {
         // Replays of the same request return the original result (no second charge).
         if (c.publishKey && c.publishKey === key) return campaignView(c, user);
         if (c.lifecycle !== 'DRAFT') transition('Already published');
-        if (ownerId !== user.id || (await roleIn(user, c.brand.documentId)) !== 'owner') forbidden('Only the brand’s billing owner can publish (it uses their credits)');
+        // Free publishing: anyone who can manage the brand's campaigns may post. A paid fee stays owner-only (it spends their credits).
+        if (fee > 0) { if (ownerId !== user.id || (await roleIn(user, c.brand.documentId)) !== 'owner') forbidden('Only the brand’s billing owner can publish (it uses their credits)'); }
+        else if (!(await can(user, c.brand.documentId, 'campaign.manage'))) forbidden('You can’t publish this brand’s campaigns');
         if ((await brandFeatures(strapi, c.brand.documentId)).locked) forbidden('This brand is locked until its plan is renewed');
-        if (c.brand.campboardVerification !== 'VERIFIED') err(409, 'VERIFICATION_REQUIRED', 'Verify the brand before publishing');
+        // Brand business verification is an optional trust badge, not a gate on posting (2026-12-16).
         // Externally sourced campaigns (growth spec §4): the real Agency's permission must be on record first.
         if (require('../../campboard-growth/rules').isSourcingBrand(c.brand.documentId)) {
           const src = await docs('api::campboard.campaign-source').findFirst({ filters: { campaignId: id }, fields: ['permissionStatus'] });
@@ -854,24 +858,27 @@ module.exports = ({ strapi }) => {
         }
         if (Number(input.expectedVersion) !== c.version) err(409, 'VERSION_CONFLICT', 'The campaign changed. Review it again.');
         // The client acknowledges the fee it saw; if the price changed, never charge silently.
-        if (Number(input.acknowledgedFeeCredits) !== R.CONFIG.publishCredits) err(409, 'CONFLICT', `The publish fee is now ${R.CONFIG.publishCredits} credits`, { fee: String(R.CONFIG.publishCredits) });
+        if (Number(input.acknowledgedFeeCredits ?? 0) !== fee) err(409, 'CONFLICT', `The publish fee is now ${fee} credits`, { fee: String(fee) });
         const e = R.validateCampaignDraft({ slotLimit: c.slotLimit, budgetSatang: c.budgetSatang, brief: R.sanitizeBrief(c.brief) }, today());
         // Technical / chemical products: only brand-approved claims (discovery spec §4.2).
         if (c.claimsRequired && !R.str(c.brief?.permittedClaims, 600)) e.permittedClaims = 'required_technical';
         if (Object.keys(e).length) invalid(e);
         const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-        if ((await strapi.documents(LEDGER).count({ filters: { refType: 'campaign', type: 'consume', wallet: { user: { id: ownerId } }, createdAt: { $gte: since } } })) >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
-        // Charge exactly once per campaign (unique ledger operationKey), in the same transaction as the listing.
-        // Eligible promotional credits (rewards) are used first, earliest expiry first, then purchased ones.
-        try {
-          await spendCredits(strapi, { userId: ownerId, amount: R.CONFIG.publishCredits, operationKey: `campaign_publish:${id}`, refType: 'campaign', refId: id, sku: 'campaign_publish' });
-        } catch (e) {
-          if (e instanceof CreditError && e.code === 'INSUFFICIENT_CREDITS') err(409, 'INSUFFICIENT_CREDITS', 'Not enough credits');
-          throw e;
+        // Abuse guard per brand (no longer tied to credit debits, since publishing is free).
+        if ((await docs(CAMPAIGN).count({ filters: { brand: { documentId: c.brand.documentId }, listedAt: { $gte: since } } })) >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
+        if (fee > 0) {
+          // Charge exactly once per campaign (unique ledger operationKey), in the same transaction as the listing.
+          // Eligible promotional credits (rewards) are used first, earliest expiry first, then purchased ones.
+          try {
+            await spendCredits(strapi, { userId: ownerId, amount: fee, operationKey: `campaign_publish:${id}`, refType: 'campaign', refId: id, sku: 'campaign_publish' });
+          } catch (e) {
+            if (e instanceof CreditError && e.code === 'INSUFFICIENT_CREDITS') err(409, 'INSUFFICIENT_CREDITS', 'Not enough credits');
+            throw e;
+          }
         }
-        await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'RECRUITING', recruitmentState: 'OPEN', listedAt: nowISO(), feeCredits: R.CONFIG.publishCredits, publishKey: key, version: c.version + 1 } });
+        await docs(CAMPAIGN).update({ documentId: id, data: { lifecycle: 'RECRUITING', recruitmentState: 'OPEN', listedAt: nowISO(), feeCredits: fee, publishKey: key, version: c.version + 1 } });
         await fact({ type: 'campaign.published', aggregateType: 'campaign', aggregateId: id, aggregateVersion: c.version + 1, actorUserId: user.id, brandId: c.brand.documentId, data: { campaignId: id } });
-        strapi.log.info(`[campboard] campaign ${id} published (${R.CONFIG.publishCredits} credits from user ${ownerId})`);
+        strapi.log.info(`[campboard] campaign ${id} published by user ${user.id} (${fee} credits)`);
         return campaignView(await loadCampaign(id), user);
       });
     },

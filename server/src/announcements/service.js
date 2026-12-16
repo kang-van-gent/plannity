@@ -101,6 +101,31 @@ function validate(input = {}, { partial = false } = {}) {
   return { data: Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined)), fieldErrors: fe };
 }
 
+// ------------------------------------------------------------------ media (images & videos)
+const MEDIA_TAG = 'plannity:announcement';
+const MAX_MEDIA = () => Number(process.env.ANNOUNCEMENT_MEDIA_MAX_COUNT || 10);
+const IMAGE_MAX_MB = () => Number(process.env.ANNOUNCEMENT_IMAGE_MAX_MB || 10);
+const VIDEO_MAX_MB = () => Number(process.env.ANNOUNCEMENT_VIDEO_MAX_MB || 100);
+/** Real type from the first bytes (names and client-claimed types are not trusted). */
+function sniffMedia(b) {
+  const img = require('../utils/image-type').sniffImageType(b);
+  if (img) return img;
+  if (!b || b.length < 12) return null;
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'video/webm';
+  if (b.toString('latin1', 4, 8) === 'ftyp') {
+    const brand = b.toString('latin1', 8, 12);
+    if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1|avif)$/.test(brand)) return null;
+    return brand === 'qt  ' ? 'video/quicktime' : 'video/mp4';
+  }
+  return null;
+}
+/** Stored snapshot of one uploaded file (no internal paths). */
+const mediaItem = (f) => ({
+  id: Number(f.id), kind: String(f.mime).startsWith('video/') ? 'video' : 'image', url: f.url,
+  thumbnailUrl: f.formats?.small?.url || f.formats?.thumbnail?.url || null, mime: f.mime,
+  width: f.width ?? null, height: f.height ?? null, name: String(f.name ?? '').slice(0, 120),
+});
+
 /** Does this role string (e.g. "brand_owner+creator") match the targeted roles? */
 const roleMatches = (role, targets) => {
   const mine = String(role || 'none').split('+');
@@ -162,7 +187,7 @@ function createAnnouncements(strapi) {
 
   // ---------------------------------------------------------------- admin
   const adminView = (a, counts = {}) => ({
-    id: a.documentId, title: a.title, summary: a.summary, body: a.body, category: a.category, priority: a.priority, status: a.status,
+    id: a.documentId, title: a.title, summary: a.summary, body: a.body, media: arr(a.media), category: a.category, priority: a.priority, status: a.status,
     pinned: Boolean(a.pinned), placements: arr(a.placements), ctaLabel: a.ctaLabel, ctaUrl: a.ctaUrl,
     audienceType: a.audienceType, audienceRoles: arr(a.audienceRoles), audienceUserCount: arr(a.audienceUserIds).length,
     audienceUserIds: arr(a.audienceUserIds), requiresAck: Boolean(a.requiresAck), version: Number(a.version ?? 1), rowVersion: Number(a.rowVersion ?? 1),
@@ -204,8 +229,46 @@ function createAnnouncements(strapi) {
 
   const needsUserTargeting = (data, who) => data.audienceType === 'USERS' && !require('../platform/permissions').staffCan(who.staff, 'platform.users.read');
 
+  /** Only files uploaded through the announcement uploader can be attached, in the order given. */
+  async function resolveMedia(input) {
+    const ids = [...new Set(arr(input).map((m) => Number(m?.id ?? m)).filter((n) => Number.isInteger(n) && n > 0))];
+    if (ids.length > MAX_MEDIA()) fail(400, 'INVALID_INPUT', `Up to ${MAX_MEDIA()} images or videos`, { media: 'too_many' });
+    if (!ids.length) return [];
+    const rows = await strapi.db.query('plugin::upload.file').findMany({ where: { id: { $in: ids }, caption: MEDIA_TAG } });
+    const byId = new Map(rows.map((f) => [Number(f.id), f]));
+    if (byId.size !== ids.length) fail(400, 'INVALID_INPUT', 'An attachment is missing. Upload it again.', { media: 'missing' });
+    return ids.map((id) => mediaItem(byId.get(id)));
+  }
+
+  /** Staff upload (multipart field "files"): returns stored items to attach via `media`. */
+  async function uploadMedia(files) {
+    const list = (Array.isArray(files) ? files : files ? [files] : []).slice(0, MAX_MEDIA() + 1);
+    if (!list.length) fail(400, 'INVALID_INPUT', 'No file received', { files: 'required' });
+    if (list.length > MAX_MEDIA()) fail(400, 'INVALID_INPUT', `Up to ${MAX_MEDIA()} files at a time`, { files: 'too_many' });
+    const fs = require('node:fs');
+    for (const f of list) {
+      const fd = fs.openSync(f.filepath, 'r');
+      const head = Buffer.alloc(16);
+      try { fs.readSync(fd, head, 0, 16, 0); } finally { fs.closeSync(fd); }
+      const type = sniffMedia(head);
+      const name = f.originalFilename || 'file';
+      if (!type) fail(400, 'FILE_TYPE', `"${name}" isn’t a JPG, PNG, WEBP, GIF, MP4, MOV or WEBM file.`);
+      const max = (type.startsWith('video/') ? VIDEO_MAX_MB() : IMAGE_MAX_MB()) * 1048576;
+      if (f.size > max) fail(400, 'FILE_TOO_LARGE', `"${name}" is larger than ${Math.round(max / 1048576)} MB.`);
+      f.mimetype = type;
+    }
+    const up = strapi.plugin('upload').service('upload');
+    const out = [];
+    for (const f of list) {
+      const [stored] = await up.upload({ data: { fileInfo: { name: f.originalFilename || 'file', caption: MEDIA_TAG } }, files: f });
+      out.push(mediaItem(stored));
+    }
+    return { items: out };
+  }
+
   async function create(who, input, meta) {
     const { data, fieldErrors } = validate(input);
+    data.media = await resolveMedia(input.media);
     if (Object.keys(fieldErrors).length) fail(400, 'INVALID_INPUT', 'Check the highlighted fields', fieldErrors);
     if (needsUserTargeting(data, who)) fail(403, 'FORBIDDEN', 'Targeting individual users needs the users permission');
     return strapi.db.transaction(async () => {
@@ -217,6 +280,7 @@ function createAnnouncements(strapi) {
 
   async function update(who, id, input, meta) {
     const { data, fieldErrors } = validate(input, { partial: true });
+    if (Object.prototype.hasOwnProperty.call(input, 'media')) data.media = await resolveMedia(input.media);
     if (Object.keys(fieldErrors).length) fail(400, 'INVALID_INPUT', 'Check the highlighted fields', fieldErrors);
     if (needsUserTargeting(data, who)) fail(403, 'FORBIDDEN', 'Targeting individual users needs the users permission');
     return strapi.db.transaction(async () => {
@@ -326,7 +390,7 @@ function createAnnouncements(strapi) {
 
   // ---------------------------------------------------------------- user side
   const userView = (a, st) => ({
-    id: a.documentId, title: a.title, summary: a.summary, category: a.category, priority: a.priority, pinned: Boolean(a.pinned),
+    id: a.documentId, title: a.title, summary: a.summary, media: arr(a.media), category: a.category, priority: a.priority, pinned: Boolean(a.pinned),
     placements: arr(a.placements), ctaLabel: a.ctaLabel, ctaUrl: a.ctaUrl, releasedAt: a.releasedAt, expiresAt: a.expiresAt,
     requiresAck: Boolean(a.requiresAck), version: Number(a.version ?? 1),
     readAt: st?.readAt ?? null, dismissedAt: st?.dismissedAt ?? null,
@@ -445,7 +509,7 @@ function createAnnouncements(strapi) {
     return { published, expired: expired?.count ?? 0 };
   }
 
-  return { list, detail, create, update, preview, publish, cancel, archive, removeDraft, metrics, board, unreadCount, show, read, readAll, dismiss, acknowledge, tick, estimate, eligibleIds, eligible };
+  return { list, detail, create, update, uploadMedia, preview, publish, cancel, archive, removeDraft, metrics, board, unreadCount, show, read, readAll, dismiss, acknowledge, tick, estimate, eligibleIds, eligible };
 }
 
 /** Inbox fan-out for placements including "inbox" (snapshot at publish; retries never duplicate). */

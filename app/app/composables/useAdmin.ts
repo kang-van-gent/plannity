@@ -24,7 +24,7 @@ export function useAdmin() {
     const once = async () => {
       const r = await $fetch<{ data: T }>(`/api/bff/admin/${path}`, {
         method: opts.method ?? 'GET',
-        body: opts.body === undefined ? undefined : { data: opts.body },
+        body: opts.body === undefined ? undefined : opts.body instanceof FormData ? opts.body : { data: opts.body },
         headers: { 'X-Requested-With': 'plannity', ...(opts.key ? { 'Idempotency-Key': opts.key } : {}), ...(opts.background ? { 'X-Staff-Background': '1' } : {}) },
       })
       return r.data

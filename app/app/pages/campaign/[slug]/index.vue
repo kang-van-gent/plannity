@@ -109,7 +109,7 @@ async function share() {
 
         <aside class="card card-pad space-y-4 lg:sticky lg:top-24">
           <div>
-            <p v-if="open.cashPerCreatorSatang" class="font-display text-3xl font-bold tabular-nums">{{ formatTHB(open.cashPerCreatorSatang, locale) }}</p>
+            <p v-if="hasCash(open)" class="font-display text-3xl font-bold tabular-nums">{{ formatCashRange(open.cashPerCreatorSatang, open.cashMaxPerCreatorSatang, locale) }}</p>
             <p v-else class="font-display text-xl font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
             <p class="text-xs text-muted">{{ t('cb.common.perCreator') }}<template v-if="open.giftValueSatang"> · {{ t('cb.common.giftValue', { amount: formatTHB(open.giftValueSatang, locale) }) }}</template></p>
             <p class="mt-1 text-xs text-muted">{{ open.payerNote ?? t(`cbg.payer.${open.payer}`, { publisher: open.publisher }) }}</p>

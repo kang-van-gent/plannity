@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Archive, CalendarClock, Eye, Megaphone, Pencil, Pin, Plus, Search, Send, Trash2, Undo2 } from '@lucide/vue'
+import { Archive, CalendarClock, ChevronLeft, ChevronRight, Eye, ImagePlus, LoaderCircle, Megaphone, Pencil, Pin, Plus, Search, Send, Trash2, Undo2, Video, X } from '@lucide/vue'
+import type { AnnouncementMedia } from '~/composables/useAnnouncements'
 import { isApiError, type ApiError } from '~/services/api/contract'
 import { toApiError } from '~/services/api/strapi'
 
@@ -14,7 +15,7 @@ const notify = useNotify()
 
 type Status = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED' | 'EXPIRED'
 interface Notice {
-  id: string; title: string; summary: string | null; body: string | null; category: string; priority: string; status: Status
+  id: string; title: string; summary: string | null; body: string | null; media: AnnouncementMedia[]; category: string; priority: string; status: Status
   pinned: boolean; placements: string[]; ctaLabel: string | null; ctaUrl: string | null
   audienceType: 'ALL' | 'ROLES' | 'USERS'; audienceRoles: string[]; audienceUserIds: number[]; audienceUserCount: number
   requiresAck: boolean; version: number; rowVersion: number; scheduledAt: string | null; releasedAt: string | null; expiresAt: string | null
@@ -75,7 +76,7 @@ const toLocalInput = (iso: string | null) => {
 const blank = () => ({
   title: '', summary: '', body: '', category: 'general', priority: 'normal', pinned: false, requiresAck: false,
   banner: false, inbox: true, ctaLabel: '', ctaUrl: '', audienceType: 'ALL' as Notice['audienceType'], audienceRoles: [] as string[],
-  audienceUserIds: '', expiresAt: '', materialRevision: false,
+  audienceUserIds: '', expiresAt: '', materialRevision: false, media: [] as AnnouncementMedia[],
 })
 const form = reactive(blank())
 const editing = ref<Notice | null>(null)
@@ -90,7 +91,7 @@ function compose(n?: Notice) {
   if (n) Object.assign(form, {
     title: n.title, summary: n.summary ?? '', body: n.body ?? '', category: n.category, priority: n.priority, pinned: n.pinned, requiresAck: n.requiresAck,
     banner: n.placements.includes('banner'), inbox: n.placements.includes('inbox'), ctaLabel: n.ctaLabel ?? '', ctaUrl: n.ctaUrl ?? '',
-    audienceType: n.audienceType, audienceRoles: [...n.audienceRoles], audienceUserIds: n.audienceUserIds.join(', '), expiresAt: toLocalInput(n.expiresAt),
+    audienceType: n.audienceType, audienceRoles: [...n.audienceRoles], audienceUserIds: n.audienceUserIds.join(', '), expiresAt: toLocalInput(n.expiresAt), media: [...(n.media ?? [])],
   })
   editing.value = n ?? null
   fe.value = {}
@@ -104,6 +105,7 @@ const payload = () => ({
   title: form.title, summary: form.summary, body: form.body, category: form.category, priority: form.priority, pinned: form.pinned, requiresAck: form.requiresAck,
   placements: ['board', ...(form.banner ? ['banner'] : []), ...(form.inbox ? ['inbox'] : [])],
   ctaLabel: form.ctaLabel, ctaUrl: form.ctaUrl, expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
+  media: form.media.map((m) => m.id),
   ...(editing.value?.status === 'PUBLISHED' ? {} : {
     audienceType: form.audienceType, audienceRoles: form.audienceRoles,
     audienceUserIds: form.audienceUserIds.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0),
@@ -135,6 +137,44 @@ async function save(): Promise<Notice | null> {
     void load()
     return n
   } catch (e) { failed(e); return null } finally { saving.value = false }
+}
+// ---- images & videos (uploaded first, attached on save in the order shown)
+const MEDIA_MAX = 10
+const IMG_MB = 10
+const VID_MB = 100
+const MEDIA_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'
+const mediaBase = String(useRuntimeConfig().public.mediaBaseUrl || '').replace(/\/$/, '')
+const mediaSrc = (u: string | null) => (u && u.startsWith('/') ? `${mediaBase}${u}` : u ?? '')
+const uploading = ref(0)
+const fileInput = ref<HTMLInputElement | null>(null)
+async function addMedia(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const picked = [...(input.files ?? [])]
+  input.value = ''
+  const room = MEDIA_MAX - form.media.length
+  if (picked.length > room) notify.warning(t('adm.ann.fe.too_many'))
+  const ok = picked.slice(0, Math.max(0, room)).filter((f) => {
+    const video = f.type.startsWith('video/')
+    if (!video && !f.type.startsWith('image/')) { notify.warning(t('adm.ann.f.badType', { name: f.name })); return false }
+    if (f.size > (video ? VID_MB : IMG_MB) * 1048576) { notify.warning(t('adm.ann.f.tooBig', { name: f.name })); return false }
+    return true
+  })
+  // One request per file: a large video doesn't hold up the images, and progress is visible.
+  for (const f of ok) {
+    uploading.value += 1
+    try {
+      const fd = new FormData()
+      fd.append('files', f, f.name)
+      const r = await admin.call<{ items: AnnouncementMedia[] }>('announcements/media', { method: 'POST', body: fd })
+      form.media.push(...r.items)
+    } catch (e) { admin.explain(e) } finally { uploading.value -= 1 }
+  }
+}
+function moveMedia(i: number, d: -1 | 1) {
+  const j = i + d
+  if (j < 0 || j >= form.media.length) return
+  const [m] = form.media.splice(i, 1)
+  form.media.splice(j, 0, m!)
 }
 const fieldMsg = (k: string) => (fe.value[k] ? t(`adm.ann.fe.${fe.value[k]}`) : '')
 
@@ -243,6 +283,7 @@ const audienceText = (n: Notice) => (n.audienceType === 'ALL' ? t('adm.ann.aud.A
 
         <div class="card p-4">
           <p v-if="open.summary" class="mb-3 text-sm text-muted">{{ open.summary }}</p>
+          <NewsMediaGallery :items="open.media" class="mb-3" />
           <UiMarkdown :source="open.body" />
           <p v-if="open.ctaUrl" class="mt-3 text-sm"><span class="btn-secondary btn-sm pointer-events-none">{{ open.ctaLabel }}</span> <code class="ml-2 text-xs text-muted">{{ open.ctaUrl }}</code></p>
         </div>
@@ -276,10 +317,33 @@ const audienceText = (n: Notice) => (n.audienceType === 'ALL' ? t('adm.ann.aud.A
             <label class="label" for="ann-body">{{ t('adm.ann.f.body') }}</label>
             <button type="button" class="btn-ghost btn-sm" @click="preview = !preview"><Eye class="size-4" />{{ preview ? t('adm.ann.write') : t('adm.ann.preview') }}</button>
           </div>
-          <div v-if="preview" class="card min-h-40 p-4"><UiMarkdown :source="form.body" /></div>
+          <div v-if="preview" class="card min-h-40 space-y-3 p-4"><NewsMediaGallery :items="form.media" /><UiMarkdown :source="form.body" /></div>
           <textarea v-else id="ann-body" v-model="form.body" class="input min-h-40 font-mono text-sm" maxlength="10000" :aria-invalid="!!fe.body" />
           <p v-if="fe.body" class="field-error">{{ fieldMsg('body') }}</p>
           <p class="mt-1 text-xs text-muted">{{ t('adm.ann.f.bodyHint') }}</p>
+        </div>
+        <div>
+          <p class="label">{{ t('adm.ann.f.media') }}</p>
+          <ul v-if="form.media.length" class="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <li v-for="(m, i) in form.media" :key="m.id" class="group relative overflow-hidden rounded-2xl border border-line bg-surface-2">
+              <video v-if="m.kind === 'video'" :src="mediaSrc(m.url)" preload="metadata" muted playsinline class="aspect-video w-full bg-black object-contain" />
+              <img v-else :src="mediaSrc(m.thumbnailUrl || m.url)" :alt="m.name" class="aspect-video w-full object-cover">
+              <span v-if="m.kind === 'video'" class="absolute left-2 top-2 rounded-full bg-black/60 p-1 text-white"><Video class="size-3.5" /></span>
+              <div class="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/60 to-transparent p-1.5">
+                <div class="flex gap-1">
+                  <button type="button" class="rounded-full bg-white/90 p-1 text-fg disabled:opacity-40" :disabled="i === 0" :aria-label="t('adm.ann.f.moveLeft')" @click="moveMedia(i, -1)"><ChevronLeft class="size-3.5" /></button>
+                  <button type="button" class="rounded-full bg-white/90 p-1 text-fg disabled:opacity-40" :disabled="i === form.media.length - 1" :aria-label="t('adm.ann.f.moveRight')" @click="moveMedia(i, 1)"><ChevronRight class="size-3.5" /></button>
+                </div>
+                <button type="button" class="rounded-full bg-white/90 p-1 text-danger" :aria-label="t('adm.ann.f.removeMedia')" @click="form.media.splice(i, 1)"><X class="size-3.5" /></button>
+              </div>
+            </li>
+          </ul>
+          <input ref="fileInput" type="file" multiple :accept="MEDIA_ACCEPT" class="sr-only" @change="addMedia">
+          <button type="button" class="btn-secondary btn-sm" :disabled="form.media.length >= MEDIA_MAX || uploading > 0" @click="fileInput?.click()">
+            <LoaderCircle v-if="uploading" class="size-4 animate-spin" /><ImagePlus v-else class="size-4" />{{ uploading ? t('adm.ann.f.uploading') : t('adm.ann.f.addMedia') }}
+          </button>
+          <p v-if="fe.media" class="field-error">{{ fieldMsg('media') }}</p>
+          <p class="mt-1 text-xs text-muted">{{ t('adm.ann.f.mediaHint', { n: MEDIA_MAX, img: IMG_MB, vid: VID_MB }) }}</p>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="label">{{ t('adm.ann.f.category') }}
@@ -339,10 +403,10 @@ const audienceText = (n: Notice) => (n.audienceType === 'ALL' ? t('adm.ann.aud.A
       </form>
       <template #footer>
         <div class="flex flex-wrap gap-2">
-          <button type="submit" form="ann-form" class="btn-secondary" :disabled="saving">{{ editing ? t('adm.ann.save') : t('adm.ann.saveDraft') }}</button>
+          <button type="submit" form="ann-form" class="btn-secondary" :disabled="saving || uploading > 0">{{ editing ? t('adm.ann.save') : t('adm.ann.saveDraft') }}</button>
           <template v-if="canPublish && (!editing || ['DRAFT', 'SCHEDULED'].includes(editing.status))">
-            <button v-if="scheduleAt" type="button" class="btn-primary" :disabled="saving" @click="saveAndPublish(scheduleAt)"><CalendarClock class="size-4" />{{ t('adm.ann.schedule') }}</button>
-            <button v-else type="button" class="btn-primary" :disabled="saving" @click="saveAndPublish()"><Send class="size-4" />{{ t('adm.ann.publishNow') }}</button>
+            <button v-if="scheduleAt" type="button" class="btn-primary" :disabled="saving || uploading > 0" @click="saveAndPublish(scheduleAt)"><CalendarClock class="size-4" />{{ t('adm.ann.schedule') }}</button>
+            <button v-else type="button" class="btn-primary" :disabled="saving || uploading > 0" @click="saveAndPublish()"><Send class="size-4" />{{ t('adm.ann.publishNow') }}</button>
           </template>
         </div>
       </template>
