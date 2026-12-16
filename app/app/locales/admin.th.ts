@@ -6,6 +6,7 @@ const adm = {
     overview: 'ภาพรวม', analytics: 'Product analytics', announcements: 'ประกาศ / ข่าวสาร', reviews: 'คิวตรวจสอบ', users: 'ผู้ใช้', brands: 'แบรนด์', campboard: 'CampBoard', 'campboard-setup': 'ตั้งค่าแคมเปญ', 'campboard-transfers': 'โอนแคมเปญ', feedback: 'ฟีดแบ็ก',
     billing: 'การชำระเงิน', income: 'รายได้', pricing: 'ราคาและแพ็กเกจ', rewards: 'รางวัล', notifications: 'การแจ้งเตือน', 'chat-reports': 'รายงานแชท', files: 'ไฟล์และเอกสาร', tiktok: 'สิทธิ์ TikTok', audit: 'บันทึกการทำงาน', staff: 'ทีมงาน', design: 'ระบบดีไซน์',
   },
+  navGroup: { overview: 'ภาพรวม', queue: 'งานรอตรวจ', people: 'ผู้ใช้และแบรนด์', campboard: 'CampBoard', money: 'การเงิน', comms: 'การสื่อสาร', system: 'ระบบ', other: 'อื่น ๆ' },
   shell: {
     waitingN: 'รอ {n} รายการ',
     title: 'คอนโซลทีมงาน', lock: 'ล็อก', backToApp: 'กลับไปที่แอป', locksAt: 'ล็อกอัตโนมัติ {time}', menu: 'เมนูคอนโซล',

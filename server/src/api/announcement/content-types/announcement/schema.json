@@ -32,6 +32,9 @@
       "type": "text",
       "maxLength": 10000
     },
+    "media": {
+      "type": "json"
+    },
     "category": {
       "type": "enumeration",
       "enum": [

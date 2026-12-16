@@ -810,6 +810,7 @@ export interface ApiAnnouncementAnnouncement
       'api::announcement.announcement'
     > &
       Schema.Attribute.Private;
+    media: Schema.Attribute.JSON;
     pinned: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     placements: Schema.Attribute.JSON;
     priority: Schema.Attribute.Enumeration<

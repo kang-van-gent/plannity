@@ -24,7 +24,7 @@ const FIELD_STEP: Record<string, Step> = {
   brandId: 'basics', title: 'basics', description: 'basics', sourceContentId: 'basics',
   deliverables: 'deliverables', disclosure: 'deliverables', rightsTerm: 'deliverables',
   slotLimit: 'eligibility', applicationClosesAt: 'eligibility', draftDueDate: 'eligibility', publishDueDate: 'eligibility',
-  cash: 'compensation', gift: 'compensation', giftDescription: 'compensation', budget: 'compensation', paymentTermDays: 'compensation',
+  cash: 'compensation', cashMax: 'compensation', gift: 'compensation', giftDescription: 'compensation', budget: 'compensation', paymentTermDays: 'compensation',
   templateId: 'basics', industryKey: 'basics', seasonalTag: 'basics', permittedClaims: 'deliverables', selectionCriteria: 'eligibility', examples: 'review',
 }
 
@@ -222,11 +222,11 @@ watch(() => form.value.brief.type, (ty, old) => {
   else if (old === 'UGC') b.deliverables = b.deliverables.map((d) => ({ ...d, platform: d.platform === 'ugc' ? 'tiktok' : d.platform }))
 })
 
-const suggestedBudget = computed(() => form.value.brief.cashPerCreatorSatang * form.value.slotLimit)
+const suggestedBudget = computed(() => (form.value.brief.cashMaxPerCreatorSatang ?? form.value.brief.cashPerCreatorSatang) * form.value.slotLimit)
 const preview = computed(() => ({
   brandName: brand.value?.name ?? '—', brandColor: brand.value?.color ?? '#6C4CF5', brandLogoUrl: brand.value?.logoUrl ?? null, brandVerified: true,
   title: form.value.brief.title, type: form.value.brief.type, objective: form.value.brief.objective, category: form.value.brief.category, description: form.value.brief.description,
-  platforms: platformsOfBrief(form.value.brief), cashPerCreatorSatang: form.value.brief.cashPerCreatorSatang || 0, giftValueSatang: form.value.brief.giftValueSatang || 0,
+  platforms: platformsOfBrief(form.value.brief), cashPerCreatorSatang: form.value.brief.cashPerCreatorSatang || 0, cashMaxPerCreatorSatang: form.value.brief.cashMaxPerCreatorSatang ?? null, giftValueSatang: form.value.brief.giftValueSatang || 0,
   shippingRequired: form.value.brief.shippingRequired, dates: form.value.brief.dates, slotLimit: form.value.slotLimit, slotsOpen: form.value.slotLimit, eligibility: form.value.brief.eligibility,
 }))
 
@@ -268,7 +268,7 @@ async function save() {
       ? await api.campboard.updateDraft(editId.value, { ...form.value, ...extra, version: version.value })
       : await api.campboard.createDraft({ ...form.value, ...extra })
     if (!editId.value) clearSaved()
-    notify.success(editId.value && lifecycle.value !== 'DRAFT' ? t('cb.wizard.updated', { n: c.brief.revisionNumber }) : t('cb.wizard.saved'), lifecycle.value === 'DRAFT' ? t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) : undefined)
+    notify.success(editId.value && lifecycle.value !== 'DRAFT' ? t('cb.wizard.updated', { n: c.brief.revisionNumber }) : t('cb.wizard.saved'), lifecycle.value === 'DRAFT' ? (CAMPBOARD_CONFIG.publishCredits ? t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) : t('cb.wizard.publishAfterFree')) : undefined)
     await navigateTo(`/app/campaigns/${c.id}`, { replace: !!editId.value })
   } catch (err) {
     if (isApiError(err)) { errors.value = err.fieldErrors; const s = STEPS.find((x) => Object.keys(err.fieldErrors).some((k) => FIELD_STEP[k] === x)); if (s) step.value = s }
@@ -293,6 +293,11 @@ function toggleCategory(c: (typeof CREATOR_CATEGORIES)[number]) {
   form.value.brief.eligibility.categories = list.includes(c) ? list.filter((x) => x !== c) : [...list, c]
 }
 const cashModel = computed({ get: () => form.value.brief.cashPerCreatorSatang as number | null, set: (v) => { form.value.brief.cashPerCreatorSatang = v ?? 0 } })
+const cashMaxModel = computed({ get: () => form.value.brief.cashMaxPerCreatorSatang ?? null, set: (v) => { form.value.brief.cashMaxPerCreatorSatang = v } })
+const cashRange = computed({
+  get: () => form.value.brief.cashMaxPerCreatorSatang !== null && form.value.brief.cashMaxPerCreatorSatang !== undefined,
+  set: (on) => { form.value.brief.cashMaxPerCreatorSatang = on ? Math.max(form.value.brief.cashPerCreatorSatang * 2, 100_000) : null },
+})
 const giftModel = computed({ get: () => form.value.brief.giftValueSatang as number | null, set: (v) => { form.value.brief.giftValueSatang = v ?? 0 } })
 const closeModel = computed({ get: () => form.value.brief.dates.applicationClosesAt as string | null, set: (v) => { form.value.brief.dates.applicationClosesAt = v ?? '' } })
 const publishModel = computed({ get: () => form.value.brief.dates.publishDueDate as string | null, set: (v) => { form.value.brief.dates.publishDueDate = v ?? '' } })
@@ -439,7 +444,9 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
           <template v-else-if="step === 'compensation'">
             <p v-if="meta.compensationKind" class="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-sm"><Info class="mt-0.5 size-4 shrink-0 text-brand-500" />{{ t(`cbd.wizard.kindHint.${meta.compensationKind}`) }}</p>
             <div class="grid gap-4 sm:grid-cols-2">
-              <CbField :label="t('cb.wizard.cash')" for="w-cash" :error="errors.cash" :hint="t('cb.wizard.cashHint')"><CbMoneyInput id="w-cash" v-model="cashModel" :invalid="!!errors.cash" /></CbField>
+              <label class="flex items-center gap-2 text-sm sm:col-span-2"><input v-model="cashRange" type="checkbox" class="switch">{{ t('cb.wizard.cashRange') }}</label>
+              <CbField :label="cashRange ? t('cb.wizard.cashMin') : t('cb.wizard.cash')" for="w-cash" :error="errors.cash" :hint="cashRange ? t('cb.wizard.cashRangeHint') : t('cb.wizard.cashHint')"><CbMoneyInput id="w-cash" v-model="cashModel" :invalid="!!errors.cash" /></CbField>
+              <CbField v-if="cashRange" :label="t('cb.wizard.cashMax')" for="w-cash-max" :error="errors.cashMax"><CbMoneyInput id="w-cash-max" v-model="cashMaxModel" :invalid="!!errors.cashMax" /></CbField>
               <CbField :label="t('cb.wizard.paymentTerm')" for="w-term" :error="errors.paymentTermDays"><input id="w-term" v-model.number="form.brief.paymentTermDays" type="number" min="0" max="120" class="input"></CbField>
               <CbField :label="t('cb.wizard.gift')" for="w-gift" :error="errors.gift" optional><CbMoneyInput id="w-gift" v-model="giftModel" /></CbField>
               <CbField :label="t('cb.wizard.giftDescription')" for="w-giftd" :error="errors.giftDescription" :optional="!form.brief.giftValueSatang"><input id="w-giftd" v-model="form.brief.giftDescription" class="input" maxlength="200"></CbField>
@@ -466,7 +473,7 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
             <dl class="grid gap-2 rounded-2xl bg-surface-2 p-4 text-sm sm:grid-cols-3">
               <div><dt class="text-muted">{{ t('cb.wizard.slots') }}</dt><dd class="font-display text-lg font-bold">{{ form.slotLimit }}</dd></div>
               <div><dt class="text-muted">{{ t('cb.wizard.maxBudget') }}</dt><dd class="font-display text-lg font-bold">{{ formatTHB(form.budgetSatang, locale) }}</dd></div>
-              <div><dt class="text-muted">{{ t('cb.publish.fee') }}</dt><dd class="font-display text-lg font-bold">{{ lifecycle === 'DRAFT' ? t('cb.common.credits', { n: CAMPBOARD_CONFIG.publishCredits }) : '—' }}</dd></div>
+              <div><dt class="text-muted">{{ t('cb.publish.fee') }}</dt><dd class="font-display text-lg font-bold">{{ lifecycle !== 'DRAFT' ? '—' : CAMPBOARD_CONFIG.publishCredits ? t('cb.common.credits', { n: CAMPBOARD_CONFIG.publishCredits }) : t('cb.publish.free') }}</dd></div>
             </dl>
           </template>
 
@@ -487,7 +494,7 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
             <p class="mb-2 flex items-center gap-1.5 font-semibold"><ListChecks class="size-4 text-brand-500" />{{ t('cbd.wizard.beforePublish') }}</p>
             <ul class="space-y-1.5"><li v-for="c in checklistItems" :key="c" class="flex gap-2"><Check class="mt-0.5 size-3.5 shrink-0 text-muted" />{{ c }}</li></ul>
           </div>
-          <p v-anim class="px-1 text-xs text-muted">{{ t('cb.wizard.freeDraft') }} {{ t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) }}</p>
+          <p v-anim class="px-1 text-xs text-muted">{{ CAMPBOARD_CONFIG.publishCredits ? `${t('cb.wizard.freeDraft')} ${t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits })}` : t('cb.wizard.publishAfterFree') }}</p>
         </aside>
       </div>
       </template>

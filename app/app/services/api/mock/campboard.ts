@@ -306,7 +306,7 @@ export function createCampboardMock(ctx: CampboardCtx): CampboardApi {
       id: c.id, brandName: b.name, brandColor: b.color, brandLogoUrl: b.logoUrl, brandVerified: verifOf(c.brandId).status === 'VERIFIED',
       title: br.title, type: br.type, objective: br.objective, category: br.category, description: br.description,
       platforms: platformsOfBrief(br), deliverables: clone(br.deliverables), eligibility: clone(br.eligibility),
-      cashPerCreatorSatang: br.cashPerCreatorSatang, giftValueSatang: br.giftValueSatang, giftDescription: br.giftDescription,
+      cashPerCreatorSatang: br.cashPerCreatorSatang, cashMaxPerCreatorSatang: br.cashMaxPerCreatorSatang ?? null, giftValueSatang: br.giftValueSatang, giftDescription: br.giftDescription,
       shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: clone(br.rights), disclosure: br.disclosure, permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote,
       dates: clone(br.dates), slotLimit: c.slotLimit, slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed),
       briefRevision: br.revisionNumber, publishedAt: c.publishedAt ?? c.createdAt, isOwnBrand: !!ctx.roleIn(c.brandId),

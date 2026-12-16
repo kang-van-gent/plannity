@@ -85,7 +85,7 @@ export type CampaignInvitationStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WI
 export interface Invitation {
   id: string; campaignId: string; brandId: string; profileId: string; status: CampaignInvitationStatus; message: string
   expiresAt: string | null; respondedAt: string | null; createdAt: string; applicationId: string | null; version: number; duplicate?: boolean
-  campaign: { id: string; title: string; brandName: string; brandColor: string; brandLogoUrl: string | null; closesOn: string | null; cashPerCreatorSatang: number; giftValueSatang: number; deliverables: DeliverableSpec[] } | null
+  campaign: { id: string; title: string; brandName: string; brandColor: string; brandLogoUrl: string | null; closesOn: string | null; cashPerCreatorSatang: number; cashMaxPerCreatorSatang?: number | null; giftValueSatang: number; deliverables: DeliverableSpec[] } | null
   creator?: { id: string; displayName: string; avatarUrl: string | null } | null
 }
 export type AcceptInvitationInput = ApplyInput
@@ -95,7 +95,7 @@ export interface DiscoveryStatus { templates: boolean; discovery: boolean; invit
 export interface PublicCampaign {
   id: string; brandName: string; brandColor: string; brandLogoUrl: string | null; brandVerified: boolean
   title: string; type: CampaignBrief['type']; objective: CampaignBrief['objective']; category: CreatorCategory; description: string; platforms: string[]
-  deliverables: DeliverableSpec[]; eligibility: CampaignBrief['eligibility']; cashPerCreatorSatang: number; giftValueSatang: number; giftDescription: string
+  deliverables: DeliverableSpec[]; eligibility: CampaignBrief['eligibility']; cashPerCreatorSatang: number; cashMaxPerCreatorSatang?: number | null; giftValueSatang: number; giftDescription: string
   shippingRequired: boolean; paymentTermDays: number; rights: CampaignBrief['rights']; disclosure: string; permittedClaims: string; withholdingNote: string
   dates: CampaignBrief['dates']; slotLimit: number; selectionCriteria: string[]; checklist: string[]; slotsOpen: number; briefRevision: number; publishedAt: string
   /** Stable public-link slug (growth spec Module A) when the brand turned the public link on. */

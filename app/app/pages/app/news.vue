@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCheck, ExternalLink, Newspaper, Pin, RefreshCw, ShieldCheck } from '@lucide/vue'
+import { CheckCheck, ExternalLink, Images, Newspaper, Pin, RefreshCw, ShieldCheck } from '@lucide/vue'
 import type { Announcement } from '~/composables/useAnnouncements'
 import { toApiError } from '~/services/api/strapi'
 
@@ -127,6 +127,7 @@ const PRIO: Record<string, string> = { important: 'bg-warning/15 text-warning', 
             <span class="rounded-full bg-surface-2 px-2 py-0.5 font-semibold">{{ t(`news.cat.${a.category}`) }}</span>
             <span v-if="a.priority !== 'normal'" class="rounded-full px-2 py-0.5 font-semibold" :class="PRIO[a.priority]">{{ t(`news.prio.${a.priority}`) }}</span>
             <span v-if="a.requiresAck && !a.acknowledged" class="rounded-full bg-warning/15 px-2 py-0.5 font-semibold text-warning">{{ t('news.needsAck') }}</span>
+            <span v-if="a.media?.length" class="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 font-semibold text-muted"><Images class="size-3.5" />{{ a.media.length }}</span>
             <span class="ml-auto text-muted">{{ when(a.releasedAt) }}</span>
           </div>
           <p class="mt-2 font-display text-base font-bold" :class="a.readAt && 'text-fg/80'">{{ a.title }}</p>
@@ -138,6 +139,7 @@ const PRIO: Record<string, string> = { important: 'bg-warning/15 text-warning', 
     <SidePanel :open="!!current" size="md" :title="current?.title ?? ''" :subtitle="current ? `${t(`news.cat.${current.category}`)} · ${when(current.releasedAt)}` : ''" :guard="false" @close="close">
       <template v-if="current">
         <p v-if="current.summary" class="text-sm font-medium text-muted">{{ current.summary }}</p>
+        <NewsMediaGallery :items="current.media" />
         <UiMarkdown :source="current.body" />
         <p v-if="current.expiresAt" class="text-xs text-muted">{{ t('news.until', { t: when(current.expiresAt) }) }}</p>
       </template>

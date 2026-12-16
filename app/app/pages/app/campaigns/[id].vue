@@ -98,7 +98,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
             <CbBadge v-if="open" :tone="c.recruitmentState === 'OPEN' ? 'brand' : 'muted'" :label="t(`cb.recruitment.${c.recruitmentState}`)" />
           </div>
         </template>
-        <button v-if="c.lifecycle === 'DRAFT' && c.caps.manage" type="button" class="btn-primary" @click="publishOpen = true"><Rocket class="size-4" />{{ t('cb.publish.action') }} · {{ CAMPBOARD_CONFIG.publishCredits }}</button>
+        <button v-if="c.lifecycle === 'DRAFT' && c.caps.manage" type="button" class="btn-primary" @click="publishOpen = true"><Rocket class="size-4" />{{ t('cb.publish.action') }}<template v-if="CAMPBOARD_CONFIG.publishCredits"> · {{ CAMPBOARD_CONFIG.publishCredits }}</template></button>
         <NuxtLink v-if="c.caps.manage && c.lifecycle !== 'COMPLETED' && c.lifecycle !== 'CANCELLED'" :to="`/app/campaigns/new?id=${c.id}`" class="btn-secondary"><Pencil class="size-4" />{{ t('cb.campaign.edit') }}</NuxtLink>
         <NuxtLink v-if="c.lifecycle !== 'DRAFT'" :to="`/app/campboard/${c.id}`" class="btn-secondary"><Eye class="size-4" />{{ t('cb.campaign.viewListing') }}</NuxtLink>
       </UiPageHeader>
@@ -126,7 +126,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
           <CbMoneyStat :label="t('cb.campaign.slots')" :text="`${c.slots.committed}/${c.slotLimit}`" :icon="Users" tint="#6C4CF5" :hint="t('cb.campaign.slotsLine', { committed: c.slots.committed, reserved: c.slots.reserved, total: c.slotLimit })" />
           <CbMoneyStat :label="t('cb.report.applicants')" :count="c.counts.total" :icon="FileText" tint="#FF6FAE" :hint="`${t('cb.appStatus.APPLIED')} ${c.counts.applied} · ${t('cb.appStatus.SHORTLISTED')} ${c.counts.shortlisted} · ${t('cb.appStatus.OFFERED')} ${c.counts.offered}`" />
           <CbMoneyStat :label="t('cb.campaign.fillRate')" :text="fill === null ? t('cb.common.na') : `${Math.round(fill * 100)}%`" :icon="Star" tint="#2FA86A" />
-          <CbMoneyStat :label="t('cb.publish.fee')" :text="c.feeCredits ? t('cb.common.credits', { n: c.feeCredits }) : t('cb.campaign.notPublished')" :icon="Rocket" tint="#FFB23F" :hint="c.publishedAt ? t('cb.campaign.publishedAt', { date: formatDate(c.publishedAt.slice(0, 10), locale) }) : t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits })" />
+          <CbMoneyStat :label="t('cb.publish.fee')" :text="c.feeCredits ? t('cb.common.credits', { n: c.feeCredits }) : c.publishedAt || !CAMPBOARD_CONFIG.publishCredits ? t('cb.publish.free') : t('cb.campaign.notPublished')" :icon="Rocket" tint="#FFB23F" :hint="c.publishedAt ? t('cb.campaign.publishedAt', { date: formatDate(c.publishedAt.slice(0, 10), locale) }) : CAMPBOARD_CONFIG.publishCredits ? t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) : t('cb.wizard.publishAfterFree')" />
         </div>
         <section class="card card-pad">
           <h2 class="font-display text-lg font-bold">{{ t('cb.campaign.money.title') }}</h2>
@@ -152,7 +152,6 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
           <p v-if="c.sourceContentId"><span class="text-muted">{{ t('cb.campaign.sourceContent') }}:</span> <NuxtLink :to="`/app/content/${c.sourceContentId}`" class="font-semibold text-brand-600 hover:underline dark:text-brand-300">{{ c.sourceContentTitle }}</NuxtLink></p>
           <p><span class="text-muted">{{ t('cb.common.closes', { date: formatDate(c.brief.dates.applicationClosesAt, locale) }) }}</span></p>
         </section>
-        <p v-if="c.lifecycle === 'DRAFT' && c.brandVerification !== 'VERIFIED'" class="flex items-center gap-2 rounded-2xl bg-sun/10 px-4 py-3 text-sm"><BadgeCheck class="size-4 text-amber-600" />{{ t('cb.publish.verifyFirst') }} — {{ t('cb.publish.verifyBody') }}</p>
       </div>
 
       <!-- ===== applicants ===== -->

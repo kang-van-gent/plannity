@@ -7,7 +7,8 @@
  */
 
 const CONFIG = Object.freeze({
-  publishCredits: Number(process.env.CAMPBOARD_PUBLISH_CREDITS || 10),
+  /** Free to start (pricing v2): publishing costs nothing unless an env override sets a fee. */
+  publishCredits: Number(process.env.CAMPBOARD_PUBLISH_CREDITS || 0),
   /** Paid applications stay off until the reservation flow is approved (spec §9). */
   applyCredits: 0,
   offerTtlHours: 48,
@@ -100,6 +101,8 @@ function sanitizeBrief(raw = {}) {
     // Growth spec §5: optional screening questions (max 5) answered on the apply form.
     questions: require('../campboard-growth/rules').cleanQuestions(b.questions),
     cashPerCreatorSatang: Number(b.cashPerCreatorSatang),
+    // Optional top of a pay range (null = fixed pay). cashPerCreatorSatang is then the bottom of the range.
+    cashMaxPerCreatorSatang: b.cashMaxPerCreatorSatang === null || b.cashMaxPerCreatorSatang === undefined || b.cashMaxPerCreatorSatang === '' ? null : Number(b.cashMaxPerCreatorSatang),
     giftValueSatang: Number(b.giftValueSatang ?? 0),
     giftDescription: str(b.giftDescription, 200),
     paymentTermDays: Number(b.paymentTermDays),
@@ -138,7 +141,10 @@ function validateCampaignDraft(input, today, opts = {}) {
   if (!Number.isInteger(input.slotLimit) || input.slotLimit < 1 || input.slotLimit > CONFIG.maxSlots) e.slotLimit = 'slots';
   if (!isMoney(b.cashPerCreatorSatang)) e.cash = 'invalid_money';
   if (!isMoney(b.giftValueSatang)) e.gift = 'invalid_money';
-  if (!e.cash && !e.gift && b.cashPerCreatorSatang === 0 && b.giftValueSatang === 0) e.cash = 'no_compensation';
+  const max = b.cashMaxPerCreatorSatang ?? null;
+  if (max !== null && !isMoney(max)) e.cashMax = 'invalid_money';
+  else if (max !== null && !e.cash && max <= b.cashPerCreatorSatang) e.cashMax = 'range_order';
+  if (!e.cash && !e.gift && b.cashPerCreatorSatang === 0 && !max && b.giftValueSatang === 0) e.cash = 'no_compensation';
   if (b.giftValueSatang > 0 && !b.giftDescription) e.giftDescription = 'required';
   if (!isMoney(input.budgetSatang)) e.budget = 'invalid_money';
   else if (!e.cash && input.budgetSatang < b.cashPerCreatorSatang) e.budget = 'budget_below_one';

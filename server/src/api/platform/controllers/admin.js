@@ -348,6 +348,7 @@ module.exports = {
   getAnnouncement: staff('platform.announcements.read', announcementsOn((ctx) => notices().detail(ctx.params.id)), { stepUp: false }),
   announcementMetrics: staff('platform.announcements.read', announcementsOn((ctx) => notices().metrics(ctx.params.id)), { stepUp: false }),
   announcementAudiencePreview: staff('platform.announcements.write', announcementsOn((ctx) => notices().preview(body(ctx))), { stepUp: false }),
+  uploadAnnouncementMedia: staff('platform.announcements.write', announcementsOn((ctx) => notices().uploadMedia(ctx.request.files?.files)), { stepUp: false }),
   createAnnouncement: command('platform.announcements.write', 'announcement.create', announcementsOn((ctx, who, meta) => notices().create(who, body(ctx), meta)), { stepUp: false }),
   updateAnnouncement: command('platform.announcements.write', 'announcement.', announcementsOn((ctx, who, meta) => notices().update(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),
   publishAnnouncement: command('platform.announcements.publish', 'announcement.', announcementsOn((ctx, who, meta) => notices().publish(who, ctx.params.id, body(ctx), meta)), { stepUp: false }),

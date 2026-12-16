@@ -6,8 +6,9 @@ import { toApiError } from '~/services/api/strapi'
  * calls go straight to the BFF (like chat). The unread badge polls every 5 minutes while visible;
  * read/ack state lives on the server, so it follows the person across devices.
  */
+export interface AnnouncementMedia { id: number; kind: 'image' | 'video'; url: string; thumbnailUrl: string | null; mime: string; width: number | null; height: number | null; name: string }
 export interface Announcement {
-  id: string; title: string; summary: string | null; category: string; priority: 'normal' | 'important' | 'critical'; pinned: boolean
+  id: string; title: string; summary: string | null; media?: AnnouncementMedia[]; category: string; priority: 'normal' | 'important' | 'critical'; pinned: boolean
   placements: string[]; ctaLabel: string | null; ctaUrl: string | null; releasedAt: string; expiresAt: string | null
   requiresAck: boolean; version: number; readAt: string | null; dismissedAt: string | null; acknowledged: boolean; body?: string | null
 }

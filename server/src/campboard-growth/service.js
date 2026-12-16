@@ -100,7 +100,7 @@ function createGrowth(strapi) {
     return c;
   }
   const isOpen = (c) => ['RECRUITING', 'ACTIVE'].includes(c.lifecycle) && c.recruitmentState === 'OPEN' && (c.closesOn ?? '') >= today()
-    && c.brand?.campboardVerification === 'VERIFIED' && !c.brand?.archivedAt && !c.moderationHidden;
+    && !c.brand?.archivedAt && !c.moderationHidden;
   const neededPlatforms = (brief) => [...new Set(arr(brief?.deliverables).map((d) => d.platform).filter((p) => p && p !== 'ugc'))];
   const userBrief = (id) => strapi.db.query(UID.USER).findOne({ where: { id }, select: ['id', 'email', 'name', 'username', 'confirmed', 'blocked', 'provider', 'locale', 'campboardPrefs'] });
   const profileOf = (userId) => docs(UID.PROFILE).findFirst({ filters: { userKey: String(userId) }, populate: { socials: true, user: { fields: ['id'] } } });
@@ -293,7 +293,7 @@ function createGrowth(strapi) {
 
   async function receipt(c, a, { existing }) {
     const related = await docs(UID.CAMPAIGN).findMany({
-      filters: { publicLink: true, publicSlug: { $notNull: true }, documentId: { $ne: c.documentId }, lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { campboardVerification: 'VERIFIED', archivedAt: { $null: true } }, $or: [{ moderationHidden: false }, { moderationHidden: { $null: true } }] },
+      filters: { publicLink: true, publicSlug: { $notNull: true }, documentId: { $ne: c.documentId }, lifecycle: { $in: ['RECRUITING', 'ACTIVE'] }, recruitmentState: 'OPEN', closesOn: { $gte: today() }, brand: { archivedAt: { $null: true } }, $or: [{ moderationHidden: false }, { moderationHidden: { $null: true } }] },
       fields: ['publicSlug', 'brief', 'closesOn'], populate: { brand: { fields: ['name'] } }, sort: 'listedAt:desc', limit: 3,
     });
     return {

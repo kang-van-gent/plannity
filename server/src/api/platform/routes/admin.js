@@ -88,6 +88,7 @@ module.exports = {
     r('GET', '/announcements', 'listAnnouncements'),
     r('POST', '/announcements', 'createAnnouncement'),
     r('POST', '/announcements/audience-preview', 'announcementAudiencePreview'),
+    r('POST', '/announcements/media', 'uploadAnnouncementMedia'),
     r('GET', '/announcements/:id', 'getAnnouncement'),
     r('PATCH', '/announcements/:id', 'updateAnnouncement'),
     r('GET', '/announcements/:id/metrics', 'announcementMetrics'),

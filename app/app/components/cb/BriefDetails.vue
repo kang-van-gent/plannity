@@ -3,7 +3,7 @@ import { BadgeInfo, CalendarDays, FileVideo, Gift, Megaphone, Package, ScrollTex
 import type { CampaignBrief } from '~/types/campboard'
 
 // The full brief: what to make, by when, for what, under which rights.
-defineProps<{ brief: Pick<CampaignBrief, 'description' | 'deliverables' | 'eligibility' | 'cashPerCreatorSatang' | 'giftValueSatang' | 'giftDescription' | 'paymentTermDays' | 'withholdingNote' | 'shippingRequired' | 'rights' | 'disclosure' | 'permittedClaims' | 'dates'>; compact?: boolean }>()
+defineProps<{ brief: Pick<CampaignBrief, 'description' | 'deliverables' | 'eligibility' | 'cashPerCreatorSatang' | 'cashMaxPerCreatorSatang' | 'giftValueSatang' | 'giftDescription' | 'paymentTermDays' | 'withholdingNote' | 'shippingRequired' | 'rights' | 'disclosure' | 'permittedClaims' | 'dates'>; compact?: boolean }>()
 const { t, locale } = useLocale()
 const d = (iso: string | null) => (iso ? formatDate(iso, locale.value) : '—')
 </script>
@@ -29,11 +29,11 @@ const d = (iso: string | null) => (iso ? formatDate(iso, locale.value) : '—')
     <section class="space-y-2">
       <h3 class="flex items-center gap-2 text-sm font-bold"><Wallet class="size-4 text-success" />{{ t('cb.listing.compensation') }}</h3>
       <div class="rounded-2xl bg-surface-2 px-3 py-2.5 text-sm">
-        <p v-if="brief.cashPerCreatorSatang" class="font-display text-xl font-bold tabular-nums">{{ formatTHB(brief.cashPerCreatorSatang, locale) }} <span class="text-xs font-medium text-muted">{{ t('cb.common.perCreator') }}</span></p>
+        <p v-if="hasCash(brief)" class="font-display text-xl font-bold tabular-nums">{{ formatCashRange(brief.cashPerCreatorSatang, brief.cashMaxPerCreatorSatang, locale) }} <span class="text-xs font-medium text-muted">{{ t('cb.common.perCreator') }}</span></p>
         <p v-else class="font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
         <p v-if="brief.giftValueSatang" class="mt-1 flex items-center gap-1.5 text-xs"><Gift class="size-3.5 text-pink" />{{ brief.giftDescription }} · {{ t('cb.common.giftValue', { amount: formatTHB(brief.giftValueSatang, locale) }) }}</p>
         <p v-if="brief.shippingRequired" class="mt-1 flex items-center gap-1.5 text-xs text-muted"><Package class="size-3.5" />{{ t('cb.listing.shipping') }}</p>
-        <p v-if="brief.cashPerCreatorSatang" class="mt-1 text-xs text-muted">{{ t('cb.listing.paymentTerms', { n: brief.paymentTermDays }) }}</p>
+        <p v-if="hasCash(brief)" class="mt-1 text-xs text-muted">{{ t('cb.listing.paymentTerms', { n: brief.paymentTermDays }) }}</p>
         <p v-if="brief.withholdingNote" class="mt-1 text-xs text-muted">{{ t('cb.listing.withholding') }}: {{ brief.withholdingNote }}</p>
       </div>
     </section>

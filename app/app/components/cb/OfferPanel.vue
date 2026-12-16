@@ -42,7 +42,7 @@ async function send() {
   <SidePanel :open="open" :title="t('cb.offer.sendTitle', { name: application?.creator.displayName ?? '' })" :subtitle="campaign.brief.title" size="sm" @close="emit('close')">
     <div class="space-y-4">
       <p class="rounded-2xl bg-surface-2 px-4 py-3 text-sm">{{ t('cb.offer.sendBody') }}<br><span class="text-muted">{{ campaign.caps.finance ? t('cb.offer.remainingBudget', { amount: formatTHB(campaign.money.remainingSatang, locale), n: openSlots }) : '' }}</span></p>
-      <CbField :label="t('cb.offer.gross')" for="of-gross" :error="errors.gross"><CbMoneyInput id="of-gross" v-model="gross" :invalid="!!errors.gross" /></CbField>
+      <CbField :label="t('cb.offer.gross')" for="of-gross" :error="errors.gross" :hint="campaign.brief.cashMaxPerCreatorSatang ? t('cb.offer.advertised', { range: formatCashRange(campaign.brief.cashPerCreatorSatang, campaign.brief.cashMaxPerCreatorSatang, locale) }) : undefined"><CbMoneyInput id="of-gross" v-model="gross" :invalid="!!errors.gross" /></CbField>
       <CbField :label="t('cb.offer.withholding')" for="of-wh" :error="errors.withholding" :hint="t('cb.offer.withholdingHint')"><CbMoneyInput id="of-wh" v-model="withholding" :invalid="!!errors.withholding" /></CbField>
       <div class="flex items-center justify-between rounded-2xl bg-brand-500/5 px-4 py-3"><span class="text-sm font-semibold">{{ t('cb.offer.net') }}</span><b class="font-display text-xl tabular-nums">{{ formatTHB(Math.max(0, net), locale) }}</b></div>
       <CbField :label="t('cb.offer.expiresIn')" for="of-exp" :error="errors.expires"><UiSelect id="of-exp" v-model="hours" :options="hourOpts" /></CbField>

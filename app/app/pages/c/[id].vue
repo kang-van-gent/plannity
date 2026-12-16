@@ -66,7 +66,7 @@ const closesIn = computed(() => (c.value ? diffDays(c.value.dates.applicationClo
         </section>
         <aside class="card card-pad space-y-4 lg:sticky lg:top-24">
           <div>
-            <p v-if="c.cashPerCreatorSatang" class="font-display text-3xl font-bold tabular-nums">{{ formatTHB(c.cashPerCreatorSatang, locale) }}</p>
+            <p v-if="hasCash(c)" class="font-display text-3xl font-bold tabular-nums">{{ formatCashRange(c.cashPerCreatorSatang, c.cashMaxPerCreatorSatang, locale) }}</p>
             <p v-else class="font-display text-xl font-bold text-amber-700 dark:text-sun">{{ t('cb.common.noCash') }}</p>
             <p class="text-xs text-muted">{{ t('cb.common.perCreator') }}<template v-if="c.giftValueSatang"> · {{ t('cb.common.giftValue', { amount: formatTHB(c.giftValueSatang, locale) }) }}</template></p>
           </div>

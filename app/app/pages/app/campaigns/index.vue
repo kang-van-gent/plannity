@@ -92,7 +92,7 @@ function pickTab(tab: HTab | CTab) {
 
       <UiErrorState v-if="campaigns.error.value" :error="campaigns.error.value" @retry="campaigns.refresh()" />
       <UiSkeletonList v-else-if="!campaigns.ready.value" :rows="3" />
-      <UiEmptyState v-else-if="!hShown.length" :icon="Briefcase" :title="t('cb.campaigns.empty')" :message="t('cb.campaigns.emptyHiring', { n: CAMPBOARD_CONFIG.publishCredits })">
+      <UiEmptyState v-else-if="!hShown.length" :icon="Briefcase" :title="t('cb.campaigns.empty')" :message="CAMPBOARD_CONFIG.publishCredits ? t('cb.campaigns.emptyHiring', { n: CAMPBOARD_CONFIG.publishCredits }) : t('cb.campaigns.emptyHiringFree')">
         <NuxtLink v-if="manageable.length" to="/app/campaigns/new" class="btn-primary"><Plus class="size-4" />{{ t('cb.campaigns.new') }}</NuxtLink>
       </UiEmptyState>
       <ul v-else class="grid gap-3 xl:grid-cols-2">
