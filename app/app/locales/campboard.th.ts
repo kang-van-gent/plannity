@@ -37,7 +37,7 @@ const cb = {
   ownership: { UNVERIFIED: 'ยังไม่ยืนยัน', CHALLENGE_PENDING: 'รอใส่โค้ดในไบโอ', PENDING_REVIEW: 'รอทีมงานตรวจ', VERIFIED: 'ยืนยันความเป็นเจ้าของแล้ว', REJECTED: 'ไม่ผ่าน', REVOKED: 'ถูกเพิกถอน' },
   format: { SHORT_VIDEO: 'คลิปสั้น', PHOTO: 'ภาพนิ่ง', CAROUSEL: 'อัลบั้ม', STORY: 'สตอรี่', LIVE: 'ไลฟ์', RAW_FOOTAGE: 'ฟุตเทจดิบ' },
   platformUgc: 'ส่งไฟล์ (ไม่โพสต์)',
-  category: { beauty: 'ความงาม', food: 'อาหารและเครื่องดื่ม', travel: 'ท่องเที่ยว', lifestyle: 'ไลฟ์สไตล์', fitness: 'ฟิตเนส/สุขภาพ', tech: 'ไอที', fashion: 'แฟชั่น', parenting: 'แม่และเด็ก', pets: 'สัตว์เลี้ยง', gaming: 'เกม', education: 'การศึกษา', home: 'บ้านและของใช้' },
+  category: { beauty: 'ความงาม', food: 'อาหารและเครื่องดื่ม', travel: 'ท่องเที่ยว', lifestyle: 'ไลฟ์สไตล์', fitness: 'ฟิตเนส/สุขภาพ', tech: 'ไอที', fashion: 'แฟชั่น', parenting: 'แม่และเด็ก', pets: 'สัตว์เลี้ยง', gaming: 'เกม', education: 'การศึกษา', home: 'บ้านและของใช้', industrial: 'อุตสาหกรรม/การผลิต', chemical: 'เคมี/วิทยาศาสตร์', construction: 'ก่อสร้าง/งานช่าง', automotive: 'ยานยนต์', agriculture: 'เกษตร', local: 'ท้องถิ่น/ชุมชน', other: 'อื่น ๆ' },
   region: { bangkok: 'กรุงเทพฯ และปริมณฑล', central: 'ภาคกลาง', north: 'ภาคเหนือ', northeast: 'ภาคอีสาน', east: 'ภาคตะวันออก', west: 'ภาคตะวันตก', south: 'ภาคใต้', nationwide: 'ทั่วประเทศ' },
   rights: { NONE: 'ไม่ให้สิทธิ์นำไปใช้ต่อ', ORGANIC: 'แบรนด์แชร์ต่อได้ (ไม่ยิงแอด)', ORGANIC_AND_PAID: 'แบรนด์ใช้ต่อและยิงโฆษณาได้' },
   rightsTerm: '{scope} · {days} วัน · {channels}',
@@ -301,6 +301,7 @@ const cb = {
     NOT_IMPLEMENTED: 'ยังไม่เปิดใช้บนเซิร์ฟเวอร์นี้', INVALID_EXTERNAL_URL: 'ลิงก์ไม่ถูกต้อง', SOURCE_NOT_SUPPORTED: 'ยังไม่รองรับลิงก์จากที่นี่',
   },
   fieldErrors: {
+    required_technical: 'ต้องระบุข้อความเคลมที่แบรนด์อนุมัติ', stale: 'เทมเพลตเปลี่ยนแล้ว เลือกใหม่อีกครั้ง', confirm: 'ยืนยันก่อน', not_selected: 'ต้องเป็นประเภทที่เลือกไว้', below_min: 'ต้องไม่น้อยกว่าราคาเริ่มต้น', after_start: 'ต้องหลังวันเริ่ม', slug: 'ใช้ a-z 0-9 _ (2–40 ตัว)', taken: 'มีอยู่แล้ว', incomplete: 'ข้อมูลยังไม่ครบ',
     required: 'จำเป็นต้องกรอก', too_long: 'ยาวเกินไป', too_short: 'สั้นเกินไป', pick_one: 'เลือกอย่างน้อย 1 อย่าง', too_many: 'มากเกินไป', invalid_money: 'จำนวนเงินไม่ถูกต้อง',
     no_compensation: 'ต้องมีเงินสดหรือสินค้าอย่างน้อยหนึ่งอย่าง', budget_below_one: 'งบต้องไม่น้อยกว่าค่าตอบแทน 1 คน', future_date: 'เลือกวันที่ในอนาคต',
     after_close: 'ต้องหลังวันปิดรับสมัคร', between: 'ต้องอยู่ระหว่างวันปิดรับและวันโพสต์', slots: '1–200 คน', rights_term: '1–730 วัน', payment_term: '0–120 วัน',

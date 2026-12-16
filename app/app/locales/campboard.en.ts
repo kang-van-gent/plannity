@@ -39,7 +39,7 @@ const cb: typeof cbTh = {
   ownership: { UNVERIFIED: 'Not verified', CHALLENGE_PENDING: 'Waiting for bio code', PENDING_REVIEW: 'Staff reviewing', VERIFIED: 'Ownership verified', REJECTED: 'Rejected', REVOKED: 'Revoked' },
   format: { SHORT_VIDEO: 'Short video', PHOTO: 'Photo', CAROUSEL: 'Carousel', STORY: 'Story', LIVE: 'Live', RAW_FOOTAGE: 'Raw footage' },
   platformUgc: 'Files (not posted)',
-  category: { beauty: 'Beauty', food: 'Food & drink', travel: 'Travel', lifestyle: 'Lifestyle', fitness: 'Fitness & health', tech: 'Tech', fashion: 'Fashion', parenting: 'Parenting', pets: 'Pets', gaming: 'Gaming', education: 'Education', home: 'Home' },
+  category: { beauty: 'Beauty', food: 'Food & drink', travel: 'Travel', lifestyle: 'Lifestyle', fitness: 'Fitness & health', tech: 'Tech', fashion: 'Fashion', parenting: 'Parenting', pets: 'Pets', gaming: 'Gaming', education: 'Education', home: 'Home', industrial: 'Industrial / manufacturing', chemical: 'Chemical / science', construction: 'Construction / trades', automotive: 'Automotive', agriculture: 'Agriculture', local: 'Local / community', other: 'Other' },
   region: { bangkok: 'Bangkok metro', central: 'Central', north: 'North', northeast: 'Northeast', east: 'East', west: 'West', south: 'South', nationwide: 'Nationwide' },
   rights: { NONE: 'No reuse rights', ORGANIC: 'Brand may share (no ads)', ORGANIC_AND_PAID: 'Brand may reuse and run ads' },
   rightsTerm: '{scope} · {days} days · {channels}',
@@ -302,6 +302,7 @@ const cb: typeof cbTh = {
     NOT_IMPLEMENTED: 'Not available on this server yet', INVALID_EXTERNAL_URL: 'Invalid link', SOURCE_NOT_SUPPORTED: 'Links from there aren’t supported yet',
   },
   fieldErrors: {
+    required_technical: 'Add the claims your brand approved', stale: 'The template changed. Pick it again.', confirm: 'Confirm first', not_selected: 'Must be one of the selected types', below_min: 'Can’t be below the starting price', after_start: 'Must be after the start date', slug: 'Use a-z 0-9 _ (2–40 characters)', taken: 'Already exists', incomplete: 'Incomplete',
     required: 'Required', too_long: 'Too long', too_short: 'Too short', pick_one: 'Pick at least one', too_many: 'Too many', invalid_money: 'Invalid amount',
     no_compensation: 'Add cash or a product', budget_below_one: 'Budget must cover at least one creator', future_date: 'Pick a future date',
     after_close: 'Must be after applications close', between: 'Between closing and posting dates', slots: '1–200 creators', rights_term: '1–730 days', payment_term: '0–120 days',

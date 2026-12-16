@@ -1,5 +1,6 @@
 import type { Messages } from './th'
 import cb from './campboard.en'
+import cbd from './discovery.en'
 import adm from './admin.en'
 import rw from './rewards.en'
 import nt from './notifications.en'
@@ -10,6 +11,7 @@ import { news } from './insights.en'
 // Typed against the Thai messages so a missing key fails type-checking.
 const en: Messages = {
   cb,
+  cbd,
   news,
   adm,
   rw,

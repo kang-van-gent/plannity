@@ -34,7 +34,16 @@ const SOCIAL_PLATFORMS = ['tiktok', 'instagram', 'facebook', 'youtube'];
 const TYPES = ['KOC_REVIEW', 'SPONSORED', 'UGC'];
 const OBJECTIVES = ['AWARENESS', 'ENGAGEMENT', 'CONTENT_PRODUCTION', 'TRAFFIC', 'CONVERSION', 'PRODUCT_REVIEW'];
 const FORMATS = ['SHORT_VIDEO', 'PHOTO', 'CAROUSEL', 'STORY', 'LIVE', 'RAW_FOOTAGE'];
-const CATEGORIES = ['beauty', 'food', 'travel', 'lifestyle', 'fitness', 'tech', 'fashion', 'parenting', 'pets', 'gaming', 'education', 'home'];
+// Creator niches. The discovery taxonomy (src/campboard-discovery) adds industrial/technical niches
+// here and staff-added niches at boot (extendCategories), so existing slugs never become invalid.
+const CATEGORIES = ['beauty', 'food', 'travel', 'lifestyle', 'fitness', 'tech', 'fashion', 'parenting', 'pets', 'gaming', 'education', 'home',
+  'industrial', 'chemical', 'construction', 'automotive', 'agriculture', 'local', 'other'];
+/** Adds staff-managed niche slugs (never removes one: deactivated niches stay valid on old data). */
+function extendCategories(slugs = []) {
+  for (const s of slugs) if (typeof s === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(s) && !CATEGORIES.includes(s)) CATEGORIES.push(s);
+}
+const TYPE_SLUG = /^[a-z][a-z0-9_]{1,39}$/;
+const strList = (v, max, count) => (Array.isArray(v) ? v : []).map((x) => (typeof x === 'string' ? x.trim().slice(0, max) : '')).filter(Boolean).slice(0, count);
 const REGIONS = ['bangkok', 'central', 'north', 'northeast', 'east', 'west', 'south', 'nationwide'];
 const RIGHTS = ['NONE', 'ORGANIC', 'ORGANIC_AND_PAID'];
 const EXTERNAL_SOURCES = ['LINE', 'AGENCY', 'FACEBOOK', 'INSTAGRAM', 'TIKTOK', 'EMAIL', 'OTHER'];
@@ -82,7 +91,12 @@ function sanitizeBrief(raw = {}) {
       categories: [...new Set((Array.isArray(el.categories) ? el.categories : []).filter((c) => CATEGORIES.includes(c)))],
       region: REGIONS.includes(el.region) ? el.region : null,
       minFollowers: el.minFollowers === null || el.minFollowers === undefined || el.minFollowers === '' ? null : Number(el.minFollowers),
+      // Creator types the brand is looking for (discovery taxonomy slugs). A preference, not a gate.
+      creatorTypes: [...new Set(strList(el.creatorTypes, 40, 6).filter((s) => TYPE_SLUG.test(s)))],
     },
+    // From a campaign template (editable): what the brand will look at, and a disclosure/safety checklist.
+    selectionCriteria: strList(b.selectionCriteria, 160, 8),
+    checklist: strList(b.checklist, 160, 10),
     cashPerCreatorSatang: Number(b.cashPerCreatorSatang),
     giftValueSatang: Number(b.giftValueSatang ?? 0),
     giftDescription: str(b.giftDescription, 200),
@@ -199,6 +213,6 @@ const MASKED_REF = /^[A-Za-z0-9*\-x ]{2,24}$/;
 module.exports = {
   CONFIG, ACCOUNT_TYPES, PLATFORMS, SOCIAL_PLATFORMS, TYPES, OBJECTIVES, FORMATS, CATEGORIES, REGIONS, RIGHTS,
   EXTERNAL_SOURCES, JOB_STATUSES, EXPENSE_CATEGORIES, DISPUTE_REASONS, AMENDMENT_KINDS, MASKED_REF,
-  isDate, isMoney, sum, todayBangkok, addDays, str, sanitizeBrief, validateCampaignDraft, platformsOfBrief, postingPlatforms,
+  extendCategories, isDate, isMoney, sum, todayBangkok, addDays, str, sanitizeBrief, validateCampaignDraft, platformsOfBrief, postingPlatforms,
   eligibilityChecks, usableSocial, deriveWorkState, isDeliverableOverdue, paymentTotals, derivePaymentState, paymentHeadroom,
 };

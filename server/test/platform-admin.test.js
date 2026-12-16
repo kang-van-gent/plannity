@@ -53,7 +53,8 @@ test('staff session token: signature, expiry, step-up window', () => {
   const [body, mac] = t.split('.');
   const forged = Buffer.from(JSON.stringify({ ...p, uid: 6 })).toString('base64url');
   assert.equal(session.verifyToken(`${forged}.${mac}`), null, 'tampered payload');
-  assert.equal(session.verifyToken(`${body}.x${mac.slice(1)}`), null, 'tampered mac');
+  const flipped = mac[0] === 'x' ? 'y' : 'x'; // always a real change (a mac starting with "x" made this flaky)
+  assert.equal(session.verifyToken(`${body}.${flipped}${mac.slice(1)}`), null, 'tampered mac');
   assert.equal(session.verifyToken('garbage'), null);
 });
 

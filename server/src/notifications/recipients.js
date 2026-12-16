@@ -40,6 +40,8 @@ function createLookups(strapi) {
     chatAlert: (conversationId, messageId) => require('../chat/service').createChat(strapi).alertRecipients(conversationId, messageId),
     /** Private-document requests own their names; the event carries ids only. */
     docRequest: (requestId) => require('../private-files/documents').createDocuments(strapi).noticeContext(requestId),
+    /** Campaign invitations own their names; the event carries ids only. */
+    campaignInvitation: (id) => require('../campboard-discovery/service').createDiscovery(strapi).noticeContext(id),
     tiktokAccess: (requestId) => require('../services/social/tiktok-access').createTiktokAccess(strapi).noticeContext(requestId),
     async members(brandId) {
       if (!brandId) return [];
@@ -347,6 +349,27 @@ RULES['social.tiktok_access.decided'] = async (e, L) => {
     resource: { type: 'channels', id: r.request.brand_id }, brandId: r.request.brand_id, priority: e.data.status === 'ADDED' ? 'HIGH' : undefined,
     semanticKey: `tiktok-access:${r.request.id}:${e.data.status}:${userId}`,
   }));
+};
+
+/** A brand invited a creator to apply (not hiring). One notice, to the creator only. */
+RULES['campaign.invitation.created'] = async (e, L) => {
+  const r = await L.campaignInvitation(e.data.invitationId);
+  if (!r || r.invitation.status !== 'PENDING' || !r.invitation.creatorUserId) return [];
+  return [{
+    userId: String(r.invitation.creatorUserId), category: 'CAMPBOARD', templateKey: 'cb.invited', params: { brand: r.brandName, campaign: r.campaignTitle },
+    resource: { type: 'campaign_invitation', id: r.invitation.documentId }, priority: 'HIGH', semanticKey: `invite:${r.invitation.documentId}:created`,
+  }];
+};
+/** The creator accepted (an application now exists) or declined: tell whoever invited them. */
+RULES['campaign.invitation.responded'] = async (e, L) => {
+  const r = await L.campaignInvitation(e.data.invitationId);
+  const key = { ACCEPTED: 'cb.invite_accepted', DECLINED: 'cb.invite_declined' }[e.data.status];
+  if (!r || !key) return [];
+  return [{
+    userId: String(r.invitation.invitedBy), category: 'CAMPBOARD', templateKey: key, params: { creator: r.creatorName, campaign: r.campaignTitle },
+    resource: { type: 'campaign_invitation', id: r.invitation.documentId }, brandId: r.invitation.brandId, groupKey: `invite:${r.invitation.campaignId}`,
+    semanticKey: `invite:${r.invitation.documentId}:${e.data.status}`,
+  }];
 };
 
 const TYPES = Object.keys(RULES);

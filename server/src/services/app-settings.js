@@ -80,6 +80,9 @@ const MAP = {
   analyticsEnabled: 'ANALYTICS_ENABLED',
   analyticsLiveEnabled: 'ANALYTICS_LIVE_ENABLED',
   announcementsEnabled: 'ANNOUNCEMENTS_ENABLED',
+  campboardTemplatesEnabled: 'CAMPBOARD_TEMPLATES_ENABLED',
+  creatorDiscoveryEnabled: 'CREATOR_DISCOVERY_ENABLED',
+  campboardInvitationsEnabled: 'CAMPBOARD_INVITATIONS_ENABLED',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

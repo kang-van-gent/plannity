@@ -82,10 +82,25 @@ const EVENTS = Object.freeze({
   campaign_viewed: { source: 'client', feature: 'campboard', props: { entry_point: key() }, entity: 'campaign' },
   application_started: { source: 'client', feature: 'campboard', props: { entry_point: key() }, entity: 'campaign' },
   creator_profile_completed: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
-  campaign_created: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  // campaign_created doubles as the spec's campaign_draft_created (discovery spec §12: reuse existing events).
+  campaign_created: { source: 'server', feature: 'campboard', meaningful: true, props: { from_template: bool() } },
   campaign_published: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   campaign_application_submitted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   campaign_application_status_changed: { source: 'server', feature: 'campboard', meaningful: true, props: { status: oneOf('APPLIED', 'SHORTLISTED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'OFFER_EXPIRED') } },
+  // CampBoard activation & creator discovery (plannity-campboard-discovery-spec.md §12). No search text, briefs,
+  // notes, messages or contact details: filter KEYS and count buckets only.
+  campaign_template_viewed: { source: 'client', feature: 'campboard', props: { template_count: int(0, 200) } },
+  campaign_template_selected: { source: 'client', feature: 'campboard', props: { template_key: key(), with_industry: bool(), with_season: bool() } },
+  creator_onboarding_started: { source: 'client', feature: 'campboard', props: { entry_point: key() } },
+  creator_directory_viewed: { source: 'client', feature: 'campboard', props: { entry_point: key() } },
+  creator_search_performed: { source: 'client', feature: 'campboard', props: { filter_keys: key(), result_bucket: oneOf('0', '1_5', '6_20', '21_100', '101_plus'), sort: oneOf('relevance', 'followers', 'engagement', 'newest') } },
+  creator_search_no_results: { source: 'client', feature: 'campboard', props: { filter_keys: key() } },
+  creator_profile_viewed: { source: 'client', feature: 'campboard', props: { entry_point: key() } },
+  creator_directory_opted_in: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  creator_shortlisted: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  creator_invitation_sent: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
+  creator_invitation_accepted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
+  creator_invitation_declined: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
   // UX (client)
   form_validation_failed: { source: 'client', feature: 'reliability', props: { form_key: key(), field_key: key() } },
   client_error: { source: 'client', feature: 'reliability', props: { error_code: key(), feature_key: key(), route_key: key() } },
@@ -125,6 +140,10 @@ const FUNNELS = Object.freeze({
   auto_post: { steps: ['facebook_connect_started', 'facebook_connected', 'post_publish_requested', 'post_published'] },
   campboard_brand: { steps: ['signup_completed', 'campaign_created', 'campaign_published'], derived: 'first_application' },
   campboard_creator: { steps: ['signup_completed', 'creator_profile_completed', 'campaign_viewed', 'campaign_application_submitted'] },
+  // Discovery spec §12 funnels A–C.
+  campboard_template: { steps: ['campaign_template_viewed', 'campaign_template_selected', 'campaign_created', 'campaign_published'] },
+  campboard_onboarding: { steps: ['creator_onboarding_started', 'creator_profile_completed', 'campaign_application_submitted'] },
+  creator_discovery: { steps: ['creator_directory_viewed', 'creator_search_performed', 'creator_profile_viewed', 'creator_invitation_sent', 'creator_invitation_accepted'] },
 });
 
 /** Error codes a browser may report: short keys only. */

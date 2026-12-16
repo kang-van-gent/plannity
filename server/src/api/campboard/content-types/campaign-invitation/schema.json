@@ -1,0 +1,72 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_invitations",
+  "info": {
+    "singularName": "campaign-invitation",
+    "pluralName": "campaign-invitations",
+    "displayName": "CampBoard · Campaign invitation",
+    "description": "A brand invited a creator to apply to an existing campaign (spec §9). Not hiring, a contract or a payment promise: accepting starts a normal application."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "brandId": {
+      "type": "string",
+      "required": true
+    },
+    "profileId": {
+      "type": "string",
+      "required": true
+    },
+    "creatorUserId": {
+      "type": "string"
+    },
+    "invitedBy": {
+      "type": "string",
+      "required": true
+    },
+    "message": {
+      "type": "text"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "ACCEPTED",
+        "DECLINED",
+        "WITHDRAWN",
+        "EXPIRED"
+      ],
+      "default": "PENDING",
+      "required": true
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "respondedAt": {
+      "type": "datetime"
+    },
+    "applicationId": {
+      "type": "string"
+    },
+    "activeKey": {
+      "type": "string",
+      "unique": true,
+      "description": "campaignId:profileId while PENDING; cleared when it ends"
+    },
+    "history": {
+      "type": "json"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    }
+  }
+}

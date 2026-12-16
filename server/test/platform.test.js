@@ -144,7 +144,7 @@ test('platform roles: default deny and spec boundaries', () => {
 });
 
 test('module capabilities are off unless their flag is exactly "true"', () => {
-  assert.deepEqual(caps.getModuleCapabilities({}), { admin: false, rewards: false, notifications: false, realtime: false, chat: false, analytics: false, announcements: false });
+  assert.deepEqual(caps.getModuleCapabilities({}), { admin: false, rewards: false, notifications: false, realtime: false, chat: false, analytics: false, announcements: false, campboardTemplates: false, creatorDiscovery: false, campboardInvitations: false });
   assert.equal(caps.getModuleCapabilities({ ANALYTICS_ENABLED: 'true' }).analytics, false, 'analytics flag on but module not installed');
   caps.registerModule('analytics');
   assert.equal(caps.getModuleCapabilities({ ANALYTICS_ENABLED: 'true' }).analytics, true);

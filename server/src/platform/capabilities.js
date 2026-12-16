@@ -20,6 +20,10 @@ const FLAGS = Object.freeze({
   analytics_enabled: 'ANALYTICS_ENABLED',
   analytics_live_enabled: 'ANALYTICS_LIVE_ENABLED',
   announcements_enabled: 'ANNOUNCEMENTS_ENABLED',
+  // CampBoard activation & creator discovery (plannity-campboard-discovery-spec.md), one per module.
+  campboard_templates_enabled: 'CAMPBOARD_TEMPLATES_ENABLED',
+  creator_discovery_enabled: 'CREATOR_DISCOVERY_ENABLED',
+  campboard_invitations_enabled: 'CAMPBOARD_INVITATIONS_ENABLED',
 });
 
 /**
@@ -49,6 +53,9 @@ function getModuleCapabilities(env = process.env) {
     chat: on('chat', 'chat_enabled'),
     analytics: on('analytics', 'analytics_enabled'),
     announcements: on('announcements', 'announcements_enabled'),
+    campboardTemplates: on('campboard-discovery', 'campboard_templates_enabled'),
+    creatorDiscovery: on('campboard-discovery', 'creator_discovery_enabled'),
+    campboardInvitations: on('campboard-discovery', 'campboard_invitations_enabled'),
   };
 }
 

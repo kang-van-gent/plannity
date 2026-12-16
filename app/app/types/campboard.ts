@@ -54,7 +54,7 @@ export interface CreatorSocialAccount {
   metricAsOf: ISODateTime | null
 }
 
-export const CREATOR_CATEGORIES = ['beauty', 'food', 'travel', 'lifestyle', 'fitness', 'tech', 'fashion', 'parenting', 'pets', 'gaming', 'education', 'home'] as const
+export const CREATOR_CATEGORIES = ['beauty', 'food', 'travel', 'lifestyle', 'fitness', 'tech', 'fashion', 'parenting', 'pets', 'gaming', 'education', 'home', 'industrial', 'chemical', 'construction', 'automotive', 'agriculture', 'local', 'other'] as const
 export type CreatorCategory = (typeof CREATOR_CATEGORIES)[number]
 export const THAI_REGIONS = ['bangkok', 'central', 'north', 'northeast', 'east', 'west', 'south', 'nationwide'] as const
 export type Region = (typeof THAI_REGIONS)[number]
@@ -123,6 +123,8 @@ export interface CampaignEligibility {
   region: Region | null
   /** Self-reported by creators; never shown as verified. */
   minFollowers: number | null
+  /** Creator types the brand prefers (taxonomy slugs). A preference, not a gate. */
+  creatorTypes?: string[]
 }
 
 export interface CampaignDates {
@@ -160,6 +162,9 @@ export interface CampaignBrief {
   disclosure: string
   permittedClaims: string
   dates: CampaignDates
+  /** From a template (editable). */
+  selectionCriteria?: string[]
+  checklist?: string[]
   createdAt: ISODateTime
 }
 
@@ -169,6 +174,15 @@ export interface CampaignDraftInput {
   slotLimit: number
   budgetSatang: number
   brief: Omit<CampaignBrief, 'revisionNumber' | 'createdAt'>
+  /** Discovery spec §4 (server only): the template the draft started from, at that exact version. */
+  templateId?: string | null
+  templateVersion?: number | null
+  /** Required with templateId: the brand reviewed every example value from the template. */
+  examplesConfirmed?: boolean
+  industryKey?: string | null
+  seasonalTag?: string | null
+  /** "Anyone with the link can view" while recruiting (the public campaign page). */
+  publicLink?: boolean
 }
 
 export interface CampaignMoney {
@@ -206,6 +220,13 @@ export interface Campaign {
   version: number
   createdAt: ISODateTime
   updatedAt: ISODateTime
+  /** Discovery spec (server only; absent in the demo backend). */
+  templateId?: string | null
+  templateVersion?: number | null
+  industryKey?: string | null
+  seasonalTag?: string | null
+  claimsRequired?: boolean
+  publicLink?: boolean
 }
 
 /** The marketplace-safe projection every signed-in user may read. */

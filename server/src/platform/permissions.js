@@ -33,6 +33,8 @@ const PLATFORM_PERMISSIONS = Object.freeze([
   'platform.announcements.publish',
   // Income dashboard (real payment orders; Finance + Super Admin)
   'platform.income.read',
+  // CampBoard templates & creator taxonomy (discovery spec §10). Super Admin only.
+  'platform.campboard.catalog',
 ]);
 
 const ROLE_TEMPLATES = Object.freeze({

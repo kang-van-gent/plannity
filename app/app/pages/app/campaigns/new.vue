@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Check, Info, Link2, Plus, Save, Trash2 } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, Check, Globe, Info, LayoutTemplate, Link2, ListChecks, Plus, RotateCcw, Save, ShieldAlert, Sparkles, Trash2 } from '@lucide/vue'
 import { isApiError } from '~/services/api/contract'
+import type { CompensationKind, ExampleField, Taxonomy, TemplatePrefill } from '~/types/discovery'
 import { CAMPAIGN_OBJECTIVES, CAMPAIGN_TYPES, CB_PLATFORMS, CREATOR_CATEGORIES, DELIVERABLE_FORMATS, THAI_REGIONS, type CampaignDraftInput, type CampaignObjective, type CbPlatform, type DeliverableFormat, type DeliverableSpec } from '~/types/campboard'
 
 // Campaign draft wizard (spec §4.1). Drafts are free; publishing is a separate, explicit step.
@@ -24,6 +25,7 @@ const FIELD_STEP: Record<string, Step> = {
   deliverables: 'deliverables', disclosure: 'deliverables', rightsTerm: 'deliverables',
   slotLimit: 'eligibility', applicationClosesAt: 'eligibility', draftDueDate: 'eligibility', publishDueDate: 'eligibility',
   cash: 'compensation', gift: 'compensation', giftDescription: 'compensation', budget: 'compensation', paymentTermDays: 'compensation',
+  templateId: 'basics', industryKey: 'basics', seasonalTag: 'basics', permittedClaims: 'deliverables', selectionCriteria: 'eligibility', examples: 'review',
 }
 
 const today = todayISO()
@@ -49,6 +51,122 @@ const errors = ref<Record<string, string>>({})
 const busy = ref(false)
 const sourceTitle = ref<string | null>(null)
 
+// ---- Templates, industry & public link (plannity-campboard-discovery-spec.md §4, server only) ----
+const disc = useDiscovery()
+const session = useSession()
+interface DraftMeta { templateId: string | null; templateVersion: number | null; templateTitle: string; industryKey: string | null; seasonalTag: string | null; publicLink: boolean; claimsRequired: boolean; compensationKind: CompensationKind | null }
+const blankMeta = (): DraftMeta => ({ templateId: null, templateVersion: null, templateTitle: '', industryKey: null, seasonalTag: null, publicLink: false, claimsRequired: false, compensationKind: null })
+const meta = ref<DraftMeta>(blankMeta())
+/** Fields still holding a template's example value; editing one clears its mark. */
+const examples = ref<ExampleField[]>([])
+const examplesConfirmed = ref(false)
+const checklist = ref<string[]>([])
+const picking = ref(false)
+const tax = ref<Taxonomy | null>(null)
+const isExample = (f: ExampleField) => examples.value.includes(f)
+
+// Unsaved new drafts are kept in this browser only (per account), never on the server, for 7 days.
+interface SavedDraft { at: number; form: CampaignDraftInput; meta: DraftMeta; examples: ExampleField[]; checklist: string[] }
+const draftKey = () => `plannity:cb-draft:${session.user.value?.id ?? 'anon'}`
+const restorable = ref<SavedDraft | null>(null)
+function readSaved(): SavedDraft | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(draftKey()) ?? 'null') as SavedDraft | null
+    return v && Date.now() - v.at < 7 * 86_400_000 && v.form?.brief ? v : null
+  } catch { return null }
+}
+function clearSaved() { try { localStorage.removeItem(draftKey()) } catch { /* private mode */ } }
+function restore() {
+  const v = restorable.value
+  if (!v) return
+  silently(() => restoreFrom(v))
+}
+function restoreFrom(v: SavedDraft) {
+  form.value = v.form
+  meta.value = { ...blankMeta(), ...v.meta }
+  examples.value = v.examples ?? []
+  checklist.value = v.checklist ?? []
+  if (!manageable.value.some((b) => b.id === form.value.brandId)) form.value.brandId = manageable.value[0]?.id ?? ''
+  restorable.value = null
+  picking.value = false
+  step.value = 'basics'
+}
+function discardSaved() { clearSaved(); restorable.value = null }
+let autosave: ReturnType<typeof setTimeout> | undefined
+watch([form, meta, examples], () => {
+  if (editId.value || loading.value || picking.value || !import.meta.client) return
+  clearTimeout(autosave)
+  autosave = setTimeout(() => {
+    try { localStorage.setItem(draftKey(), JSON.stringify({ at: Date.now(), form: form.value, meta: meta.value, examples: examples.value, checklist: checklist.value } satisfies SavedDraft)) } catch { /* storage full or blocked */ }
+    restorable.value = null
+  }, 800)
+}, { deep: true })
+onBeforeUnmount(() => clearTimeout(autosave))
+
+/** Template → wizard: structure and suggestions only. Money stays empty; the title the brand typed stays. */
+function applyTemplate(p: TemplatePrefill) { silently(() => fillFrom(p)) }
+function fillFrom(p: TemplatePrefill) {
+  const title = form.value.brief.title
+  form.value = {
+    ...form.value, slotLimit: p.slotLimit, budgetSatang: p.budgetSatang,
+    brief: { ...p.brief, title, deliverables: p.brief.deliverables.map((d) => ({ ...newSpec(d.platform, d.format), ...d, key: newSpec().key })) },
+  }
+  meta.value = { ...meta.value, templateId: p.template.id, templateVersion: p.template.version, templateTitle: p.template.title, industryKey: p.industryKey, seasonalTag: p.seasonalTag, claimsRequired: p.claimsRequired, compensationKind: p.compensationKind }
+  examples.value = [...p.exampleFields]
+  examplesConfirmed.value = false
+  checklist.value = p.checklist
+  picking.value = false
+  errors.value = {}
+  step.value = 'basics'
+}
+async function pick(p: TemplatePrefill) {
+  // Coming back to the picker after typing: say exactly what will be replaced.
+  if (meta.value.templateId || form.value.brief.description.trim()) {
+    const ok = await notify.confirm({ title: t('cbd.wizard.replaceTitle'), message: t('cbd.wizard.replaceBody'), confirmLabel: t('cbd.wizard.replace'), tone: 'warning' })
+    if (!ok) return
+  }
+  applyTemplate(p)
+}
+function scratch() {
+  picking.value = false
+  step.value = 'basics'
+}
+function dropTemplate() {
+  meta.value = { ...meta.value, templateId: null, templateVersion: null, templateTitle: '', compensationKind: null }
+  examples.value = []
+  examplesConfirmed.value = false
+}
+// Editing a field the template filled means the brand has looked at it. Programmatic fills
+// (template, restore) run with `quiet` so they don't count as edits.
+let quiet = false
+const silently = (fn: () => void) => { quiet = true; fn(); nextTick(() => { quiet = false }) }
+const unmark = (f: ExampleField) => { if (!quiet && isExample(f)) examples.value = examples.value.filter((x) => x !== f) }
+watch(() => form.value.brief.description, (_, old) => { if (old !== undefined) unmark('description') })
+watch(() => form.value.brief.disclosure, (_, old) => { if (old !== undefined) unmark('disclosure') })
+watch(() => JSON.stringify(form.value.brief.dates), (_, old) => { if (old !== undefined) unmark('dates') })
+watch(() => JSON.stringify(form.value.brief.deliverables.map(({ key: _k, ...d }) => d)), (_, old) => { if (old !== undefined) unmark('deliverables') })
+watch(() => JSON.stringify(form.value.brief.selectionCriteria ?? []), (_, old) => { if (old !== undefined) unmark('selectionCriteria') })
+
+const industryOpts = computed(() => [{ value: '', label: t('cbd.templates.anyIndustry') }, ...(tax.value?.industries ?? []).map((x) => ({ value: x.slug, label: x.parentSlug ? `— ${disc.label(x)}` : disc.label(x) }))])
+const seasonOpts = computed(() => [{ value: '', label: t('cbd.templates.noSeason') }, ...(tax.value?.seasons ?? []).map((x) => ({ value: x.slug, label: disc.label(x) }))])
+const industryModel = computed({ get: () => meta.value.industryKey ?? '', set: (v: string) => {
+  meta.value.industryKey = v || null
+  const term = tax.value?.industries.find((x) => x.slug === v)
+  if (term?.claimsRequired) meta.value.claimsRequired = true
+} })
+const seasonModel = computed({ get: () => meta.value.seasonalTag ?? '', set: (v: string) => { meta.value.seasonalTag = v || null } })
+function toggleCreatorType(slug: string) {
+  const list = form.value.brief.eligibility.creatorTypes ?? []
+  form.value.brief.eligibility.creatorTypes = list.includes(slug) ? list.filter((x) => x !== slug) : [...list, slug].slice(0, 6)
+}
+const linesModel = (k: 'selectionCriteria' | 'checklist', max: number) => computed({
+  get: () => (form.value.brief[k] ?? []).join('\n'),
+  set: (v: string) => { form.value.brief[k] = v.split('\n').map((x) => x.slice(0, 160)).filter((x, i, a) => x.trim() || i < a.length - 1).slice(0, max) },
+})
+const criteriaText = linesModel('selectionCriteria', 8)
+const checklistText = linesModel('checklist', 10)
+const checklistItems = computed(() => checklist.value.map((c) => (c === 'claims' ? t('cbd.wizard.checkClaims') : c)))
+
 const manageable = computed(() => brands.active.value.filter((b) => ['owner', 'admin', 'editor'].includes(b.myRole) && !b.locked))
 const brandOpts = computed(() => manageable.value.map((b) => ({ value: b.id, label: b.name, color: b.color })))
 const brand = computed(() => brands.byId(form.value.brandId))
@@ -66,8 +184,13 @@ onMounted(async () => {
       version.value = c.version
       lifecycle.value = c.lifecycle
       sourceTitle.value = c.sourceContentTitle
+      meta.value = { ...blankMeta(), industryKey: c.industryKey ?? null, seasonalTag: c.seasonalTag ?? null, publicLink: c.publicLink === true, claimsRequired: c.claimsRequired === true, templateId: c.templateId ?? null, templateVersion: c.templateVersion ?? null }
     } else {
       if (!manageable.value.some((b) => b.id === form.value.brandId)) form.value.brandId = manageable.value[0]?.id ?? ''
+      if (!contentId.value) {
+        restorable.value = readSaved()
+        picking.value = disc.templatesOn.value && !!manageable.value.length
+      }
       if (contentId.value) {
         const c = await api.contents.get(contentId.value)
         const plat = (['tiktok', 'instagram', 'facebook', 'youtube'] as string[]).includes(c.platform) ? (c.platform as CbPlatform) : 'tiktok'
@@ -87,6 +210,7 @@ onMounted(async () => {
       }
     }
   } catch (e) { notify.fromError(e) } finally { loading.value = false }
+  if (disc.templatesOn.value || disc.discoveryOn.value) tax.value = await disc.taxonomy().catch(() => null)
 })
 
 // Type UGC: nothing is posted, so deliverables default to file hand-over and no disclosure tag.
@@ -109,6 +233,8 @@ function validate(): Record<string, string> {
   const e = validateCampaignDraft(form.value, today)
   if (!form.value.brandId) e.brandId = 'required'
   if (lifecycle.value !== 'DRAFT') { delete e.applicationClosesAt }
+  if (meta.value.claimsRequired && !form.value.brief.permittedClaims.trim() && lifecycle.value !== 'DRAFT') e.permittedClaims = 'required_technical'
+  if (!editId.value && meta.value.templateId && !examplesConfirmed.value && step.value === 'review') e.examples = 'confirm'
   return e
 }
 function next() {
@@ -121,14 +247,26 @@ function next() {
 function go(s: Step) { if (STEPS.indexOf(s) <= stepIndex.value) { errors.value = {}; step.value = s } else next() }
 
 async function save() {
+  if (!editId.value && meta.value.templateId && !examplesConfirmed.value) {
+    errors.value = { examples: 'confirm' }
+    step.value = 'review'
+    notify.warning(t('cbd.wizard.confirmExamplesFirst'))
+    return
+  }
   const e = validate()
   errors.value = e
   if (Object.keys(e).length) { step.value = STEPS.find((s) => Object.keys(e).some((k) => FIELD_STEP[k] === s)) ?? step.value; notify.warning(t('errors.invalidInput'), t('errors.invalidInputHint')); return }
   busy.value = true
   try {
+    // Server-only fields go along only when their module is on (the demo backend ignores them).
+    const extra: Partial<CampaignDraftInput> = disc.templatesOn.value || disc.discoveryOn.value
+      ? { industryKey: meta.value.industryKey, seasonalTag: meta.value.seasonalTag, ...(disc.discoveryOn.value ? { publicLink: meta.value.publicLink } : {}) }
+      : {}
+    if (!editId.value && meta.value.templateId) Object.assign(extra, { templateId: meta.value.templateId, templateVersion: meta.value.templateVersion, examplesConfirmed: examplesConfirmed.value })
     const c = editId.value
-      ? await api.campboard.updateDraft(editId.value, { ...form.value, version: version.value })
-      : await api.campboard.createDraft(form.value)
+      ? await api.campboard.updateDraft(editId.value, { ...form.value, ...extra, version: version.value })
+      : await api.campboard.createDraft({ ...form.value, ...extra })
+    if (!editId.value) clearSaved()
     notify.success(editId.value && lifecycle.value !== 'DRAFT' ? t('cb.wizard.updated', { n: c.brief.revisionNumber }) : t('cb.wizard.saved'), lifecycle.value === 'DRAFT' ? t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) : undefined)
     await navigateTo(`/app/campaigns/${c.id}`, { replace: !!editId.value })
   } catch (err) {
@@ -167,6 +305,14 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
     <UiSkeletonList v-if="loading" :rows="3" />
     <UiEmptyState v-else-if="!manageable.length && !editId" :title="t('cb.wizard.noBrands')" :message="t('cb.wizard.noBrandsBody')" />
     <template v-else>
+      <div v-if="restorable" v-anim class="mb-4 flex flex-col gap-3 rounded-2xl border border-brand-300/60 bg-brand-500/5 px-4 py-3 text-sm sm:flex-row sm:items-center">
+        <RotateCcw class="size-4 shrink-0 text-brand-500" />
+        <p class="flex-1">{{ t('cbd.wizard.restoreBody', { title: restorable.form.brief.title || t('cbd.wizard.untitled'), when: formatDateTime(new Date(restorable.at).toISOString(), locale) }) }}</p>
+        <div class="flex gap-2"><button type="button" class="btn-primary btn-sm" @click="restore">{{ t('cbd.wizard.restore') }}</button><button type="button" class="btn-ghost btn-sm" @click="discardSaved">{{ t('cbd.wizard.discard') }}</button></div>
+      </div>
+
+      <CbTemplatePicker v-if="picking" @pick="pick" @scratch="scratch" />
+      <template v-else>
       <p v-if="editId && lifecycle !== 'DRAFT'" v-anim class="mb-4 flex items-start gap-2 rounded-2xl bg-sun/10 px-4 py-3 text-sm"><Info class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-sun" />{{ t('cb.wizard.editPublishedNote') }}</p>
 
       <!-- steps -->
@@ -179,6 +325,16 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
           </button>
         </li>
       </ol>
+
+      <div v-if="meta.templateId && !editId" v-anim class="mb-4 flex flex-col gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-sm sm:flex-row sm:items-center">
+        <LayoutTemplate class="size-4 shrink-0 text-brand-500" />
+        <p class="flex-1">{{ t('cbd.wizard.fromTemplate', { title: meta.templateTitle }) }} <span v-if="examples.length" class="text-muted">{{ t('cbd.wizard.examplesLeft', { n: examples.length }) }}</span></p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-ghost btn-sm" @click="picking = true">{{ t('cbd.wizard.changeTemplate') }}</button>
+          <button type="button" class="btn-ghost btn-sm" @click="dropTemplate">{{ t('cbd.wizard.dropTemplate') }}</button>
+        </div>
+      </div>
+      <p v-else-if="!editId && disc.templatesOn.value && manageable.length" class="-mt-2 mb-4"><button type="button" class="btn-ghost btn-sm" @click="picking = true"><LayoutTemplate class="size-4" />{{ t('cbd.wizard.browseTemplates') }}</button></p>
 
       <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <section v-anim class="card card-pad space-y-5">
@@ -202,6 +358,11 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
             </div>
             <CbField :label="t('cb.wizard.titleField')" for="w-title" :error="errors.title"><input id="w-title" v-model="form.brief.title" class="input" maxlength="120" :class="errors.title && 'input-error'"></CbField>
             <CbField :label="t('cb.wizard.category')" for="w-cat"><UiSelect id="w-cat" v-model="form.brief.category" :options="catOpts" /></CbField>
+            <div v-if="tax" class="grid gap-4 sm:grid-cols-2">
+              <CbField :label="t('cbd.templates.industry')" for="w-ind" :error="errors.industryKey" optional><UiSelect id="w-ind" v-model="industryModel" :options="industryOpts" /></CbField>
+              <CbField :label="t('cbd.templates.season')" for="w-season" :error="errors.seasonalTag" optional><UiSelect id="w-season" v-model="seasonModel" :options="seasonOpts" /></CbField>
+            </div>
+            <p v-if="isExample('description')" class="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-sun"><Sparkles class="size-3.5" />{{ t('cbd.wizard.example') }}</p>
             <CbField :label="t('cb.wizard.description')" for="w-desc" :error="errors.description" :hint="t('cb.wizard.descriptionHint')">
               <textarea id="w-desc" v-model="form.brief.description" class="input" rows="7" maxlength="4000" :class="errors.description && 'input-error'" />
             </CbField>
@@ -209,6 +370,7 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
 
           <!-- 2. deliverables -->
           <template v-else-if="step === 'deliverables'">
+            <p v-if="isExample('deliverables')" class="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-sun"><Sparkles class="size-3.5" />{{ t('cbd.wizard.example') }}</p>
             <div class="space-y-3">
               <div v-for="(d, i) in form.brief.deliverables" :key="d.key" class="rounded-2xl border border-line p-4">
                 <div class="mb-3 flex items-center justify-between">
@@ -227,8 +389,10 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
               <p v-if="errors.deliverables" class="field-error">{{ t(`cb.fieldErrors.${errors.deliverables}`) }}</p>
               <button v-if="form.brief.deliverables.length < CAMPBOARD_CONFIG.maxDeliverables" type="button" class="btn-secondary btn-sm" @click="form.brief.deliverables.push(newSpec(form.brief.type === 'UGC' ? 'ugc' : 'tiktok'))"><Plus class="size-4" />{{ t('cb.wizard.addDeliverable') }}</button>
             </div>
+<p v-if="isExample('disclosure')" class="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-sun"><Sparkles class="size-3.5" />{{ t('cbd.wizard.example') }}</p>
             <CbField :label="t('cb.wizard.disclosure')" for="w-disc" :error="errors.disclosure" :hint="t('cb.wizard.disclosureHint')"><input id="w-disc" v-model="form.brief.disclosure" class="input" maxlength="300" :class="errors.disclosure && 'input-error'"></CbField>
-            <CbField :label="t('cb.wizard.permittedClaims')" for="w-claims" optional><textarea id="w-claims" v-model="form.brief.permittedClaims" class="input" rows="2" maxlength="600" /></CbField>
+            <p v-if="meta.claimsRequired" class="flex items-start gap-2 rounded-2xl bg-sun/10 px-4 py-2.5 text-sm"><ShieldAlert class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-sun" />{{ t('cbd.wizard.claimsRequired') }}</p>
+            <CbField :label="t('cb.wizard.permittedClaims')" for="w-claims" :error="errors.permittedClaims" :optional="!meta.claimsRequired"><textarea id="w-claims" v-model="form.brief.permittedClaims" class="input" rows="2" maxlength="600" :class="errors.permittedClaims && 'input-error'" /></CbField>
             <div class="grid gap-3 sm:grid-cols-3">
               <CbField :label="t('cb.wizard.rights')" for="w-rights"><UiSelect id="w-rights" v-model="form.brief.rights.scope" :options="rightsOpts" /></CbField>
               <CbField v-if="form.brief.rights.scope !== 'NONE'" :label="t('cb.wizard.rightsDays')" for="w-rdays" :error="errors.rightsTerm"><input id="w-rdays" v-model.number="form.brief.rights.termDays" type="number" min="1" max="730" class="input"></CbField>
@@ -238,12 +402,24 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
 
           <!-- 3. eligibility & timeline -->
           <template v-else-if="step === 'eligibility'">
+            <p v-if="isExample('dates')" class="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-sun"><Sparkles class="size-3.5" />{{ t('cbd.wizard.example') }}</p>
             <div>
               <p class="label">{{ t('cb.wizard.categories') }}</p>
               <div class="flex flex-wrap gap-2">
                 <button v-for="c in CREATOR_CATEGORIES" :key="c" type="button" class="chip-toggle" :aria-pressed="form.brief.eligibility.categories.includes(c)" @click="toggleCategory(c)">{{ t(`cb.category.${c}`) }}</button>
               </div>
               <p class="hint">{{ t('cb.wizard.noTraitFilters') }}</p>
+            </div>
+            <div v-if="tax?.creatorTypes.length">
+              <p class="label">{{ t('cbd.wizard.creatorTypes') }} <span class="ml-1 text-xs font-normal text-muted">({{ t('cb.common.optional') }})</span></p>
+              <div class="flex flex-wrap gap-2">
+                <button v-for="ct in tax.creatorTypes" :key="ct.slug" type="button" class="chip-toggle" :aria-pressed="(form.brief.eligibility.creatorTypes ?? []).includes(ct.slug)" @click="toggleCreatorType(ct.slug)">{{ disc.label(ct) }}</button>
+              </div>
+              <p class="hint">{{ t('cbd.wizard.creatorTypesHint') }}</p>
+            </div>
+            <div v-if="tax || (form.brief.selectionCriteria ?? []).length">
+              <p v-if="isExample('selectionCriteria')" class="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-sun/15 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-sun"><Sparkles class="size-3.5" />{{ t('cbd.wizard.example') }}</p>
+              <CbField :label="t('cbd.wizard.criteria')" for="w-crit" :hint="t('cbd.wizard.linesHint', { n: 8 })" optional><textarea id="w-crit" v-model="criteriaText" class="input" rows="3" /></CbField>
             </div>
             <div class="grid gap-4 sm:grid-cols-3">
               <CbField :label="t('cb.wizard.region')" for="w-region"><UiSelect id="w-region" v-model="regionModel" :options="regionOpts" /></CbField>
@@ -259,6 +435,7 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
 
           <!-- 4. compensation -->
           <template v-else-if="step === 'compensation'">
+            <p v-if="meta.compensationKind" class="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-sm"><Info class="mt-0.5 size-4 shrink-0 text-brand-500" />{{ t(`cbd.wizard.kindHint.${meta.compensationKind}`) }}</p>
             <div class="grid gap-4 sm:grid-cols-2">
               <CbField :label="t('cb.wizard.cash')" for="w-cash" :error="errors.cash" :hint="t('cb.wizard.cashHint')"><CbMoneyInput id="w-cash" v-model="cashModel" :invalid="!!errors.cash" /></CbField>
               <CbField :label="t('cb.wizard.paymentTerm')" for="w-term" :error="errors.paymentTermDays"><input id="w-term" v-model.number="form.brief.paymentTermDays" type="number" min="0" max="120" class="input"></CbField>
@@ -274,6 +451,16 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
           <!-- 5. review -->
           <template v-else>
             <CbBriefDetails :brief="form.brief" />
+            <CbField v-if="(form.brief.checklist ?? []).length || meta.templateId" :label="t('cbd.wizard.checklist')" for="w-check" :hint="t('cbd.wizard.linesHint', { n: 10 })" optional><textarea id="w-check" v-model="checklistText" class="input" rows="3" /></CbField>
+            <label v-if="disc.discoveryOn.value" class="flex items-start gap-3 rounded-2xl border border-line p-4 text-sm">
+              <input v-model="meta.publicLink" type="checkbox" class="switch mt-0.5">
+              <span><span class="flex items-center gap-1.5 font-semibold"><Globe class="size-4" />{{ t('cbd.wizard.publicLink') }}</span><span class="mt-0.5 block text-muted">{{ t('cbd.wizard.publicLinkHint') }}</span></span>
+            </label>
+            <div v-if="meta.templateId && !editId" class="rounded-2xl border p-4 text-sm" :class="errors.examples ? 'border-danger bg-danger/5' : 'border-line'">
+              <p v-if="examples.length" class="mb-2 text-muted">{{ t('cbd.wizard.examplesUnreviewed', { fields: examples.map((f) => t(`cbd.wizard.field.${f}`)).join(', ') }) }}</p>
+              <label class="flex items-start gap-3"><input v-model="examplesConfirmed" type="checkbox" class="mt-0.5 size-4 accent-brand-500"><span>{{ t('cbd.wizard.confirmExamples') }}</span></label>
+              <p v-if="errors.examples" class="field-error mt-2">{{ t('cbd.wizard.confirmExamplesFirst') }}</p>
+            </div>
             <dl class="grid gap-2 rounded-2xl bg-surface-2 p-4 text-sm sm:grid-cols-3">
               <div><dt class="text-muted">{{ t('cb.wizard.slots') }}</dt><dd class="font-display text-lg font-bold">{{ form.slotLimit }}</dd></div>
               <div><dt class="text-muted">{{ t('cb.wizard.maxBudget') }}</dt><dd class="font-display text-lg font-bold">{{ formatTHB(form.budgetSatang, locale) }}</dd></div>
@@ -294,9 +481,14 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
         <aside class="space-y-3 xl:sticky xl:top-24">
           <p v-anim class="section-label">{{ t('cb.wizard.reviewTitle') }}</p>
           <CbCampaignCard v-anim :c="preview" preview />
+          <div v-if="checklistItems.length" v-anim class="card card-pad text-sm">
+            <p class="mb-2 flex items-center gap-1.5 font-semibold"><ListChecks class="size-4 text-brand-500" />{{ t('cbd.wizard.beforePublish') }}</p>
+            <ul class="space-y-1.5"><li v-for="c in checklistItems" :key="c" class="flex gap-2"><Check class="mt-0.5 size-3.5 shrink-0 text-muted" />{{ c }}</li></ul>
+          </div>
           <p v-anim class="px-1 text-xs text-muted">{{ t('cb.wizard.freeDraft') }} {{ t('cb.wizard.publishAfter', { n: CAMPBOARD_CONFIG.publishCredits }) }}</p>
         </aside>
       </div>
+      </template>
     </template>
   </div>
 </template>

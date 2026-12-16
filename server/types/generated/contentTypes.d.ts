@@ -957,10 +957,16 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.DefaultTo<false>;
     brevoApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
     campboardEnabled: Schema.Attribute.Boolean;
+    campboardInvitationsEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    campboardTemplatesEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     chatEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    creatorDiscoveryEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1437,11 +1443,14 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
         number
       >;
     cancelReason: Schema.Attribute.Text;
+    claimsRequired: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     closesOn: Schema.Attribute.Date;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     feeCredits: Schema.Attribute.Integer;
+    industryKey: Schema.Attribute.String;
     lifecycle: Schema.Attribute.Enumeration<
       ['DRAFT', 'RECRUITING', 'ACTIVE', 'COMPLETED', 'PAUSED', 'CANCELLED']
     > &
@@ -1457,6 +1466,7 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
     moderationHidden: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     moderationReasonCode: Schema.Attribute.String;
+    publicLink: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     publishedAt: Schema.Attribute.DateTime;
     publishKey: Schema.Attribute.String &
       Schema.Attribute.Private &
@@ -1466,6 +1476,7 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'CLOSED'>;
+    seasonalTag: Schema.Attribute.String;
     slotLimit: Schema.Attribute.Integer &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMax<
@@ -1480,6 +1491,8 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
       'api::content.content'
     >;
     sourceContentTitle: Schema.Attribute.String;
+    templateId: Schema.Attribute.String;
+    templateVersion: Schema.Attribute.Integer;
     title: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1741,6 +1754,54 @@ export interface ApiCampboardCampaignDispute
   };
 }
 
+export interface ApiCampboardCampaignInvitation
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_invitations';
+  info: {
+    description: 'A brand invited a creator to apply to an existing campaign (spec \u00A79). Not hiring, a contract or a payment promise: accepting starts a normal application.';
+    displayName: 'CampBoard \u00B7 Campaign invitation';
+    pluralName: 'campaign-invitations';
+    singularName: 'campaign-invitation';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activeKey: Schema.Attribute.String & Schema.Attribute.Unique;
+    applicationId: Schema.Attribute.String;
+    brandId: Schema.Attribute.String & Schema.Attribute.Required;
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    creatorUserId: Schema.Attribute.String;
+    expiresAt: Schema.Attribute.DateTime;
+    history: Schema.Attribute.JSON;
+    invitedBy: Schema.Attribute.String & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-invitation'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.Text;
+    profileId: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    respondedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['PENDING', 'ACCEPTED', 'DECLINED', 'WITHDRAWN', 'EXPIRED']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+  };
+}
+
 export interface ApiCampboardCampaignPayment
   extends Struct.CollectionTypeSchema {
   collectionName: 'cb_campaign_payments';
@@ -1798,6 +1859,67 @@ export interface ApiCampboardCampaignPayment
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCampaignTemplate
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_templates';
+  info: {
+    description: 'Starter templates for the campaign wizard (plannity-campboard-discovery-spec.md \u00A74). Edit them in the staff console (Super Admin \u2192 Campaign setup), which validates the defaults and bumps the version. A template only suggests: it never holds budget, pay, follower minimums, claims or dates.';
+    displayName: 'CampBoard \u00B7 Campaign template';
+    pluralName: 'campaign-templates';
+    singularName: 'campaign-template';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    authorRef: Schema.Attribute.String;
+    campaignType: Schema.Attribute.Enumeration<
+      ['KOC_REVIEW', 'SPONSORED', 'UGC']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'KOC_REVIEW'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    defaults: Schema.Attribute.JSON;
+    description: Schema.Attribute.Text;
+    editorRef: Schema.Attribute.String;
+    industryKey: Schema.Attribute.String;
+    language: Schema.Attribute.Enumeration<['th', 'en']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'th'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-template'
+    > &
+      Schema.Attribute.Private;
+    origin: Schema.Attribute.Enumeration<['SEED', 'STAFF']> &
+      Schema.Attribute.DefaultTo<'STAFF'>;
+    publishedAt: Schema.Attribute.DateTime;
+    purpose: Schema.Attribute.String;
+    schemaVersion: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    seasonalTag: Schema.Attribute.String;
+    slug: Schema.Attribute.String & Schema.Attribute.Required;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<100>;
+    status: Schema.Attribute.Enumeration<['DRAFT', 'PUBLISHED', 'ARCHIVED']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'DRAFT'>;
+    templateKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
   };
 }
 
@@ -1897,9 +2019,21 @@ export interface ApiCampboardCreatorProfile
         maxLength: 600;
       }>;
     categories: Schema.Attribute.JSON;
+    completeness: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    creatorTypes: Schema.Attribute.JSON;
+    directoryConsentedAt: Schema.Attribute.DateTime;
+    directoryConsentVersion: Schema.Attribute.String;
+    directoryHidden: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    directoryHiddenReason: Schema.Attribute.String;
+    directoryVisibility: Schema.Attribute.Enumeration<
+      ['PRIVATE', 'DISCOVERABLE']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PRIVATE'>;
     displayName: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
@@ -1916,6 +2050,7 @@ export interface ApiCampboardCreatorProfile
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'NOT_STARTED'>;
     identityVerifiedAt: Schema.Attribute.DateTime;
+    invitationBlocks: Schema.Attribute.JSON;
     languages: Schema.Attribute.JSON;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -1924,6 +2059,7 @@ export interface ApiCampboardCreatorProfile
     > &
       Schema.Attribute.Private;
     portfolioLinks: Schema.Attribute.JSON;
+    primaryType: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
     rateFromSatang: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
@@ -1958,6 +2094,102 @@ export interface ApiCampboardCreatorProfile
   };
 }
 
+export interface ApiCampboardCreatorRateCard
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_creator_rate_cards';
+  info: {
+    description: "A creator's own service rate (spec \u00A77). Optional, negotiable supported; PRIVATE cards are never returned to brands or matched by filters. No automatic price estimates.";
+    displayName: 'CampBoard \u00B7 Creator rate card';
+    pluralName: 'creator-rate-cards';
+    singularName: 'creator-rate-card';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    currency: Schema.Attribute.Enumeration<['THB', 'USD']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'THB'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.creator-rate-card'
+    > &
+      Schema.Attribute.Private;
+    maxAmount: Schema.Attribute.Integer;
+    minAmount: Schema.Attribute.Integer;
+    negotiable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    note: Schema.Attribute.String;
+    profileId: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    serviceType: Schema.Attribute.Enumeration<
+      [
+        'SHORT_VIDEO',
+        'PHOTO_POST',
+        'CAROUSEL',
+        'STORY',
+        'LIVE',
+        'UGC_VIDEO',
+        'REVIEW',
+        'STORE_VISIT',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.Required;
+    socialId: Schema.Attribute.String;
+    unit: Schema.Attribute.Enumeration<
+      ['PER_DELIVERABLE', 'PER_CAMPAIGN', 'PER_DAY']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'PER_DELIVERABLE'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['BRANDS', 'PRIVATE']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'BRANDS'>;
+  };
+}
+
+export interface ApiCampboardCreatorShortlist
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_creator_shortlists';
+  info: {
+    description: 'Creators a brand saved from Discover Creators (spec \u00A79). Per brand; never visible to the creator or to other brands.';
+    displayName: 'CampBoard \u00B7 Brand shortlist';
+    pluralName: 'creator-shortlists';
+    singularName: 'creator-shortlist';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    brandId: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.creator-shortlist'
+    > &
+      Schema.Attribute.Private;
+    note: Schema.Attribute.Text;
+    profileId: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    savedBy: Schema.Attribute.String;
+    shortlistKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCampboardCreatorSocialAccount
   extends Struct.CollectionTypeSchema {
   collectionName: 'cb_creator_social_accounts';
@@ -1971,12 +2203,18 @@ export interface ApiCampboardCreatorSocialAccount
     draftAndPublish: false;
   };
   attributes: {
+    avgComments: Schema.Attribute.Integer;
+    avgLikes: Schema.Attribute.Integer;
+    avgShares: Schema.Attribute.Integer;
+    avgViews: Schema.Attribute.Integer;
     challengeCode: Schema.Attribute.String & Schema.Attribute.Private;
     challengeCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     challengeExpiresAt: Schema.Attribute.DateTime;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    engagementFormula: Schema.Attribute.String;
+    engagementRate: Schema.Attribute.Decimal;
     followers: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
         {
@@ -2002,6 +2240,8 @@ export interface ApiCampboardCreatorSocialAccount
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'USER_REPORTED'>;
+    metricReviewedBy: Schema.Attribute.String;
+    metricReviewNote: Schema.Attribute.String;
     ownership: Schema.Attribute.Enumeration<
       [
         'UNVERIFIED',
@@ -2014,6 +2254,8 @@ export interface ApiCampboardCreatorSocialAccount
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'UNVERIFIED'>;
+    periodEnd: Schema.Attribute.Date;
+    periodStart: Schema.Attribute.Date;
     platform: Schema.Attribute.Enumeration<
       ['tiktok', 'instagram', 'facebook', 'youtube']
     > &
@@ -2024,6 +2266,7 @@ export interface ApiCampboardCreatorSocialAccount
     >;
     profileUrl: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    sampleCount: Schema.Attribute.Integer;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2031,6 +2274,53 @@ export interface ApiCampboardCreatorSocialAccount
     verifiedKey: Schema.Attribute.String &
       Schema.Attribute.Private &
       Schema.Attribute.Unique;
+    viewsEngagementFormula: Schema.Attribute.String;
+    viewsEngagementRate: Schema.Attribute.Decimal;
+  };
+}
+
+export interface ApiCampboardTaxonomyTerm extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_taxonomy_terms';
+  info: {
+    description: 'Creator types, creator niches, brand industries and seasonal events (spec \u00A76). Stable slug ids; Thai/English labels and aliases. Edit in the staff console (Campaign setup \u2192 Taxonomy).';
+    displayName: 'CampBoard \u00B7 Taxonomy term';
+    pluralName: 'taxonomy-terms';
+    singularName: 'taxonomy-term';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    active: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    aliases: Schema.Attribute.JSON;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    kind: Schema.Attribute.Enumeration<
+      ['CREATOR_TYPE', 'NICHE', 'INDUSTRY', 'SEASON']
+    > &
+      Schema.Attribute.Required;
+    labelEn: Schema.Attribute.String & Schema.Attribute.Required;
+    labelTh: Schema.Attribute.String & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.taxonomy-term'
+    > &
+      Schema.Attribute.Private;
+    meta: Schema.Attribute.JSON;
+    origin: Schema.Attribute.Enumeration<['SEED', 'STAFF']> &
+      Schema.Attribute.DefaultTo<'STAFF'>;
+    parentSlug: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.String & Schema.Attribute.Required;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<100>;
+    termKey: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -6856,10 +7146,15 @@ declare module '@strapi/strapi' {
       'api::campboard.campaign-application': ApiCampboardCampaignApplication;
       'api::campboard.campaign-assignment': ApiCampboardCampaignAssignment;
       'api::campboard.campaign-dispute': ApiCampboardCampaignDispute;
+      'api::campboard.campaign-invitation': ApiCampboardCampaignInvitation;
       'api::campboard.campaign-payment': ApiCampboardCampaignPayment;
+      'api::campboard.campaign-template': ApiCampboardCampaignTemplate;
       'api::campboard.creator-external-job': ApiCampboardCreatorExternalJob;
       'api::campboard.creator-profile': ApiCampboardCreatorProfile;
+      'api::campboard.creator-rate-card': ApiCampboardCreatorRateCard;
+      'api::campboard.creator-shortlist': ApiCampboardCreatorShortlist;
       'api::campboard.creator-social-account': ApiCampboardCreatorSocialAccount;
+      'api::campboard.taxonomy-term': ApiCampboardTaxonomyTerm;
       'api::chat.chat-attachment': ApiChatChatAttachment;
       'api::chat.chat-conversation': ApiChatChatConversation;
       'api::chat.chat-message': ApiChatChatMessage;

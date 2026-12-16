@@ -357,6 +357,21 @@
       "type": "boolean",
       "default": false,
       "description": "Announcement board: staff publish official notices that users see under ข่าวสาร / What's New. Off = the board and the composer are hidden; notices are kept."
+    },
+    "campboardTemplatesEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "CampBoard campaign templates: the template picker in the campaign wizard (plannity-campboard-discovery-spec.md §4). Off = only “start from scratch”; campaigns made from templates are unaffected."
+    },
+    "creatorDiscoveryEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Creator discovery: creator types, metrics and rate cards on the creator profile, the opt-in listing, Discover Creators for brands and public campaign links. Off = hidden; listings and data are kept (nobody is listed while off)."
+    },
+    "campboardInvitationsEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Brand shortlists and direct campaign invitations (needs creatorDiscoveryEnabled). Off = no new invitations; open ones can't be answered until it is on again."
     }
   }
 }

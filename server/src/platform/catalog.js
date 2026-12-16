@@ -88,6 +88,9 @@ const CATALOG = Object.freeze({
   'product.activity': ['name', 'entityType', 'entityRowId'],
   // Announcement board
   'announcement.published': ['announcementId', 'version'],
+  // CampBoard direct invitations (discovery spec §9): not hiring; accepting starts a normal application.
+  'campaign.invitation.created': ['invitationId', 'campaignId'],
+  'campaign.invitation.responded': ['invitationId', 'campaignId', 'status'],
 });
 
 /** Keys that must never travel in an event payload (checked recursively). */

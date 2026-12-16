@@ -1,0 +1,102 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_templates",
+  "info": {
+    "singularName": "campaign-template",
+    "pluralName": "campaign-templates",
+    "displayName": "CampBoard · Campaign template",
+    "description": "Starter templates for the campaign wizard (plannity-campboard-discovery-spec.md §4). Edit them in the staff console (Super Admin → Campaign setup), which validates the defaults and bumps the version. A template only suggests: it never holds budget, pay, follower minimums, claims or dates."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "templateKey": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "description": "slug:locale"
+    },
+    "slug": {
+      "type": "string",
+      "required": true
+    },
+    "language": {
+      "type": "enumeration",
+      "enum": [
+        "th",
+        "en"
+      ],
+      "default": "th",
+      "required": true
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "description": {
+      "type": "text"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "campaignType": {
+      "type": "enumeration",
+      "enum": [
+        "KOC_REVIEW",
+        "SPONSORED",
+        "UGC"
+      ],
+      "default": "KOC_REVIEW",
+      "required": true
+    },
+    "industryKey": {
+      "type": "string"
+    },
+    "seasonalTag": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    },
+    "defaults": {
+      "type": "json"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "ARCHIVED"
+      ],
+      "default": "DRAFT",
+      "required": true
+    },
+    "sortOrder": {
+      "type": "integer",
+      "default": 100
+    },
+    "authorRef": {
+      "type": "string"
+    },
+    "editorRef": {
+      "type": "string"
+    },
+    "origin": {
+      "type": "enumeration",
+      "enum": [
+        "SEED",
+        "STAFF"
+      ],
+      "default": "STAFF"
+    }
+  }
+}

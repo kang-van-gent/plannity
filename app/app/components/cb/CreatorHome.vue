@@ -45,6 +45,8 @@ const loading = computed(() => !profileQ.loaded.value || !workQ.loaded.value)
         <ChevronRight class="size-5 shrink-0" />
       </NuxtLink>
 
+      <CbInvitationsInbox />
+
       <!-- next work -->
       <section v-if="work.length" class="card overflow-hidden">
         <div class="flex items-center justify-between gap-2 px-5 pt-5">

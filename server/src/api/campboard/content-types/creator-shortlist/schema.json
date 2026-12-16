@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_creator_shortlists",
+  "info": {
+    "singularName": "creator-shortlist",
+    "pluralName": "creator-shortlists",
+    "displayName": "CampBoard · Brand shortlist",
+    "description": "Creators a brand saved from Discover Creators (spec §9). Per brand; never visible to the creator or to other brands."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "shortlistKey": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "description": "brandId:profileId"
+    },
+    "brandId": {
+      "type": "string",
+      "required": true
+    },
+    "profileId": {
+      "type": "string",
+      "required": true
+    },
+    "savedBy": {
+      "type": "string"
+    },
+    "note": {
+      "type": "text"
+    }
+  }
+}

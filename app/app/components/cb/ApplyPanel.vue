@@ -4,10 +4,12 @@ import type { CreatorProfile, Eligibility, MarketCampaign } from '~/types/campbo
 import { isApiError } from '~/services/api/contract'
 
 // Apply: pick verified accounts, optional pitch, acknowledge the exact brief revision and fee.
-const props = defineProps<{ open: boolean; campaign: MarketCampaign; eligibility: Eligibility; profile: CreatorProfile | null }>()
+// With `invitationId` the same form answers a brand's invitation: accepting it IS this application (spec §9).
+const props = defineProps<{ open: boolean; campaign: MarketCampaign; eligibility: Eligibility; profile: CreatorProfile | null; invitationId?: string | null }>()
 const emit = defineEmits<{ close: []; applied: [] }>()
 const { t, locale } = useLocale()
 const api = useApi()
+const discovery = useDiscovery()
 const notify = useNotify()
 const pitch = ref('')
 const picked = ref<string[]>([])
@@ -21,7 +23,9 @@ async function submit() {
   busy.value = true
   errors.value = {}
   try {
-    await api.campboard.apply(props.campaign.id, { briefRevision: props.campaign.briefRevision, selectedSocialIds: picked.value, pitch: pitch.value, acknowledgedFeeCredits: props.eligibility.feeCredits })
+    const input = { briefRevision: props.campaign.briefRevision, selectedSocialIds: picked.value, pitch: pitch.value, acknowledgedFeeCredits: props.eligibility.feeCredits }
+    if (props.invitationId) await discovery.accept(props.invitationId, input)
+    else await api.campboard.apply(props.campaign.id, input)
     notify.success(t('cb.listing.applied'), t('cb.listing.appliedBody'))
     emit('applied')
   } catch (e) {

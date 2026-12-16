@@ -30,6 +30,8 @@ const UID = {
   CAMPAIGN: 'api::campboard.campaign',
   APPLICATION: 'api::campboard.campaign-application',
   PROFILE: 'api::campboard.creator-profile',
+  SHORTLIST: 'api::campboard.creator-shortlist',
+  INVITATION: 'api::campboard.campaign-invitation',
 };
 
 /** entityType → how to find its brand (link table, fk column). */
@@ -116,13 +118,24 @@ function activityFor(uid, action, data = {}, row = {}, before = null) {
       break;
     }
     case UID.CAMPAIGN:
-      if (action === 'afterCreate') add('campaign_created', 'campaign', { props: {}, dedupe: `campaign:${row.id}` });
+      if (action === 'afterCreate') add('campaign_created', 'campaign', { props: { from_template: Boolean(row.templateId) }, dedupe: `campaign:${row.id}` });
+      break;
+    case UID.SHORTLIST:
+      if (action === 'afterCreate') add('creator_shortlisted', 'creator_shortlist', { brandId: row.brandId ?? null, props: {}, dedupe: `shortlist:${row.id}` });
+      break;
+    case UID.INVITATION:
+      if (action === 'afterCreate') add('creator_invitation_sent', 'campaign_invitation', { brandId: row.brandId ?? null, props: {}, dedupe: `invite-sent:${row.id}` });
+      if (action === 'afterUpdate' && before && data.status && data.status !== before.status) {
+        if (data.status === 'ACCEPTED') add('creator_invitation_accepted', 'campaign_invitation', { brandId: row.brandId ?? null, props: {}, dedupe: `invite-acc:${row.id}` });
+        if (data.status === 'DECLINED') add('creator_invitation_declined', 'campaign_invitation', { brandId: row.brandId ?? null, props: {}, dedupe: `invite-dec:${row.id}` });
+      }
       break;
     case UID.APPLICATION:
       if (action === 'afterUpdate' && data.status && before && data.status !== before.status) add('campaign_application_status_changed', 'campaign_application', { props: { status: data.status } });
       break;
     case UID.PROFILE:
       if (action === 'afterUpdate' && data.status === 'ACTIVE' && before && before.status !== 'ACTIVE') add('creator_profile_completed', 'creator_profile', { props: {}, dedupe: `profile:${row.id}` });
+      if (action === 'afterUpdate' && data.directoryVisibility === 'DISCOVERABLE' && before && before.directory_visibility !== 'DISCOVERABLE') add('creator_directory_opted_in', 'creator_profile', { props: {}, dedupe: `optin:${row.id}:${new Date().toISOString().slice(0, 10)}` });
       break;
     default:
   }
@@ -137,7 +150,8 @@ const BEFORE = {
   [UID.SOCIAL]: ['social_connections', ['status', 'platform']],
   [UID.DEST]: ['publish_destinations', ['status', 'platform', 'mode', 'scheduled_at']],
   [UID.APPLICATION]: ['cb_campaign_applications', ['status']],
-  [UID.PROFILE]: ['cb_creator_profiles', ['status']],
+  [UID.PROFILE]: ['cb_creator_profiles', ['status', 'directory_visibility']],
+  [UID.INVITATION]: ['cb_campaign_invitations', ['status']],
 };
 
 function subscribe(strapi) {

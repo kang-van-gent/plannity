@@ -49,6 +49,8 @@ const AUTHENTICATED_ACTIONS = {
   'api::media.media-reference': ['list', 'attach', 'detach', 'review', 'revision'],
   // CampBoard (plannity-campboard-spec.md). Routes answer 501 unless CAMPBOARD_ENABLED=true; every call re-checks membership.
   'api::campboard.campboard': Object.keys(require('./api/campboard/controllers/campboard')),
+  // CampBoard templates, creator listing, Discover Creators, shortlists, invitations (discovery spec). Flags + roles checked per call.
+  'api::campboard.discovery': Object.keys(require('./api/campboard/controllers/discovery')).filter((a) => !['status', 'taxonomy', 'publicCampaign'].includes(a)),
   // Staff console (01-super-admin-panel.md). Reachable by signed-in users only; the controller then requires
   // platform staff membership + MFA session + permission, and answers 404 to everyone else.
   'api::platform.admin': Object.keys(require('./api/platform/controllers/admin')),
@@ -78,6 +80,8 @@ const PUBLIC_ACTIONS = {
   'api::site-setting.site-setting': ['find'],
   // Whether CampBoard is switched on (App settings), so the app can show or hide it.
   'api::campboard.campboard': ['status'],
+  // Discovery: module switches, safe taxonomy labels, and campaigns a brand made public by link.
+  'api::campboard.discovery': ['status', 'taxonomy', 'publicCampaign'],
   // Whether the Notification Center / realtime gateway are on, so the app can show the bell.
   'api::notification.notification': ['status'],
   // Whether workroom chat is on, so the app can show Messages.
@@ -186,6 +190,8 @@ module.exports = {
     // Product analytics & announcements (plannity-super-admin-analytics-announcements-spec.md): indexes,
     // after-commit producers, outbox consumers and timers. Everything stays idle while their flags are off.
     await require('./analytics').bootstrap(strapi);
+    // CampBoard activation & creator discovery: taxonomy/template seeds, indexes, invitation expiry (flags default off).
+    await require('./campboard-discovery').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

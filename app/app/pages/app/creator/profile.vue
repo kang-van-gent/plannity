@@ -16,6 +16,7 @@ const notify = useNotify()
 const session = useSession()
 const cb = useCampboard()
 const route = useRoute()
+const discovery = useDiscovery()
 const router = useRouter()
 onMounted(() => cb.load())
 
@@ -184,6 +185,9 @@ const STATUS_TONE = { DRAFT: 'sun', ACTIVE: 'success', SUSPENDED: 'danger' } as 
               </li>
             </ul>
           </section>
+          <!-- Discover Creators listing + invitations (server only, own switches) -->
+          <CbDirectoryListing v-if="discovery.discoveryOn.value" />
+          <CbInvitationsInbox v-if="discovery.invitationsOn.value" show-answered />
           <NuxtLink to="/app/campboard" class="btn-secondary h-[3.25rem] w-full text-base"><Compass class="size-5" />{{ t('cb.profile.ob.findCampaigns') }}</NuxtLink>
           <!-- private documents: shared only through a request the creator approves -->
           <CbCreatorDocuments />

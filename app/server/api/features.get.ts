@@ -5,25 +5,29 @@
 //   notifications / realtime: App settings → notificationsEnabled / realtimeEnabled (GET /api/notifications/status).
 //   chat: App settings → chatEnabled (GET /api/chat/status). Realtime serves the inbox and chat.
 //   analytics / announcements: App settings → analyticsEnabled / announcementsEnabled (GET /api/analytics/status, /api/announcements/status).
+//   campboardTemplates / creatorDiscovery / campboardInvitations: App settings → campboardTemplatesEnabled /
+//   creatorDiscoveryEnabled / campboardInvitationsEnabled (GET /api/campboard/discovery/status).
 // In the demo backend (mock) CampBoard is always available; the others need the real server.
 interface CampboardFees { publish: number; apply: number; maxSlots: number }
-interface Features { campboard: boolean; campboardFees: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat: boolean; analytics: boolean; announcements: boolean }
+interface Features { campboard: boolean; campboardFees: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat: boolean; analytics: boolean; announcements: boolean; campboardTemplates: boolean; creatorDiscovery: boolean; campboardInvitations: boolean }
 // Demo backend: mirrors app/utils/campboard.ts CAMPBOARD_CONFIG.
 const MOCK_FEES: CampboardFees = { publish: 10, apply: 0, maxSlots: 200 }
 const int = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : null)
 export default defineCachedEventHandler(async (event): Promise<Features> => {
-  if (!isStrapi(event)) return { campboard: true, campboardFees: MOCK_FEES, rewards: false, referrals: false, notifications: false, realtime: false, chat: false, analytics: false, announcements: false }
+  if (!isStrapi(event)) return { campboard: true, campboardFees: MOCK_FEES, rewards: false, referrals: false, notifications: false, realtime: false, chat: false, analytics: false, announcements: false, campboardTemplates: false, creatorDiscovery: false, campboardInvitations: false }
   const headers = { accept: 'application/json', ...traceHeaders(event) }
-  const get = (path: string) => $fetch<{ data?: { enabled?: boolean; referrals?: boolean; realtime?: boolean; publishCredits?: number; applyCredits?: number; maxSlots?: number } }>(`${strapiBase(event)}/api/${path}`, { headers }).catch(() => null)
+  const get = (path: string) => $fetch<{ data?: { enabled?: boolean; referrals?: boolean; realtime?: boolean; templates?: boolean; discovery?: boolean; invitations?: boolean; publishCredits?: number; applyCredits?: number; maxSlots?: number } }>(`${strapiBase(event)}/api/${path}`, { headers }).catch(() => null)
   // Strapi down or older API: keep the feature hidden.
-  const [cb, rw, nt, ch, an, ann] = await Promise.all([get('campboard/status'), get('rewards/status'), get('notifications/status'), get('chat/status'), get('analytics/status'), get('announcements/status')])
+  const [cb, rw, nt, ch, an, ann, ds] = await Promise.all([get('campboard/status'), get('rewards/status'), get('notifications/status'), get('chat/status'), get('analytics/status'), get('announcements/status'), get('campboard/discovery/status')])
+  const cbOn = cb?.data?.enabled === true
   // Live fee settings for the marketing pages; null (older API) = the pages don't quote a fee.
   const p = int(cb?.data?.publishCredits), a = int(cb?.data?.applyCredits), m = int(cb?.data?.maxSlots)
   return {
-    campboard: cb?.data?.enabled === true, campboardFees: p !== null && a !== null && m !== null ? { publish: p, apply: a, maxSlots: m } : null,
+    campboard: cbOn, campboardFees: p !== null && a !== null && m !== null ? { publish: p, apply: a, maxSlots: m } : null,
     rewards: rw?.data?.enabled === true, referrals: rw?.data?.referrals === true,
     notifications: nt?.data?.enabled === true, chat: ch?.data?.enabled === true,
     analytics: an?.data?.enabled === true, announcements: ann?.data?.enabled === true,
+    campboardTemplates: cbOn && ds?.data?.templates === true, creatorDiscovery: cbOn && ds?.data?.discovery === true, campboardInvitations: cbOn && ds?.data?.invitations === true,
     realtime: (nt?.data?.enabled === true || ch?.data?.enabled === true) && (nt?.data?.realtime === true || ch?.data?.realtime === true),
   }
-}, { maxAge: 30, swr: true, name: 'features', getKey: () => 'v6' })
+}, { maxAge: 30, swr: true, name: 'features', getKey: () => 'v7' })

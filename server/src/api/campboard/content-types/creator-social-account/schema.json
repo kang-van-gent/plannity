@@ -5,7 +5,7 @@
     "singularName": "creator-social-account",
     "pluralName": "creator-social-accounts",
     "displayName": "Creator Social Account",
-    "description": "STAFF: open the profile URL, check the bio code, then set ownership to VERIFIED. Proves ownership only \u2014 follower numbers stay self-reported."
+    "description": "STAFF: open the profile URL, check the bio code, then set ownership to VERIFIED. Proves ownership only — follower numbers stay self-reported."
   },
   "options": {
     "draftAndPublish": false
@@ -92,6 +92,47 @@
       "type": "string",
       "unique": true,
       "private": true
+    },
+    "avgViews": {
+      "type": "integer"
+    },
+    "avgLikes": {
+      "type": "integer"
+    },
+    "avgComments": {
+      "type": "integer"
+    },
+    "avgShares": {
+      "type": "integer"
+    },
+    "sampleCount": {
+      "type": "integer"
+    },
+    "periodStart": {
+      "type": "date"
+    },
+    "periodEnd": {
+      "type": "date"
+    },
+    "engagementRate": {
+      "type": "decimal"
+    },
+    "engagementFormula": {
+      "type": "string",
+      "description": "follower_lcs | follower_lc"
+    },
+    "viewsEngagementRate": {
+      "type": "decimal"
+    },
+    "viewsEngagementFormula": {
+      "type": "string",
+      "description": "views_lcs | views_lc"
+    },
+    "metricReviewedBy": {
+      "type": "string"
+    },
+    "metricReviewNote": {
+      "type": "string"
     }
   }
 }

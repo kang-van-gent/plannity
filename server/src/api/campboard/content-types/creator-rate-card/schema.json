@@ -1,0 +1,80 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_creator_rate_cards",
+  "info": {
+    "singularName": "creator-rate-card",
+    "pluralName": "creator-rate-cards",
+    "displayName": "CampBoard · Creator rate card",
+    "description": "A creator's own service rate (spec §7). Optional, negotiable supported; PRIVATE cards are never returned to brands or matched by filters. No automatic price estimates."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "profileId": {
+      "type": "string",
+      "required": true,
+      "description": "creator profile documentId"
+    },
+    "socialId": {
+      "type": "string"
+    },
+    "serviceType": {
+      "type": "enumeration",
+      "enum": [
+        "SHORT_VIDEO",
+        "PHOTO_POST",
+        "CAROUSEL",
+        "STORY",
+        "LIVE",
+        "UGC_VIDEO",
+        "REVIEW",
+        "STORE_VISIT",
+        "OTHER"
+      ],
+      "required": true
+    },
+    "minAmount": {
+      "type": "integer"
+    },
+    "maxAmount": {
+      "type": "integer"
+    },
+    "currency": {
+      "type": "enumeration",
+      "enum": [
+        "THB",
+        "USD"
+      ],
+      "default": "THB",
+      "required": true
+    },
+    "unit": {
+      "type": "enumeration",
+      "enum": [
+        "PER_DELIVERABLE",
+        "PER_CAMPAIGN",
+        "PER_DAY"
+      ],
+      "default": "PER_DELIVERABLE",
+      "required": true
+    },
+    "negotiable": {
+      "type": "boolean",
+      "default": true
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "BRANDS",
+        "PRIVATE"
+      ],
+      "default": "BRANDS",
+      "required": true
+    },
+    "note": {
+      "type": "string"
+    }
+  }
+}
