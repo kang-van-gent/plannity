@@ -83,6 +83,10 @@ const MAP = {
   campboardTemplatesEnabled: 'CAMPBOARD_TEMPLATES_ENABLED',
   creatorDiscoveryEnabled: 'CREATOR_DISCOVERY_ENABLED',
   campboardInvitationsEnabled: 'CAMPBOARD_INVITATIONS_ENABLED',
+  campboardPublicApplyEnabled: 'CAMPBOARD_PUBLIC_APPLY_ENABLED',
+  campboardExternalReviewEnabled: 'CAMPBOARD_EXTERNAL_REVIEW_ENABLED',
+  campboardTransferEnabled: 'CAMPBOARD_TRANSFER_ENABLED',
+  campboardSourcingBrandIds: 'CAMPBOARD_SOURCING_BRAND_IDS',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];

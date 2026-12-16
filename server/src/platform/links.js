@@ -104,6 +104,18 @@ const RESOLVERS = {
     if (String(i.creatorUserId) === String(actor.id)) return `/app/campboard/${i.campaignId}?invite=${encodeURIComponent(id)}`;
     return (await brandPerm(strapi, actor.id, i.brandId, 'campaign.read')) ? `/app/campaigns/${i.campaignId}?tab=invitations` : null;
   },
+  /** Transfer proposal: the destination brand's billing owner answers it; the proposing staff member follows it in the console. */
+  async campaign_transfer(strapi, actor, id) {
+    const t = await strapi.documents('api::campboard.campaign-transfer').findOne({ documentId: id, fields: ['destinationBrandId', 'requestedBy'] });
+    if (!t) return null;
+    const b = await strapi.documents('api::brand.brand').findOne({ documentId: t.destinationBrandId, fields: ['documentId'], populate: { owner: { fields: ['id'] } } });
+    if (b?.owner?.id === actor.id) return `/app/transfers/${id}`;
+    if (String(t.requestedBy) === String(actor.id)) {
+      const staff = await require('./guard').staffFor(strapi, actor.id).catch(() => null);
+      if (require('./permissions').staffCan(staff, 'platform.campaign.transfer')) return '/admin/campboard-transfers';
+    }
+    return null;
+  },
   /** Staff work (review case, ticket, payment…): only while the reader is still staff allowed to do it. */
   staff_work: (strapi, actor, id) => require('./staff-alerts').resolveLink(strapi, actor, id),
   /** Announcement board: only while the notice is live and the user is in its audience. */

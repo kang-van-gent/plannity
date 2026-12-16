@@ -16,7 +16,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
   watch([consent, () => session.user.value?.id], apply, { immediate: true })
 
-  const tracked = (path: string) => !path.startsWith('/admin') && !path.startsWith('/auth/')
+  // /review carries a one-time link secret in its first URL and applicant data after: never tracked (growth spec §6).
+  const tracked = (path: string) => !path.startsWith('/admin') && !path.startsWith('/auth/') && !path.startsWith('/review')
   router.afterEach((to) => { if (tracked(to.path)) tel.pageView(to.name, to.path) })
   nuxtApp.hook('app:mounted', () => { const r = router.currentRoute.value; if (tracked(r.path)) tel.pageView(r.name, r.path) })
 

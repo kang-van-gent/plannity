@@ -33,7 +33,7 @@ export function normalizeTitle(s: string): string {
   return s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
 }
 
-/** Post-login destination from ?next= — only in-app pages and invitation links (no open redirects). */
+/** Post-login destination from ?next= — only in-app pages, invitation links and public campaign apply pages (no open redirects). */
 export function safeNextPath(v: unknown, fallback = '/app'): string {
-  return typeof v === 'string' && !v.startsWith('//') && (v.startsWith('/app') || /^\/invite\/[\w-]+$/.test(v)) ? v : fallback
+  return typeof v === 'string' && !v.startsWith('//') && (v.startsWith('/app') || /^\/invite\/[\w-]+$/.test(v) || (/^\/campaign\/[a-z0-9-]{3,80}(\/apply)?$/.test(v) || v === '/review')) ? v : fallback
 }

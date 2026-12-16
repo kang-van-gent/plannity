@@ -42,6 +42,13 @@ function createLookups(strapi) {
     docRequest: (requestId) => require('../private-files/documents').createDocuments(strapi).noticeContext(requestId),
     /** Campaign invitations own their names; the event carries ids only. */
     campaignInvitation: (id) => require('../campboard-discovery/service').createDiscovery(strapi).noticeContext(id),
+    /** Ownership transfer proposals (growth spec §7): ids and brands only. */
+    /** User ids of a campaign's applicants who are still in the process or decided (not withdrawn). */
+    async applicantsOf(campaignId) {
+      const rows = await docs(UID.APP).findMany({ filters: { campaign: { documentId: campaignId }, status: { $ne: 'WITHDRAWN' } }, fields: ['id'], populate: { profile: { fields: ['id'], populate: { user: { fields: ['id'] } } } }, limit: 5000 });
+      return [...new Set(rows.map((r) => r.profile?.user?.id).filter(Boolean).map(String))];
+    },
+    campaignTransfer: (id) => docs('api::campboard.campaign-transfer').findOne({ documentId: id, fields: ['documentId', 'campaignId', 'sourceBrandId', 'destinationBrandId', 'status', 'requestedBy'] }),
     tiktokAccess: (requestId) => require('../services/social/tiktok-access').createTiktokAccess(strapi).noticeContext(requestId),
     async members(brandId) {
       if (!brandId) return [];
@@ -181,8 +188,9 @@ const RULES = {
   },
   async 'campaign.application.decided'(e, L) {
     const a = await L.application(e.data.applicationId);
-    if (!a?.profile?.user || !['SHORTLISTED', 'REJECTED'].includes(e.data.status)) return [];
-    return [{ userId: s(a.profile.user.id), category: 'CAMPBOARD', templateKey: e.data.status === 'REJECTED' ? 'cb.application_rejected' : 'cb.application_shortlisted', params: { campaign: a.campaign?.title, brand: a.campaign?.brand?.name }, resource: { type: 'listing', id: a.campaign?.documentId }, semanticKey: `application:${a.documentId}:${e.data.status}:${e.aggregateVersion ?? e.id}` }];
+    if (!a?.profile?.user || !['SHORTLISTED', 'REJECTED', 'SELECTED'].includes(e.data.status)) return [];
+    // SELECTED (growth spec §6) is a screening result from the hiring party, not a hire: one notice, no internal notes.
+    return [{ userId: s(a.profile.user.id), category: 'CAMPBOARD', templateKey: { REJECTED: 'cb.application_rejected', SELECTED: 'cb.application_selected' }[e.data.status] ?? 'cb.application_shortlisted', params: { campaign: a.campaign?.title, brand: a.campaign?.brand?.name }, resource: { type: 'listing', id: a.campaign?.documentId }, semanticKey: `application:${a.documentId}:${e.data.status}:${e.aggregateVersion ?? e.id}` }];
   },
   async 'campaign.offer.created'(e, L) {
     const a = await L.application(e.data.applicationId);
@@ -370,6 +378,42 @@ RULES['campaign.invitation.responded'] = async (e, L) => {
     resource: { type: 'campaign_invitation', id: r.invitation.documentId }, brandId: r.invitation.brandId, groupKey: `invite:${r.invitation.campaignId}`,
     semanticKey: `invite:${r.invitation.documentId}:${e.data.status}`,
   }];
+};
+
+// ------------------------------------------------------------------ campaign-led acquisition & transfer (growth spec §10)
+/** The promised result date passed with no outcome: tell the creator it is still unconfirmed (never a rejection). */
+RULES['campaign.result.overdue'] = async (e, L) => {
+  const a = await L.application(e.data.applicationId);
+  if (!a?.profile?.user || !['APPLIED', 'SHORTLISTED'].includes(a.status)) return [];
+  return [{ userId: s(a.profile.user.id), category: 'CAMPBOARD', templateKey: 'cb.result_overdue', params: { campaign: a.campaign?.title }, resource: { type: 'listing', id: a.campaign?.documentId }, semanticKey: `result-overdue:${a.documentId}` }];
+};
+/** Staff proposed moving a campaign to this brand: its billing owner decides. */
+RULES['campaign.transfer.proposed'] = async (e, L) => {
+  const t = await L.campaignTransfer(e.data.transferId);
+  const b = await L.brand(t?.destinationBrandId);
+  const c = await L.campaign(e.data.campaignId);
+  if (!t || !b?.owner) return [];
+  return [{ userId: s(b.owner.id), category: 'CAMPBOARD', templateKey: 'cb.transfer_proposed', params: { campaign: c?.title, brand: b.name }, resource: { type: 'campaign_transfer', id: t.documentId }, brandId: b.documentId, priority: 'HIGH', essential: true, semanticKey: `transfer:${t.documentId}:proposed` }];
+};
+/** The destination owner answered: tell the staff member who proposed it. */
+RULES['campaign.transfer.answered'] = async (e, L) => {
+  const t = await L.campaignTransfer(e.data.transferId);
+  const c = await L.campaign(e.data.campaignId);
+  if (!t?.requestedBy) return [];
+  return [{ userId: s(t.requestedBy), category: 'STAFF', templateKey: e.data.status === 'ACCEPTED' ? 'cb.transfer_accepted' : 'cb.transfer_declined', params: { campaign: c?.title }, resource: { type: 'campaign_transfer', id: t.documentId }, semanticKey: `transfer:${t.documentId}:${e.data.status}` }];
+};
+/** Done: the new owner's team, the old owner's team (no link: their access ended) and every applicant (new recipient of their data). */
+RULES['campaign.transfer.completed'] = async (e, L) => {
+  const c = await L.campaign(e.data.campaignId);
+  if (!c) return [];
+  const from = await L.brand(e.data.fromBrandId);
+  const to = await L.brand(e.data.toBrandId);
+  const k = `transfer:${e.data.transferId}`;
+  const out = [];
+  for (const userId of [s(to?.owner?.id), ...(await managers(L, e.data.toBrandId))]) out.push({ userId, category: 'CAMPBOARD', templateKey: 'cb.transfer_received', params: { campaign: c.title, brand: to?.name }, resource: { type: 'campaign', id: c.documentId }, brandId: e.data.toBrandId, semanticKey: `${k}:to` });
+  for (const userId of [s(from?.owner?.id), ...(await managers(L, e.data.fromBrandId))]) out.push({ userId, category: 'CAMPBOARD', templateKey: 'cb.transfer_sent', params: { campaign: c.title, brand: to?.name }, brandId: e.data.fromBrandId, semanticKey: `${k}:from` });
+  for (const a of await L.applicantsOf(c.documentId)) out.push({ userId: a, category: 'CAMPBOARD', templateKey: 'cb.campaign_owner_changed', params: { campaign: c.title, brand: to?.name }, resource: { type: 'listing', id: c.documentId }, semanticKey: `${k}:applicant` });
+  return out;
 };
 
 const TYPES = Object.keys(RULES);

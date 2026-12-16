@@ -372,6 +372,26 @@
       "type": "boolean",
       "default": false,
       "description": "Brand shortlists and direct campaign invitations (needs creatorDiscoveryEnabled). Off = no new invitations; open ones can't be answered until it is on again."
+    },
+    "campboardPublicApplyEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Growth spec Module A/B: stable public campaign links (/campaign/<slug>) and quick register-and-apply. Needs campboardEnabled."
+    },
+    "campboardExternalReviewEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Growth spec Module C: brands can invite an external Agency reviewer (email code) to review one campaign's applicants."
+    },
+    "campboardTransferEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Growth spec Module D: Super Admin campaign ownership transfer (proposal → destination owner accepts → execute). Off = no new proposals or executions."
+    },
+    "campboardSourcingBrandIds": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Brand document IDs (comma separated) allowed to publish externally sourced campaigns and transfer them (e.g. Plannity Agent, Upstify). Empty = none."
     }
   }
 }

@@ -100,6 +100,8 @@ export function useNotify() {
         // CampBoard: a short title plus the server's specific reason.
         case 'VERIFICATION_REQUIRED': case 'CAMPAIGN_CLOSED': case 'ALREADY_APPLIED': case 'CAPACITY_REACHED': case 'BUDGET_EXCEEDED':
         case 'OFFER_EXPIRED': case 'INVALID_TRANSITION': case 'PAYMENT_AMOUNT_EXCEEDED': case 'NOT_IMPLEMENTED':
+        case 'NOTICE_CHANGED': case 'LINK_INVALID': case 'REVIEW_SESSION_REQUIRED': case 'CODE_EXPIRED': case 'TOO_MANY_ATTEMPTS': case 'STATE_CHANGED':
+        case 'TRANSFER_BLOCKED': case 'REAPPROVAL_REQUIRED': case 'NOT_ACCEPTED': case 'LIMIT_REACHED': case 'MODULE_UNAVAILABLE': case 'TRY_AGAIN': case 'SOURCE_PERMISSION_REQUIRED':
           return push('warning', opts.title ?? t(`cb.errors.${e.code}`), e.message)
         case 'UNAUTHENTICATED':
           return push('error', opts.title ?? t('errors.unauthenticated'), e.message)

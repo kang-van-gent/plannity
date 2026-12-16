@@ -299,6 +299,9 @@ const cb = {
     VERIFICATION_REQUIRED: 'ต้องยืนยันก่อน', CAMPAIGN_CLOSED: 'แคมเปญปิดรับแล้ว', ALREADY_APPLIED: 'สมัครไปแล้ว', CAPACITY_REACHED: 'ที่ว่างเต็มแล้ว',
     BUDGET_EXCEEDED: 'เกินงบแคมเปญ', OFFER_EXPIRED: 'ข้อเสนอหมดอายุ', INVALID_TRANSITION: 'ทำขั้นนี้ตอนนี้ไม่ได้', PAYMENT_AMOUNT_EXCEEDED: 'ยอดเกินที่ตกลง',
     NOT_IMPLEMENTED: 'ยังไม่เปิดใช้บนเซิร์ฟเวอร์นี้', INVALID_EXTERNAL_URL: 'ลิงก์ไม่ถูกต้อง', SOURCE_NOT_SUPPORTED: 'ยังไม่รองรับลิงก์จากที่นี่',
+    NOTICE_CHANGED: 'ข้อความแจ้งเปลี่ยนแล้ว', LINK_INVALID: 'ลิงก์ใช้ไม่ได้แล้ว', REVIEW_SESSION_REQUIRED: 'หมดเวลาตรวจ', CODE_EXPIRED: 'รหัสหมดอายุ', TOO_MANY_ATTEMPTS: 'ลองหลายครั้งเกินไป',
+    STATE_CHANGED: 'ข้อมูลเปลี่ยนไปแล้ว', TRANSFER_BLOCKED: 'ยังโอนไม่ได้', REAPPROVAL_REQUIRED: 'ต้องตรวจใหม่ก่อน', NOT_ACCEPTED: 'ปลายทางยังไม่ตอบรับ', LIMIT_REACHED: 'ถึงขีดจำกัดแล้ว',
+    MODULE_UNAVAILABLE: 'ฟีเจอร์นี้ปิดอยู่', TRY_AGAIN: 'ลองใหม่อีกครั้ง', SOURCE_PERMISSION_REQUIRED: 'ยังไม่ได้ยืนยันสิทธิ์จากผู้ว่าจ้าง',
   },
   fieldErrors: {
     required_technical: 'ต้องระบุข้อความเคลมที่แบรนด์อนุมัติ', stale: 'เทมเพลตเปลี่ยนแล้ว เลือกใหม่อีกครั้ง', confirm: 'ยืนยันก่อน', not_selected: 'ต้องเป็นประเภทที่เลือกไว้', below_min: 'ต้องไม่น้อยกว่าราคาเริ่มต้น', after_start: 'ต้องหลังวันเริ่ม', slug: 'ใช้ a-z 0-9 _ (2–40 ตัว)', taken: 'มีอยู่แล้ว', incomplete: 'ข้อมูลยังไม่ครบ',
@@ -309,6 +312,7 @@ const cb = {
     handle: 'ใช้ a-z 0-9 . _ (2–30 ตัว)', address: 'ใส่ที่อยู่ให้ครบ', masked: 'ใส่เฉพาะเลขท้าย', invalid_date: 'วันที่ไม่ถูกต้อง', over: 'เกินยอดคงค้าง', range: 'อยู่นอกช่วงที่กำหนด',
     below_paid: 'ต่ำกว่ายอดที่ยืนยันแล้ว', expiry_range: '1–168 ชั่วโมง', same_brand: 'ต้องเป็นโพสต์ของแบรนด์เดียวกัน', pick_each: 'เลือกบัญชีที่ยืนยันแล้วให้ครบทุกแพลตฟอร์ม',
     date_order: 'วันที่สิ้นสุดต้องหลังวันเริ่ม', malformed: 'ลิงก์ไม่ถูกต้อง', host: 'โดเมนนี้ใช้ไม่ได้', shape: 'ลิงก์รูปแบบนี้ยังไม่รองรับ', folder: 'ใช้ลิงก์ไฟล์ ไม่ใช่โฟลเดอร์', credentials: 'ห้ามมีชื่อผู้ใช้/รหัสในลิงก์', port: 'ห้ามระบุพอร์ต', invalid: 'ไม่ถูกต้อง',
+    verify_first: 'ยืนยันบัญชีนี้ก่อนส่งข้อเสนอ', wrong_code: 'รหัสไม่ถูกต้อง', own_brand: 'ห้ามเป็นแบรนด์ของคุณเอง',
   },
 }
 

@@ -29,7 +29,8 @@
         "REWARDS",
         "FEEDBACK",
         "REMINDERS",
-        "NEWS"
+        "NEWS",
+        "STAFF"
       ],
       "required": true
     },

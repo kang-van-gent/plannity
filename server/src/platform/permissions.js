@@ -35,6 +35,8 @@ const PLATFORM_PERMISSIONS = Object.freeze([
   'platform.income.read',
   // CampBoard templates & creator taxonomy (discovery spec §10). Super Admin only.
   'platform.campboard.catalog',
+  // Campaign ownership transfer (growth spec §7). Super Admin only; executing needs a fresh step-up.
+  'platform.campaign.transfer',
 ]);
 
 const ROLE_TEMPLATES = Object.freeze({

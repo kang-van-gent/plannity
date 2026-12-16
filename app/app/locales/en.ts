@@ -1,6 +1,7 @@
 import type { Messages } from './th'
 import cb from './campboard.en'
 import cbd from './discovery.en'
+import cbg from './growth.en'
 import adm from './admin.en'
 import rw from './rewards.en'
 import nt from './notifications.en'
@@ -12,6 +13,7 @@ import { news } from './insights.en'
 const en: Messages = {
   cb,
   cbd,
+  cbg,
   news,
   adm,
   rw,

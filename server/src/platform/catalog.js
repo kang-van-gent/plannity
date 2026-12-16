@@ -91,6 +91,14 @@ const CATALOG = Object.freeze({
   // CampBoard direct invitations (discovery spec §9): not hiring; accepting starts a normal application.
   'campaign.invitation.created': ['invitationId', 'campaignId'],
   'campaign.invitation.responded': ['invitationId', 'campaignId', 'status'],
+  // Campaign-led acquisition & ownership transfer (growth spec §10–11). Never tokens, emails or notes.
+  'campaign.review.opened': ['campaignId', 'grantId'],
+  'campaign.application.reviewed': ['campaignId', 'applicationId', 'action'],
+  'campaign.result.overdue': ['campaignId', 'applicationId'],
+  'campaign.transfer.proposed': ['transferId', 'campaignId'],
+  'campaign.transfer.answered': ['transferId', 'campaignId', 'status'],
+  'campaign.transfer.completed': ['transferId', 'campaignId'],
+  'campaign.transfer.failed': ['transferId', 'campaignId', 'reasonCode'],
 });
 
 /** Keys that must never travel in an event payload (checked recursively). */

@@ -1,0 +1,100 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_transfers",
+  "info": {
+    "singularName": "campaign-transfer",
+    "pluralName": "campaign-transfers",
+    "displayName": "CampBoard · Campaign ownership transfer",
+    "description": "Growth spec §7: a proposal to move one campaign from an authorized sourcing brand to the real Agency's brand. Staff propose and execute; the destination owner must accept the exact proposal first."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "sourceBrandId": {
+      "type": "string",
+      "required": true
+    },
+    "destinationBrandId": {
+      "type": "string",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "PROPOSED",
+        "ACCEPTED",
+        "COMPLETED",
+        "DECLINED",
+        "EXPIRED",
+        "CANCELLED",
+        "FAILED"
+      ],
+      "default": "PROPOSED"
+    },
+    "campaignVersion": {
+      "type": "integer"
+    },
+    "requestedBy": {
+      "type": "string"
+    },
+    "authorizationRef": {
+      "type": "text",
+      "maxLength": 500
+    },
+    "destinationIsHiringParty": {
+      "type": "boolean",
+      "default": false
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "acceptedBy": {
+      "type": "string"
+    },
+    "acceptedAt": {
+      "type": "datetime"
+    },
+    "declinedAt": {
+      "type": "datetime"
+    },
+    "cancelledAt": {
+      "type": "datetime"
+    },
+    "executedBy": {
+      "type": "string"
+    },
+    "executedAt": {
+      "type": "datetime"
+    },
+    "failureCode": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "completionKey": {
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "dependencySnapshot": {
+      "type": "json"
+    },
+    "history": {
+      "type": "json"
+    },
+    "claimGrantId": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}

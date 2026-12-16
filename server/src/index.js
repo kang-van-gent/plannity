@@ -13,6 +13,7 @@ const publisher = require('./services/publisher');
 const media = require('./services/media');
 const mediaControl = require('./services/media/control');
 const campboard = require('./services/campboard/bootstrap');
+const GROWTH_OPEN = ['status', 'publicCampaign', 'reviewStart', 'reviewVerify', 'reviewLogout', 'reviewSummary', 'reviewApplicants', 'reviewUpdate', 'reviewBatch'];
 const platform = require('./platform');
 
 /**
@@ -51,6 +52,8 @@ const AUTHENTICATED_ACTIONS = {
   'api::campboard.campboard': Object.keys(require('./api/campboard/controllers/campboard')),
   // CampBoard templates, creator listing, Discover Creators, shortlists, invitations (discovery spec). Flags + roles checked per call.
   'api::campboard.discovery': Object.keys(require('./api/campboard/controllers/discovery')).filter((a) => !['status', 'taxonomy', 'publicCampaign'].includes(a)),
+  // Campaign-led acquisition & ownership transfer (growth spec): quick apply, sourcing, review links, transfer answers.
+  'api::campboard.growth': Object.keys(require('./api/campboard/controllers/growth')).filter((a) => !GROWTH_OPEN.includes(a)),
   // Staff console (01-super-admin-panel.md). Reachable by signed-in users only; the controller then requires
   // platform staff membership + MFA session + permission, and answers 404 to everyone else.
   'api::platform.admin': Object.keys(require('./api/platform/controllers/admin')),
@@ -82,6 +85,8 @@ const PUBLIC_ACTIONS = {
   'api::campboard.campboard': ['status'],
   // Discovery: module switches, safe taxonomy labels, and campaigns a brand made public by link.
   'api::campboard.discovery': ['status', 'taxonomy', 'publicCampaign'],
+  // Growth: module switches, public campaign by slug, and the external review portal (its own email-code session).
+  'api::campboard.growth': GROWTH_OPEN,
   // Whether the Notification Center / realtime gateway are on, so the app can show the bell.
   'api::notification.notification': ['status'],
   // Whether workroom chat is on, so the app can show Messages.
@@ -192,6 +197,8 @@ module.exports = {
     await require('./analytics').bootstrap(strapi);
     // CampBoard activation & creator discovery: taxonomy/template seeds, indexes, invitation expiry (flags default off).
     await require('./campboard-discovery').bootstrap(strapi);
+    // Campaign-led acquisition & ownership transfer: slug/review/transfer indexes, attribution backfill, reminders (flags default off).
+    await require('./campboard-growth').bootstrap(strapi);
     await grantPermissions(strapi, 'public', PUBLIC_ACTIONS);
     await seedHolidays(strapi);
     await configureBuiltInProviders(strapi);

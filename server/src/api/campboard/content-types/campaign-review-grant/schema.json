@@ -1,0 +1,94 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_review_grants",
+  "info": {
+    "singularName": "campaign-review-grant",
+    "pluralName": "campaign-review-grants",
+    "displayName": "CampBoard · Agency review grant",
+    "description": "Growth spec §6: a scoped, expiring invitation for one named reviewer to review one campaign's applicants. Only a hash of the link secret is stored; the link alone never grants access (an email code is required)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "brandId": {
+      "type": "string",
+      "required": true
+    },
+    "recipientEmail": {
+      "type": "email",
+      "required": true,
+      "private": true
+    },
+    "recipientName": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "tokenHash": {
+      "type": "string",
+      "required": true,
+      "private": true
+    },
+    "scopes": {
+      "type": "json"
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "redeemedAt": {
+      "type": "datetime"
+    },
+    "revokedAt": {
+      "type": "datetime"
+    },
+    "revokedReason": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "issuedBy": {
+      "type": "string"
+    },
+    "otpHash": {
+      "type": "string",
+      "private": true
+    },
+    "otpExpiresAt": {
+      "type": "datetime"
+    },
+    "otpAttempts": {
+      "type": "integer",
+      "default": 0
+    },
+    "otpSentAt": {
+      "type": "datetime"
+    },
+    "otpSendCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "lastAccessAt": {
+      "type": "datetime"
+    },
+    "accessCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "remindersSent": {
+      "type": "json"
+    },
+    "claimBrandId": {
+      "type": "string"
+    },
+    "claimUserId": {
+      "type": "string"
+    },
+    "claimRequestedAt": {
+      "type": "datetime"
+    }
+  }
+}

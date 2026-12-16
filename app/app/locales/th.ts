@@ -1,6 +1,7 @@
 // Thai is the default locale and the source of truth for message keys.
 import cb from './campboard.th'
 import cbd from './discovery.th'
+import cbg from './growth.th'
 import adm from './admin.th'
 import rw from './rewards.th'
 import nt from './notifications.th'
@@ -11,6 +12,7 @@ import { news } from './insights.th'
 const th = {
   cb,
   cbd,
+  cbg,
   news,
   adm,
   rw,

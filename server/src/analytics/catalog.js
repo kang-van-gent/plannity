@@ -85,7 +85,7 @@ const EVENTS = Object.freeze({
   // campaign_created doubles as the spec's campaign_draft_created (discovery spec §12: reuse existing events).
   campaign_created: { source: 'server', feature: 'campboard', meaningful: true, props: { from_template: bool() } },
   campaign_published: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
-  campaign_application_submitted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
+  campaign_application_submitted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: { quick_apply: bool(), new_creator: bool() } },
   campaign_application_status_changed: { source: 'server', feature: 'campboard', meaningful: true, props: { status: oneOf('APPLIED', 'SHORTLISTED', 'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'OFFER_EXPIRED') } },
   // CampBoard activation & creator discovery (plannity-campboard-discovery-spec.md §12). No search text, briefs,
   // notes, messages or contact details: filter KEYS and count buckets only.
@@ -101,6 +101,19 @@ const EVENTS = Object.freeze({
   creator_invitation_sent: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   creator_invitation_accepted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   creator_invitation_declined: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  // Campaign-led acquisition & ownership transfer (growth spec §11). No tokens, contacts or answers.
+  campaign_public_viewed: { source: 'client', feature: 'campboard', props: { source_channel: oneOf('direct', 'facebook', 'line', 'instagram', 'tiktok', 'email', 'other'), utm_source: UTM, utm_medium: UTM, utm_campaign: UTM, state: oneOf('open', 'closed') } },
+  campaign_apply_started: { source: 'client', feature: 'campboard', props: { signed_in: bool() } },
+  quick_auth_completed: { source: 'client', feature: 'campboard', props: { auth_method: AUTH_METHOD, is_new_user: bool() } },
+  agency_review_opened: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  agency_applicant_reviewed: { source: 'server', feature: 'campboard', meaningful: true, props: { outcome: oneOf('shortlist', 'select', 'reject', 'reopen'), actor: oneOf('reviewer', 'brand') } },
+  applicant_overlap_marked: { source: 'server', feature: 'campboard', props: { actor: oneOf('reviewer', 'brand') } },
+  application_result_resolved: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: { result_type: oneOf('selected', 'not_selected') } },
+  campaign_transfer_proposed: { source: 'server', feature: 'campboard', props: {} },
+  campaign_transfer_accepted: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  campaign_transfer_completed: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
+  campaign_transfer_failed: { source: 'server', feature: 'campboard', props: { reason_code: key() } },
+  agency_repeat_campaign_published: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   // UX (client)
   form_validation_failed: { source: 'client', feature: 'reliability', props: { form_key: key(), field_key: key() } },
   client_error: { source: 'client', feature: 'reliability', props: { error_code: key(), feature_key: key(), route_key: key() } },
@@ -143,6 +156,8 @@ const FUNNELS = Object.freeze({
   // Discovery spec §12 funnels A–C.
   campboard_template: { steps: ['campaign_template_viewed', 'campaign_template_selected', 'campaign_created', 'campaign_published'] },
   campboard_onboarding: { steps: ['creator_onboarding_started', 'creator_profile_completed', 'campaign_application_submitted'] },
+  // Growth spec §11: public link → apply start → submitted (unique sessions/users per the funnel engine's rules).
+  campboard_public_apply: { steps: ['campaign_public_viewed', 'campaign_apply_started', 'campaign_application_submitted'] },
   creator_discovery: { steps: ['creator_directory_viewed', 'creator_search_performed', 'creator_profile_viewed', 'creator_invitation_sent', 'creator_invitation_accepted'] },
 });
 

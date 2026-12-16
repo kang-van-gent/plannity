@@ -17,10 +17,13 @@ const c = computed(() => q.data.value)
 useSeoMeta({ title: () => c.value?.brief.title ?? t('cb.campaigns.title') })
 const campaignAsg = computed(() => (asg.data.value ?? []).filter((a) => a.campaignId === id.value))
 
-type Tab = 'overview' | 'applicants' | 'assignments' | 'invitations' | 'brief'
+type Tab = 'overview' | 'applicants' | 'assignments' | 'invitations' | 'share' | 'brief'
 // Invitations tab: Discover Creators (server only, its own switch); hidden while it is off.
 const discovery = useDiscovery()
-const tabs = computed<Tab[]>(() => ['overview', 'applicants', 'assignments', ...(discovery.invitationsOn.value ? ['invitations' as const] : []), 'brief'])
+// Share & review tab: public link / external reviewers (growth spec; server only, own switches).
+const growth = useGrowth()
+const shareOn = computed(() => growth.publicApplyOn.value || growth.reviewOn.value)
+const tabs = computed<Tab[]>(() => ['overview', 'applicants', 'assignments', ...(discovery.invitationsOn.value ? ['invitations' as const] : []), ...(shareOn.value ? ['share' as const] : []), 'brief'])
 const tab = ref<Tab>((route.query.tab as Tab) || 'overview')
 watch(() => c.value?.lifecycle, (l) => { if (l === 'DRAFT' && tab.value === 'applicants') tab.value = 'overview' })
 const appFilter = ref<'all' | ApplicationStatus>('all')
@@ -111,7 +114,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
 
       <nav v-anim class="segmented mb-5 w-full max-w-full overflow-x-auto sm:w-auto" role="tablist">
         <button v-for="x in tabs" :key="x" type="button" role="tab" :aria-selected="tab === x" :aria-pressed="tab === x" @click="tab = x">
-          {{ x === 'invitations' ? t('cbd.invitations.tab') : t(`cb.campaign.tabs.${x}`) }}
+          {{ x === 'invitations' ? t('cbd.invitations.tab') : x === 'share' ? t('cbg.share.tab') : t(`cb.campaign.tabs.${x}`) }}
           <span v-if="x === 'applicants' && c.counts.applied" class="ml-1 rounded-full bg-pink/15 px-1.5 text-[0.6875rem] text-pink">{{ c.counts.applied }}</span>
           <span v-if="x === 'assignments' && campaignAsg.length" class="ml-1 rounded-full bg-surface-2 px-1.5 text-[0.6875rem]">{{ campaignAsg.length }}</span>
         </button>
@@ -187,6 +190,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
               </a>
             </div>
             <p v-if="a.pitch" class="rounded-2xl bg-surface-2 px-3 py-2 text-sm">“{{ a.pitch }}”</p>
+            <CbgScreeningBox v-if="docsOn" :a="a" :brief="c.brief" :can-review="!!c.caps.review" @changed="refresh" />
             <div v-if="a.offer && (a.status === 'OFFERED' || a.status === 'OFFER_EXPIRED')" class="flex flex-wrap items-center gap-2 rounded-2xl border border-line px-3 py-2 text-sm">
               <CbBadge :tone="OFFER_TONE[a.offer.status]" :label="t(`cb.offerStatus.${a.offer.status}`)" small />
               <b class="tabular-nums">{{ formatTHB(a.offer.netSatang, locale) }}</b><span class="text-xs text-muted">{{ t('cb.offer.net') }}</span>
@@ -257,6 +261,9 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
 
       <!-- ===== invitations (discovery) ===== -->
       <CbCampaignInvitations v-else-if="tab === 'invitations'" :campaign="c" />
+
+      <!-- ===== share & review (growth) ===== -->
+      <CbgCampaignShare v-else-if="tab === 'share'" :campaign="c" />
 
       <!-- ===== brief ===== -->
       <section v-else v-anim class="card card-pad">

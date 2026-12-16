@@ -24,6 +24,10 @@ const FLAGS = Object.freeze({
   campboard_templates_enabled: 'CAMPBOARD_TEMPLATES_ENABLED',
   creator_discovery_enabled: 'CREATOR_DISCOVERY_ENABLED',
   campboard_invitations_enabled: 'CAMPBOARD_INVITATIONS_ENABLED',
+  // Campaign-led acquisition & ownership transfer (plannity-campboard-growth-transfer-spec.md §12).
+  campboard_public_apply: 'CAMPBOARD_PUBLIC_APPLY_ENABLED',
+  campboard_external_review: 'CAMPBOARD_EXTERNAL_REVIEW_ENABLED',
+  campboard_transfer: 'CAMPBOARD_TRANSFER_ENABLED',
 });
 
 /**
@@ -56,6 +60,9 @@ function getModuleCapabilities(env = process.env) {
     campboardTemplates: on('campboard-discovery', 'campboard_templates_enabled'),
     creatorDiscovery: on('campboard-discovery', 'creator_discovery_enabled'),
     campboardInvitations: on('campboard-discovery', 'campboard_invitations_enabled'),
+    campboardPublicApply: on('campboard-growth', 'campboard_public_apply'),
+    campboardExternalReview: on('campboard-growth', 'campboard_external_review'),
+    campboardTransfer: on('campboard-growth', 'campboard_transfer'),
   };
 }
 
