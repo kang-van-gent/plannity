@@ -25,6 +25,7 @@ const KNOWN = [require('../../../services/campboard').CampboardError, ReviewErro
 const insights = () => require('../../../analytics/queries').createQueries(strapi);
 const notices = () => require('../../../announcements/service').createAnnouncements(strapi);
 const discovery = () => require('../../../campboard-discovery/service').createDiscovery(strapi);
+const growth = () => require('../../../campboard-growth/service').createGrowth(strapi);
 const income = () => require('../../../income').createIncome(strapi);
 const { flag } = require('../../../platform/capabilities');
 
@@ -315,6 +316,14 @@ module.exports = {
   cbCreators: staff('platform.campaign.moderate', (ctx) => discovery().admin.creators(ctx.query ?? {}), { stepUp: false }),
   cbModerateCreator: command('platform.campaign.moderate', 'creator_directory.', (ctx, who, meta) => discovery().admin.moderateCreator(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
   cbReviewMetrics: command('platform.campaign.moderate', 'creator_metrics.', (ctx, who, meta) => discovery().admin.reviewMetrics(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  // Campaign ownership transfer (growth spec §7). Super Admin only (platform.campaign.transfer); executing needs a fresh step-up.
+  cbTransfers: staff('platform.campaign.transfer', (ctx) => growth().admin.list(ctx.query ?? {}), { stepUp: false }),
+  cbTransferCampaigns: staff('platform.campaign.transfer', (ctx) => growth().admin.campaigns(ctx.query ?? {}), { stepUp: false }),
+  cbTransferBrands: staff('platform.campaign.transfer', (ctx) => growth().admin.brands(ctx.query ?? {}), { stepUp: false }),
+  cbTransferPreview: staff('platform.campaign.transfer', (ctx) => growth().admin.preview(body(ctx)), { stepUp: false }),
+  cbTransferPropose: command('platform.campaign.transfer', 'campaign_transfer.propose', (ctx, who, meta) => growth().admin.propose(who, body(ctx), meta), { stepUp: false }),
+  cbTransferCancel: command('platform.campaign.transfer', 'campaign_transfer.cancel', (ctx, who, meta) => growth().admin.cancel(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  cbTransferExecute: command('platform.campaign.transfer', 'campaign_transfer.', (ctx, who, meta) => growth().admin.execute(who, ctx.params.id, body(ctx), meta), { stepUp: true }),
   cbAdoption: staff(null, (ctx, who) => {
     if (!perms.staffCan(who.staff, 'platform.campboard.catalog') && !perms.staffCan(who.staff, 'platform.campaign.moderate')) { G.fail(ctx, 403, 'FORBIDDEN', 'Not allowed'); return null; }
     return discovery().admin.adoption();

@@ -164,6 +164,8 @@ export interface CampaignBrief {
   dates: CampaignDates
   /** From a template (editable). */
   selectionCriteria?: string[]
+  /** Growth spec §5: optional screening questions on the apply form (max 5). */
+  questions?: { id: string; label: string; required: boolean }[]
   checklist?: string[]
   createdAt: ISODateTime
 }
@@ -335,6 +337,18 @@ export interface Application {
   /** This person is the applicant (vs. the hiring team). */
   mine: boolean
   version: number
+  /** Growth spec §5–6 (server only): applied via the public link (accounts not verified yet), answers and screening result. */
+  quickApply?: boolean
+  answers?: Record<string, string>
+  outcome?: 'SELECTED' | 'NOT_SELECTED' | null
+  socialSnapshot?: { socialId: string; platform: string; handle: string; profileUrl: string; followers: number | null; verified: boolean }[]
+  /** Hiring side only. */
+  externalOverlap?: boolean
+  reviewNote?: string
+  flags?: string[]
+  /** Result date promised to applicants, and the derived state ("result_unconfirmed" is never a rejection). */
+  resultDueOn?: string | null
+  state?: import('./growth').ApplicantState
 }
 
 export interface ApplyInput {

@@ -128,6 +128,22 @@
       "type": "boolean",
       "default": false,
       "description": "Anyone with the link can read the brief before signing in (only while it is open)"
+    },
+    "publicSlug": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "Growth spec §4: stable public URL /campaign/<slug>. Set once, never changes (not even on transfer). Unique (partial index)."
+    },
+    "originalBrandId": {
+      "type": "string",
+      "description": "Brand that first created/published the campaign (attribution). Kept after an ownership transfer."
+    },
+    "resultDueOn": {
+      "type": "date",
+      "description": "Expected selection-result date promised to applicants (growth spec §10)."
+    },
+    "ownerChangedAt": {
+      "type": "datetime"
     }
   }
 }

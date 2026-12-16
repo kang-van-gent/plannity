@@ -957,9 +957,19 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.DefaultTo<false>;
     brevoApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
     campboardEnabled: Schema.Attribute.Boolean;
+    campboardExternalReviewEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     campboardInvitationsEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    campboardPublicApplyEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    campboardSourcingBrandIds: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
     campboardTemplatesEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    campboardTransferEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     chatEnabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     createdAt: Schema.Attribute.DateTime;
@@ -1466,7 +1476,13 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
     moderationHidden: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     moderationReasonCode: Schema.Attribute.String;
+    originalBrandId: Schema.Attribute.String;
+    ownerChangedAt: Schema.Attribute.DateTime;
     publicLink: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    publicSlug: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
     publishedAt: Schema.Attribute.DateTime;
     publishKey: Schema.Attribute.String &
       Schema.Attribute.Private &
@@ -1476,6 +1492,7 @@ export interface ApiCampboardCampaign extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'CLOSED'>;
+    resultDueOn: Schema.Attribute.Date;
     seasonalTag: Schema.Attribute.String;
     slotLimit: Schema.Attribute.Integer &
       Schema.Attribute.Required &
@@ -1516,6 +1533,7 @@ export interface ApiCampboardCampaignApplication
     draftAndPublish: false;
   };
   attributes: {
+    answers: Schema.Attribute.JSON;
     appKey: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Private &
@@ -1526,14 +1544,23 @@ export interface ApiCampboardCampaignApplication
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    externalOverlap: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     feeSnapshotCredits: Schema.Attribute.Integer &
       Schema.Attribute.DefaultTo<0>;
+    flags: Schema.Attribute.JSON;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::campboard.campaign-application'
     > &
       Schema.Attribute.Private;
+    newCreator: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    noticeAckAt: Schema.Attribute.DateTime;
+    noticeVersion: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
     offerCreatedAt: Schema.Attribute.DateTime;
     offerExpiresAt: Schema.Attribute.DateTime;
     offerGiftValueSatang: Schema.Attribute.Integer &
@@ -1575,6 +1602,12 @@ export interface ApiCampboardCampaignApplication
         },
         number
       >;
+    outcome: Schema.Attribute.Enumeration<['SELECTED', 'NOT_SELECTED']>;
+    outcomeAt: Schema.Attribute.DateTime;
+    outcomeBy: Schema.Attribute.String;
+    overdueNotifiedAt: Schema.Attribute.DateTime;
+    overlapMarkedAt: Schema.Attribute.DateTime;
+    overlapMarkedBy: Schema.Attribute.String;
     pitch: Schema.Attribute.Text &
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 1500;
@@ -1584,7 +1617,15 @@ export interface ApiCampboardCampaignApplication
       'api::campboard.creator-profile'
     >;
     publishedAt: Schema.Attribute.DateTime;
+    quickApply: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    reviewNote: Schema.Attribute.Text &
+      Schema.Attribute.Private &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 1000;
+      }>;
+    reviewNoteAt: Schema.Attribute.DateTime;
     selectedSocialIds: Schema.Attribute.JSON;
+    socialSnapshot: Schema.Attribute.JSON;
     status: Schema.Attribute.Enumeration<
       [
         'APPLIED',
@@ -1862,6 +1903,222 @@ export interface ApiCampboardCampaignPayment
   };
 }
 
+export interface ApiCampboardCampaignReviewEvent
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_review_events';
+  info: {
+    description: 'Growth spec \u00A76: append-only history of every review change (actor, before/after state, overlap). Internal note text is not copied here.';
+    displayName: 'CampBoard \u00B7 Application review event';
+    pluralName: 'campaign-review-events';
+    singularName: 'campaign-review-event';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    action: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    actorRef: Schema.Attribute.String;
+    actorType: Schema.Attribute.Enumeration<
+      ['REVIEWER', 'BRAND', 'STAFF', 'SYSTEM']
+    >;
+    applicationId: Schema.Attribute.String & Schema.Attribute.Required;
+    applicationVersion: Schema.Attribute.Integer;
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    fromState: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-review-event'
+    > &
+      Schema.Attribute.Private;
+    noteChanged: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    overlap: Schema.Attribute.Boolean;
+    publishedAt: Schema.Attribute.DateTime;
+    toState: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCampaignReviewGrant
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_review_grants';
+  info: {
+    description: "Growth spec \u00A76: a scoped, expiring invitation for one named reviewer to review one campaign's applicants. Only a hash of the link secret is stored; the link alone never grants access (an email code is required).";
+    displayName: 'CampBoard \u00B7 Agency review grant';
+    pluralName: 'campaign-review-grants';
+    singularName: 'campaign-review-grant';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    accessCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    brandId: Schema.Attribute.String & Schema.Attribute.Required;
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    claimBrandId: Schema.Attribute.String;
+    claimRequestedAt: Schema.Attribute.DateTime;
+    claimUserId: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime;
+    issuedBy: Schema.Attribute.String;
+    lastAccessAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-review-grant'
+    > &
+      Schema.Attribute.Private;
+    otpAttempts: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    otpExpiresAt: Schema.Attribute.DateTime;
+    otpHash: Schema.Attribute.String & Schema.Attribute.Private;
+    otpSendCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    otpSentAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    recipientEmail: Schema.Attribute.Email &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private;
+    recipientName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    redeemedAt: Schema.Attribute.DateTime;
+    remindersSent: Schema.Attribute.JSON;
+    revokedAt: Schema.Attribute.DateTime;
+    revokedReason: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    scopes: Schema.Attribute.JSON;
+    tokenHash: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCampaignReviewSession
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_review_sessions';
+  info: {
+    description: 'Growth spec \u00A76: a short-lived session created after the invited reviewer proves their email. Only a hash of the session secret is stored.';
+    displayName: 'CampBoard \u00B7 Agency review session';
+    pluralName: 'campaign-review-sessions';
+    singularName: 'campaign-review-session';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expiresAt: Schema.Attribute.DateTime;
+    grantId: Schema.Attribute.String & Schema.Attribute.Required;
+    lastSeenAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-review-session'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    revokedAt: Schema.Attribute.DateTime;
+    sessionHash: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Private;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCampboardCampaignSource
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_sources';
+  info: {
+    description: "Growth spec \u00A74: where an externally sourced campaign came from and the real Agency's permission. Private: never shown publicly except the hiring-party name and payer the brand chose to disclose.";
+    displayName: 'CampBoard \u00B7 Campaign source';
+    pluralName: 'campaign-sources';
+    singularName: 'campaign-source';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    agencyContactName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    brandId: Schema.Attribute.String & Schema.Attribute.Required;
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    confirmedAt: Schema.Attribute.DateTime;
+    confirmedBy: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    disclosures: Schema.Attribute.JSON;
+    hiringPartyName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    hiringPartyRef: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-source'
+    > &
+      Schema.Attribute.Private;
+    payer: Schema.Attribute.Enumeration<
+      ['HIRING_PARTY', 'PUBLISHER', 'OTHER']
+    > &
+      Schema.Attribute.DefaultTo<'HIRING_PARTY'>;
+    payerNote: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 200;
+      }>;
+    permissionEvidenceRef: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    permissionStatus: Schema.Attribute.Enumeration<
+      ['PENDING', 'CONFIRMED', 'REVOKED']
+    > &
+      Schema.Attribute.DefaultTo<'PENDING'>;
+    publishedAt: Schema.Attribute.DateTime;
+    reviewCommitmentAt: Schema.Attribute.Date;
+    sourceUrl: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
+  };
+}
+
 export interface ApiCampboardCampaignTemplate
   extends Struct.CollectionTypeSchema {
   collectionName: 'cb_campaign_templates';
@@ -1920,6 +2177,78 @@ export interface ApiCampboardCampaignTemplate
     version: Schema.Attribute.Integer &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<1>;
+  };
+}
+
+export interface ApiCampboardCampaignTransfer
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'cb_campaign_transfers';
+  info: {
+    description: "Growth spec \u00A77: a proposal to move one campaign from an authorized sourcing brand to the real Agency's brand. Staff propose and execute; the destination owner must accept the exact proposal first.";
+    displayName: 'CampBoard \u00B7 Campaign ownership transfer';
+    pluralName: 'campaign-transfers';
+    singularName: 'campaign-transfer';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    acceptedAt: Schema.Attribute.DateTime;
+    acceptedBy: Schema.Attribute.String;
+    authorizationRef: Schema.Attribute.Text &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+    campaignId: Schema.Attribute.String & Schema.Attribute.Required;
+    campaignVersion: Schema.Attribute.Integer;
+    cancelledAt: Schema.Attribute.DateTime;
+    claimGrantId: Schema.Attribute.String;
+    completionKey: Schema.Attribute.String;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    declinedAt: Schema.Attribute.DateTime;
+    dependencySnapshot: Schema.Attribute.JSON;
+    destinationBrandId: Schema.Attribute.String & Schema.Attribute.Required;
+    destinationIsHiringParty: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    executedAt: Schema.Attribute.DateTime;
+    executedBy: Schema.Attribute.String;
+    expiresAt: Schema.Attribute.DateTime;
+    failureCode: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    history: Schema.Attribute.JSON;
+    idempotencyKey: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::campboard.campaign-transfer'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    requestedBy: Schema.Attribute.String;
+    sourceBrandId: Schema.Attribute.String & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<
+      [
+        'PROPOSED',
+        'ACCEPTED',
+        'COMPLETED',
+        'DECLINED',
+        'EXPIRED',
+        'CANCELLED',
+        'FAILED',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'PROPOSED'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<1>;
   };
 }
 
@@ -3944,6 +4273,7 @@ export interface ApiNotificationNotification
         'FEEDBACK',
         'REMINDERS',
         'NEWS',
+        'STAFF',
       ]
     > &
       Schema.Attribute.Required;
@@ -7148,7 +7478,12 @@ declare module '@strapi/strapi' {
       'api::campboard.campaign-dispute': ApiCampboardCampaignDispute;
       'api::campboard.campaign-invitation': ApiCampboardCampaignInvitation;
       'api::campboard.campaign-payment': ApiCampboardCampaignPayment;
+      'api::campboard.campaign-review-event': ApiCampboardCampaignReviewEvent;
+      'api::campboard.campaign-review-grant': ApiCampboardCampaignReviewGrant;
+      'api::campboard.campaign-review-session': ApiCampboardCampaignReviewSession;
+      'api::campboard.campaign-source': ApiCampboardCampaignSource;
       'api::campboard.campaign-template': ApiCampboardCampaignTemplate;
+      'api::campboard.campaign-transfer': ApiCampboardCampaignTransfer;
       'api::campboard.creator-external-job': ApiCampboardCreatorExternalJob;
       'api::campboard.creator-profile': ApiCampboardCreatorProfile;
       'api::campboard.creator-rate-card': ApiCampboardCreatorRateCard;

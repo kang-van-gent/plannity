@@ -117,6 +117,66 @@
       "type": "integer",
       "default": 1,
       "required": true
+    },
+    "quickApply": {
+      "type": "boolean",
+      "default": false,
+      "description": "Applied through the public campaign link: identity and account ownership are checked before an offer, not at apply time."
+    },
+    "answers": {
+      "type": "json"
+    },
+    "socialSnapshot": {
+      "type": "json",
+      "description": "Channel and self-reported followers as submitted (not verified)."
+    },
+    "noticeVersion": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "noticeAckAt": {
+      "type": "datetime"
+    },
+    "newCreator": {
+      "type": "boolean",
+      "default": false
+    },
+    "flags": {
+      "type": "json"
+    },
+    "externalOverlap": {
+      "type": "boolean",
+      "default": false
+    },
+    "overlapMarkedAt": {
+      "type": "datetime"
+    },
+    "overlapMarkedBy": {
+      "type": "string"
+    },
+    "outcome": {
+      "type": "enumeration",
+      "enum": [
+        "SELECTED",
+        "NOT_SELECTED"
+      ]
+    },
+    "outcomeAt": {
+      "type": "datetime"
+    },
+    "outcomeBy": {
+      "type": "string"
+    },
+    "reviewNote": {
+      "type": "text",
+      "maxLength": 1000,
+      "private": true
+    },
+    "reviewNoteAt": {
+      "type": "datetime"
+    },
+    "overdueNotifiedAt": {
+      "type": "datetime"
     }
   }
 }

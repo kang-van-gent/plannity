@@ -1,0 +1,82 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_sources",
+  "info": {
+    "singularName": "campaign-source",
+    "pluralName": "campaign-sources",
+    "displayName": "CampBoard · Campaign source",
+    "description": "Growth spec §4: where an externally sourced campaign came from and the real Agency's permission. Private: never shown publicly except the hiring-party name and payer the brand chose to disclose."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "brandId": {
+      "type": "string",
+      "required": true
+    },
+    "sourceUrl": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "hiringPartyName": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "hiringPartyRef": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "payer": {
+      "type": "enumeration",
+      "enum": [
+        "HIRING_PARTY",
+        "PUBLISHER",
+        "OTHER"
+      ],
+      "default": "HIRING_PARTY"
+    },
+    "payerNote": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "permissionStatus": {
+      "type": "enumeration",
+      "enum": [
+        "PENDING",
+        "CONFIRMED",
+        "REVOKED"
+      ],
+      "default": "PENDING"
+    },
+    "permissionEvidenceRef": {
+      "type": "text",
+      "maxLength": 500
+    },
+    "confirmedBy": {
+      "type": "string"
+    },
+    "confirmedAt": {
+      "type": "datetime"
+    },
+    "reviewCommitmentAt": {
+      "type": "date"
+    },
+    "disclosures": {
+      "type": "json"
+    },
+    "agencyContactName": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "version": {
+      "type": "integer",
+      "default": 1
+    }
+  }
+}

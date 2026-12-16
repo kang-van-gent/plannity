@@ -300,6 +300,9 @@ const cb: typeof cbTh = {
     VERIFICATION_REQUIRED: 'Verification needed', CAMPAIGN_CLOSED: 'Campaign closed', ALREADY_APPLIED: 'Already applied', CAPACITY_REACHED: 'No slots left',
     BUDGET_EXCEEDED: 'Over the campaign budget', OFFER_EXPIRED: 'Offer expired', INVALID_TRANSITION: 'Can’t do that right now', PAYMENT_AMOUNT_EXCEEDED: 'More than agreed',
     NOT_IMPLEMENTED: 'Not available on this server yet', INVALID_EXTERNAL_URL: 'Invalid link', SOURCE_NOT_SUPPORTED: 'Links from there aren’t supported yet',
+    NOTICE_CHANGED: 'The notice changed', LINK_INVALID: 'Link no longer valid', REVIEW_SESSION_REQUIRED: 'Review session ended', CODE_EXPIRED: 'Code expired', TOO_MANY_ATTEMPTS: 'Too many tries',
+    STATE_CHANGED: 'Something changed', TRANSFER_BLOCKED: 'Can’t transfer yet', REAPPROVAL_REQUIRED: 'Needs review again', NOT_ACCEPTED: 'Not accepted yet', LIMIT_REACHED: 'Limit reached',
+    MODULE_UNAVAILABLE: 'This feature is off', TRY_AGAIN: 'Try again', SOURCE_PERMISSION_REQUIRED: 'Hiring party permission not confirmed',
   },
   fieldErrors: {
     required_technical: 'Add the claims your brand approved', stale: 'The template changed. Pick it again.', confirm: 'Confirm first', not_selected: 'Must be one of the selected types', below_min: 'Can’t be below the starting price', after_start: 'Must be after the start date', slug: 'Use a-z 0-9 _ (2–40 characters)', taken: 'Already exists', incomplete: 'Incomplete',
@@ -310,6 +313,7 @@ const cb: typeof cbTh = {
     handle: 'Use a-z 0-9 . _ (2–30)', address: 'Enter the full address', masked: 'Last digits only', invalid_date: 'Invalid date', over: 'More than outstanding', range: 'Out of range',
     below_paid: 'Below what’s already confirmed', expiry_range: '1–168 hours', same_brand: 'Must be a post of the same brand', pick_each: 'Pick a verified account for every platform',
     date_order: 'End must be after start', malformed: 'Invalid link', host: 'This domain can’t be used', shape: 'This kind of link isn’t supported', folder: 'Link a file, not a folder', credentials: 'No username/password in links', port: 'No port numbers', invalid: 'Invalid',
+    verify_first: 'Verify this account before an offer', wrong_code: 'Wrong code', own_brand: 'Can’t be your own brand',
   },
 }
 

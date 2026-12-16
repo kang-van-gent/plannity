@@ -53,6 +53,7 @@ const sourceTitle = ref<string | null>(null)
 
 // ---- Templates, industry & public link (plannity-campboard-discovery-spec.md §4, server only) ----
 const disc = useDiscovery()
+const growth = useGrowth()
 const session = useSession()
 interface DraftMeta { templateId: string | null; templateVersion: number | null; templateTitle: string; industryKey: string | null; seasonalTag: string | null; publicLink: boolean; claimsRequired: boolean; compensationKind: CompensationKind | null }
 const blankMeta = (): DraftMeta => ({ templateId: null, templateVersion: null, templateTitle: '', industryKey: null, seasonalTag: null, publicLink: false, claimsRequired: false, compensationKind: null })
@@ -426,6 +427,7 @@ const budgetModel = computed({ get: () => form.value.budgetSatang as number | nu
               <CbField :label="t('cb.wizard.minFollowers')" for="w-minf" :hint="t('cb.wizard.minFollowersHint')" optional><input id="w-minf" v-model="minFollowersText" inputmode="numeric" class="input"></CbField>
               <CbField :label="t('cb.wizard.slots')" for="w-slots" :error="errors.slotLimit"><input id="w-slots" v-model.number="form.slotLimit" type="number" min="1" max="200" class="input" :class="errors.slotLimit && 'input-error'"></CbField>
             </div>
+            <CbgQuestionsEditor v-if="growth.publicApplyOn.value" v-model="form.brief.questions" />
             <div class="grid gap-4 sm:grid-cols-3">
               <CbField :label="t('cb.wizard.closes')" for="w-close" :error="errors.applicationClosesAt"><UiDatePicker id="w-close" v-model="closeModel" :min="today" :clearable="false" :invalid="!!errors.applicationClosesAt" /></CbField>
               <CbField :label="t('cb.wizard.draftDue')" for="w-draft" :error="errors.draftDueDate" optional><UiDatePicker id="w-draft" v-model="form.brief.dates.draftDueDate" :min="form.brief.dates.applicationClosesAt" :invalid="!!errors.draftDueDate" /></CbField>

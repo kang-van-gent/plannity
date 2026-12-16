@@ -195,14 +195,35 @@ function subscribe(strapi) {
 function consumer() {
   return {
     key: 'analytics.events',
-    types: ['product.activity', 'campaign.published', 'campaign.application.created', 'brand.membership.changed'],
+    types: ['product.activity', 'campaign.published', 'campaign.application.created', 'brand.membership.changed', 'campaign.review.opened', 'campaign.application.reviewed', 'campaign.transfer.proposed', 'campaign.transfer.answered', 'campaign.transfer.completed', 'campaign.transfer.failed'],
     enabled: () => flag('analytics_enabled'),
     async handle(env, { strapi }) {
       const knex = strapi.db.connection;
       const d = env.data ?? {};
       const base = { occurredAt: env.occurredAt, actorId: d.actorId ?? env.actorUserId ?? null, sessionId: d.sessionId ?? null };
-      if (env.type === 'campaign.published') return ingest.record(strapi, { ...base, eventId: stableId('campaign-pub', d.campaignId), name: 'campaign_published', brandId: env.brandId ?? null, entityType: 'campaign', entityId: d.campaignId, props: {} });
-      if (env.type === 'campaign.application.created') return ingest.record(strapi, { ...base, eventId: stableId('application', d.applicationId), name: 'campaign_application_submitted', brandId: env.brandId ?? null, entityType: 'campaign_application', entityId: d.applicationId, props: {} });
+      if (env.type === 'campaign.published') {
+        const n = await ingest.record(strapi, { ...base, eventId: stableId('campaign-pub', d.campaignId), name: 'campaign_published', brandId: env.brandId ?? null, entityType: 'campaign', entityId: d.campaignId, props: {} });
+        // Growth spec §11: an Agency that received a transferred campaign now publishes its own.
+        const received = env.brandId ? await strapi.documents('api::campboard.campaign-transfer').count({ filters: { destinationBrandId: env.brandId, status: 'COMPLETED', campaignId: { $ne: d.campaignId } } }).catch(() => 0) : 0;
+        if (received) await ingest.record(strapi, { ...base, eventId: stableId('agency-repeat', d.campaignId), name: 'agency_repeat_campaign_published', brandId: env.brandId, entityType: 'campaign', entityId: d.campaignId, props: {} });
+        return n;
+      }
+      if (env.type === 'campaign.application.created') return ingest.record(strapi, { ...base, eventId: stableId('application', d.applicationId), name: 'campaign_application_submitted', brandId: env.brandId ?? null, entityType: 'campaign_application', entityId: d.applicationId, props: { quick_apply: d.quickApply === true, new_creator: d.newCreator === true } });
+      if (env.type === 'campaign.review.opened') return ingest.record(strapi, { ...base, actorId: null, eventId: env.id, name: 'agency_review_opened', brandId: env.brandId ?? null, entityType: 'campaign', entityId: d.campaignId, props: {} });
+      if (env.type === 'campaign.application.reviewed') {
+        const actor = d.actorType === 'brand' ? 'brand' : 'reviewer';
+        const common = { ...base, brandId: env.brandId ?? null, entityType: 'campaign_application', entityId: d.applicationId };
+        if (d.action === 'overlap') return ingest.record(strapi, { ...common, eventId: env.id, name: 'applicant_overlap_marked', props: { actor } });
+        if (!['shortlist', 'select', 'reject', 'reopen'].includes(d.action)) return 0;
+        await ingest.record(strapi, { ...common, eventId: env.id, name: 'agency_applicant_reviewed', props: { outcome: d.action, actor } });
+        if (d.action === 'select' || d.action === 'reject') return ingest.record(strapi, { ...common, eventId: stableId('result', d.applicationId, env.aggregateVersion ?? env.id), name: 'application_result_resolved', props: { result_type: d.action === 'select' ? 'selected' : 'not_selected' } });
+        return 1;
+      }
+      if (env.type.startsWith('campaign.transfer.')) {
+        const name = env.type === 'campaign.transfer.answered' ? (d.status === 'ACCEPTED' ? 'campaign_transfer_accepted' : null) : `campaign_transfer_${env.type.split('.').pop()}`;
+        if (!name) return 0;
+        return ingest.record(strapi, { ...base, eventId: env.id, name, brandId: env.brandId ?? null, entityType: 'campaign', entityId: d.campaignId, props: name === 'campaign_transfer_failed' ? { reason_code: C.normalizeKey(String(d.reasonCode ?? 'unknown').toLowerCase()) || 'unknown' } : {} });
+      }
       if (env.type === 'brand.membership.changed') {
         if (!['removed', 'left'].includes(d.change)) return 0;
         return ingest.record(strapi, { ...base, eventId: env.id, name: 'member_removed', brandId: d.brandId, entityType: 'brand_membership', entityId: env.aggregateId, props: { change: d.change } });

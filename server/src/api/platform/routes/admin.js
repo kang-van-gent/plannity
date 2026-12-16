@@ -63,6 +63,14 @@ module.exports = {
     r('POST', '/campboard/creators/:id/moderation', 'cbModerateCreator'),
     r('POST', '/campboard/socials/:id/metrics-review', 'cbReviewMetrics'),
     r('GET', '/campboard/adoption', 'cbAdoption'),
+    // Campaign ownership transfer (growth spec §7): no campaign create/edit here — preview, propose, execute, history.
+    r('GET', '/campboard/transfers', 'cbTransfers'),
+    r('GET', '/campboard/transfers/campaigns', 'cbTransferCampaigns'),
+    r('GET', '/campboard/transfers/brands', 'cbTransferBrands'),
+    r('POST', '/campboard/transfers/preview', 'cbTransferPreview'),
+    r('POST', '/campboard/transfers', 'cbTransferPropose'),
+    r('POST', '/campboard/transfers/:id/cancel', 'cbTransferCancel'),
+    r('POST', '/campboard/transfers/:id/execute', 'cbTransferExecute'),
     r('POST', '/income/exports', 'incomeExport'),
     // Product analytics (spec §7: /api/super-admin/analytics/* → /api/admin/insights/* here; 'insights'/'activity' because ad blockers drop URLs with /analytics/ and /events)
     r('GET', '/insights/overview', 'analyticsOverview'),

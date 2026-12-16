@@ -164,6 +164,9 @@ const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.va
               <h2 class="font-display text-lg font-bold">{{ t('cb.listing.yourApplication') }}</h2>
               <CbBadge :tone="APPLICATION_TONE[mine.status]" :label="t(`cb.appStatus.${mine.status}`)" />
             </div>
+            <p v-if="mine.state === 'selected'" class="rounded-xl bg-success/10 px-3 py-2 text-sm font-semibold text-success">{{ t('cbg.state.selected') }}</p>
+            <p v-else-if="mine.state === 'result_unconfirmed'" class="rounded-xl bg-sun/10 px-3 py-2 text-sm">{{ t('cbg.state.result_unconfirmed') }}</p>
+            <p v-if="mine.quickApply && ['APPLIED', 'SHORTLISTED'].includes(mine.status)" class="text-xs text-muted">{{ t('cbg.apply.receipt.verifyLater') }} <NuxtLink to="/app/creator/profile" class="font-semibold text-brand-600 underline dark:text-brand-300">{{ t('cbg.apply.receipt.profile') }}</NuxtLink></p>
             <p v-if="mine.briefRevision !== c.briefRevision" class="rounded-xl bg-sun/10 px-3 py-2 text-xs">{{ t('cb.listing.briefChanged', { from: mine.briefRevision, to: c.briefRevision }) }}</p>
             <template v-if="offer">
               <div class="rounded-2xl border border-brand-300 bg-brand-500/5 p-3">

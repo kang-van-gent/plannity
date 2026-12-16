@@ -1,0 +1,58 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_review_events",
+  "info": {
+    "singularName": "campaign-review-event",
+    "pluralName": "campaign-review-events",
+    "displayName": "CampBoard · Application review event",
+    "description": "Growth spec §6: append-only history of every review change (actor, before/after state, overlap). Internal note text is not copied here."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "applicationId": {
+      "type": "string",
+      "required": true
+    },
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "actorType": {
+      "type": "enumeration",
+      "enum": [
+        "REVIEWER",
+        "BRAND",
+        "STAFF",
+        "SYSTEM"
+      ]
+    },
+    "actorRef": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "fromState": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "toState": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "overlap": {
+      "type": "boolean"
+    },
+    "noteChanged": {
+      "type": "boolean",
+      "default": false
+    },
+    "applicationVersion": {
+      "type": "integer"
+    }
+  }
+}

@@ -11,6 +11,7 @@ const { t, locale } = useLocale()
 const route = useRoute()
 const d = useDiscovery()
 const session = useSession()
+const features = useFeatures()
 const id = computed(() => String(route.params.id))
 const c = ref<PublicCampaign | null>(null)
 const missing = ref(false)
@@ -18,7 +19,11 @@ const error = ref<ApiError | null>(null)
 const signedIn = ref(false)
 async function load() {
   error.value = null
-  try { c.value = await d.publicCampaign(id.value) } catch (e) {
+  try {
+    c.value = await d.publicCampaign(id.value)
+    // Old share links move to the stable public page once it exists (growth spec Module A).
+    if (c.value?.slug && features.campboardPublicApply) await navigateTo({ path: `/campaign/${c.value.slug}`, query: route.query }, { replace: true })
+  } catch (e) {
     const status = (e as { status?: number }).status
     if (status === 404 || status === 501) missing.value = true
     else error.value = asApiError(e)

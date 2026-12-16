@@ -98,4 +98,6 @@ export interface PublicCampaign {
   deliverables: DeliverableSpec[]; eligibility: CampaignBrief['eligibility']; cashPerCreatorSatang: number; giftValueSatang: number; giftDescription: string
   shippingRequired: boolean; paymentTermDays: number; rights: CampaignBrief['rights']; disclosure: string; permittedClaims: string; withholdingNote: string
   dates: CampaignBrief['dates']; slotLimit: number; selectionCriteria: string[]; checklist: string[]; slotsOpen: number; briefRevision: number; publishedAt: string
+  /** Stable public-link slug (growth spec Module A) when the brand turned the public link on. */
+  slug?: string | null
 }

@@ -1,0 +1,38 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_campaign_review_sessions",
+  "info": {
+    "singularName": "campaign-review-session",
+    "pluralName": "campaign-review-sessions",
+    "displayName": "CampBoard · Agency review session",
+    "description": "Growth spec §6: a short-lived session created after the invited reviewer proves their email. Only a hash of the session secret is stored."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "grantId": {
+      "type": "string",
+      "required": true
+    },
+    "campaignId": {
+      "type": "string",
+      "required": true
+    },
+    "sessionHash": {
+      "type": "string",
+      "required": true,
+      "private": true
+    },
+    "expiresAt": {
+      "type": "datetime"
+    },
+    "revokedAt": {
+      "type": "datetime"
+    },
+    "lastSeenAt": {
+      "type": "datetime"
+    }
+  }
+}

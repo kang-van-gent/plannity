@@ -175,6 +175,7 @@ function pickTab(tab: HTab | CTab) {
               </div>
               <div class="flex flex-col items-end gap-1">
                 <CbBadge :tone="APPLICATION_TONE[a.status]" :label="t(`cb.appStatus.${a.status}`)" />
+                <span v-if="a.state === 'selected' || a.state === 'result_unconfirmed'" class="text-[0.6875rem]" :class="a.state === 'selected' ? 'text-success' : 'text-muted'">{{ t(`cbg.state.${a.state}`) }}</span>
                 <span v-if="a.offer?.status === 'PENDING'" class="font-display font-bold tabular-nums">{{ formatTHB(a.offer.netSatang, locale) }}</span>
               </div>
               <ArrowRight class="size-4 text-muted" />

@@ -152,6 +152,14 @@ export default defineNuxtConfig({
     // Public campaign links (discovery spec §6): shareable by the brand, still never indexed.
     '/c/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
     '/pay/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
+    // Growth spec §4: the public campaign page is server-rendered so Facebook / LINE previews get its
+    // Open Graph tags (public-safe fields only); like /c/** it is shared by link, never indexed.
+    '/campaign/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+    '/campaign/*/apply': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' } },
+    // Growth spec §6: the Agency review portal. The first URL holds a one-time link secret, then applicant data:
+    // client-rendered, never cached, indexed or sent as a referrer.
+    '/review': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
+    '/review/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
   },
 
   typescript: {

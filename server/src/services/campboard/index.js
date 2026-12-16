@@ -55,6 +55,8 @@ const hoursFromNow = (h) => new Date(Date.now() + h * 3600_000).toISOString();
 const displayName = (u) => (u ? u.name || u.username || (u.email ? u.email.split('@')[0] : '—') : '—');
 const n = (v) => Number(v ?? 0);
 const arr = (v) => (Array.isArray(v) ? v : []);
+/** pg advisory-lock id for a CampBoard key ('campaign:<id>' …). Shared with campboard-growth so both serialize on the same campaign. */
+const cbLockId = (key) => { let h = 0x811c9dc5; for (const ch of `cb:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193); return h | 0; };
 
 module.exports = ({ strapi }) => {
   const docs = (uid) => strapi.documents(uid);
@@ -66,7 +68,7 @@ module.exports = ({ strapi }) => {
 
   // ------------------------------------------------------------ locking & transactions
   const isPg = () => strapi.db.config.connection.client === 'postgres';
-  const lockId = (key) => { let h = 0x811c9dc5; for (const ch of `cb:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193); return h | 0; };
+  const lockId = cbLockId;
   const LOCK_ORDER = ['campaign', 'application', 'assignment', 'profile', 'wallet', 'user', 'brand'];
   /** fn runs in one transaction holding the advisory locks (fixed kind order → no deadlocks). */
   function tx(keys, fn) {
@@ -252,6 +254,12 @@ module.exports = ({ strapi }) => {
       id: a.documentId, campaignId: c.documentId, campaignTitle: c.brief?.title ?? '—', brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl,
       creator: card(a.profile), briefRevision: a.briefRevision, status: a.status, pitch: a.pitch ?? '', selectedSocialIds: arr(a.selectedSocialIds),
       submittedAt: a.submittedAt, offer: offerView(a), assignmentId: a.assignmentId ?? null, mine: a.profile?.user?.id === user.id, version: a.version,
+      // Growth spec §5–6: quick-apply answers and the screening outcome. Overlap and internal notes are hiring-side only.
+      quickApply: Boolean(a.quickApply), answers: a.answers && typeof a.answers === 'object' ? a.answers : {}, outcome: a.outcome ?? null,
+      socialSnapshot: arr(a.socialSnapshot?.socials), resultDueOn: c.resultDueOn ?? null,
+      // "No result from the hiring party yet" — never shown as a rejection (growth spec §6).
+      state: require('../../campboard-growth/rules').logicalState(a, c, today()),
+      ...(a.profile?.user?.id === user.id ? {} : { externalOverlap: Boolean(a.externalOverlap), reviewNote: a.reviewNote ?? '', flags: arr(a.flags) }),
     };
   }
   async function applicationAccess(user, docId) {
@@ -729,6 +737,8 @@ module.exports = ({ strapi }) => {
         permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote, dates: br.dates, slotLimit: c.slotLimit, selectionCriteria: br.selectionCriteria ?? [], checklist: br.checklist ?? [],
         slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed), briefRevision: c.briefRevision, publishedAt: c.listedAt ?? c.createdAt,
         brand: await brandPublic(c.brand.documentId),
+        // Growth spec §4: the stable /campaign/<slug> page supersedes /c/<id> (which redirects there).
+        slug: c.publicSlug ?? null,
       };
     },
     async eligibility(user, id) {
@@ -837,6 +847,11 @@ module.exports = ({ strapi }) => {
         if (ownerId !== user.id || (await roleIn(user, c.brand.documentId)) !== 'owner') forbidden('Only the brand’s billing owner can publish (it uses their credits)');
         if ((await brandFeatures(strapi, c.brand.documentId)).locked) forbidden('This brand is locked until its plan is renewed');
         if (c.brand.campboardVerification !== 'VERIFIED') err(409, 'VERIFICATION_REQUIRED', 'Verify the brand before publishing');
+        // Externally sourced campaigns (growth spec §4): the real Agency's permission must be on record first.
+        if (require('../../campboard-growth/rules').isSourcingBrand(c.brand.documentId)) {
+          const src = await docs('api::campboard.campaign-source').findFirst({ filters: { campaignId: id }, fields: ['permissionStatus'] });
+          if (src?.permissionStatus !== 'CONFIRMED') err(409, 'SOURCE_PERMISSION_REQUIRED', 'Record and confirm the Agency’s permission (Sourcing panel) before publishing', { source: 'confirm' });
+        }
         if (Number(input.expectedVersion) !== c.version) err(409, 'VERSION_CONFLICT', 'The campaign changed. Review it again.');
         // The client acknowledges the fee it saw; if the price changed, never charge silently.
         if (Number(input.acknowledgedFeeCredits) !== R.CONFIG.publishCredits) err(409, 'CONFLICT', `The publish fee is now ${R.CONFIG.publishCredits} credits`, { fee: String(R.CONFIG.publishCredits) });
@@ -1007,6 +1022,12 @@ module.exports = ({ strapi }) => {
         if (Object.keys(e).length) invalid(e);
         // Re-check the creator is still eligible before selecting them.
         if (!a.profile || identityStatus(a.profile) !== 'VERIFIED' || a.profile.status !== 'ACTIVE') err(409, 'VERIFICATION_REQUIRED', 'This creator can’t be selected right now (verification changed)');
+        // Quick apply (growth spec §5) deferred account checks to this point: every account they applied with must now be verified.
+        if (a.quickApply) {
+          const own = new Map(arr(a.profile.socials).map((x) => [x.documentId, x]));
+          const picked = arr(a.selectedSocialIds);
+          if (!picked.length || picked.some((sid) => own.get(sid)?.ownership !== 'VERIFIED')) err(409, 'VERIFICATION_REQUIRED', 'This creator applied with the quick form. They must verify their identity and the accounts they applied with before you can send an offer.', { socials: 'verify_first' });
+        }
         const cap = await capacity(c.documentId);
         if (cap.reserved + cap.committed >= c.slotLimit) err(409, 'CAPACITY_REACHED', 'Every slot is reserved or filled');
         if (cap.reservedSatang + cap.committedSatang + gross > c.budgetSatang) err(409, 'BUDGET_EXCEEDED', 'This offer would go over the campaign budget');
@@ -1474,4 +1495,5 @@ module.exports = ({ strapi }) => {
 };
 
 module.exports.CampboardError = CampboardError;
+module.exports.cbLockId = cbLockId;
 module.exports.UIDS = { PROFILE, SOCIAL, JOB, CAMPAIGN, APP, ASG, PAY, DISPUTE, BRAND };

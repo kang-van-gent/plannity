@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BadgeCheck, Banknote, Bell, ChartColumn, Megaphone, ClipboardList, CreditCard, FileLock2, FlaskConical, Gift, Inbox, LayoutDashboard, LayoutTemplate, Lock, Menu, MessagesSquare, Music2, Palette, ScrollText, ShieldCheck, Store, Tags, Users } from '@lucide/vue'
+import { ArrowLeft, ArrowLeftRight, BadgeCheck, Banknote, Bell, ChartColumn, Megaphone, ClipboardList, CreditCard, FileLock2, FlaskConical, Gift, Inbox, LayoutDashboard, LayoutTemplate, Lock, Menu, MessagesSquare, Music2, Palette, ScrollText, ShieldCheck, Store, Tags, Users } from '@lucide/vue'
 import type { Component } from 'vue'
 
 // Staff console shell (01-super-admin-panel.md §3). Navigation comes from the server's module registry:
@@ -13,7 +13,7 @@ useSeoMeta({ robots: 'noindex, nofollow' })
 useHead({ titleTemplate: (s) => (s ? `${s} · ${t('adm.shell.title')}` : t('adm.shell.title')) })
 
 const ICONS: Record<string, Component> = {
-  overview: LayoutDashboard, analytics: ChartColumn, announcements: Megaphone, reviews: ClipboardList, users: Users, brands: Store, campboard: BadgeCheck, 'campboard-setup': LayoutTemplate, feedback: Inbox,
+  overview: LayoutDashboard, analytics: ChartColumn, announcements: Megaphone, reviews: ClipboardList, users: Users, brands: Store, campboard: BadgeCheck, 'campboard-setup': LayoutTemplate, 'campboard-transfers': ArrowLeftRight, feedback: Inbox,
   billing: CreditCard, income: Banknote, pricing: Tags, rewards: Gift, notifications: Bell, 'chat-reports': MessagesSquare, files: FileLock2, tiktok: Music2, audit: ScrollText, staff: ShieldCheck, design: Palette,
 }
 const nav = computed(() => admin.me.value?.modules ?? [])

@@ -6,13 +6,14 @@
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
 export interface CampboardFees { publish: number; apply: number; maxSlots: number }
-export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean; campboardTemplates?: boolean; creatorDiscovery?: boolean; campboardInvitations?: boolean }
+export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean; campboardTemplates?: boolean; creatorDiscovery?: boolean; campboardInvitations?: boolean; campboardPublicApply?: boolean; campboardExternalReview?: boolean; campboardTransfer?: boolean }
 
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' | 'creatorDiscovery' }[] = [
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' | 'creatorDiscovery' | 'campboardTransfer' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
   { prefix: '/app/creators', flag: 'creatorDiscovery' },
+  { prefix: '/app/transfers', flag: 'campboardTransfer' },
   { prefix: '/app/campboard', flag: 'campboard' },
   { prefix: '/app/campaigns', flag: 'campboard' },
   { prefix: '/app/assignments', flag: 'campboard' },
@@ -55,6 +56,10 @@ export function useFeatures() {
     campboardTemplates: remote?.campboardTemplates === true,
     creatorDiscovery: remote?.creatorDiscovery === true,
     campboardInvitations: remote?.campboardInvitations === true,
+    // Growth spec: public link + quick apply / external Agency review / ownership transfer. Server-only.
+    campboardPublicApply: remote?.campboardPublicApply === true,
+    campboardExternalReview: remote?.campboardExternalReview === true,
+    campboardTransfer: remote?.campboardTransfer === true,
   }
 }
 

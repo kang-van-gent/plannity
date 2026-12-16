@@ -97,6 +97,8 @@ function sanitizeBrief(raw = {}) {
     // From a campaign template (editable): what the brand will look at, and a disclosure/safety checklist.
     selectionCriteria: strList(b.selectionCriteria, 160, 8),
     checklist: strList(b.checklist, 160, 10),
+    // Growth spec §5: optional screening questions (max 5) answered on the apply form.
+    questions: require('../campboard-growth/rules').cleanQuestions(b.questions),
     cashPerCreatorSatang: Number(b.cashPerCreatorSatang),
     giftValueSatang: Number(b.giftValueSatang ?? 0),
     giftDescription: str(b.giftDescription, 200),
