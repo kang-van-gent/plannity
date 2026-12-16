@@ -54,7 +54,7 @@ function sent(campaignId: string) {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl">
+  <div class="w-full">
     <UiBackButton fallback="/app/creators" :label="t('cbd.directory.title')" class="mb-3" />
     <UiEmptyState v-if="notFound" :icon="UserRoundX" :title="t('cbd.creator.notFound')" :message="t('cbd.creator.notFoundBody')">
       <NuxtLink to="/app/creators" class="btn-secondary">{{ t('cbd.directory.title') }}</NuxtLink>

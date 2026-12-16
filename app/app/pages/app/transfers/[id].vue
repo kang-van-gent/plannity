@@ -37,7 +37,7 @@ async function answer(action: 'accept' | 'decline') {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl">
+  <div class="w-full">
     <UiEmptyState v-if="missing" :icon="FileQuestion" :title="t('cbg.transfer.notFound')" :message="t('cbg.transfer.notFoundBody')" />
     <UiErrorState v-else-if="q.error.value" :error="q.error.value" @retry="q.refresh()" />
     <UiSkeletonList v-else-if="!tr" :rows="3" />
