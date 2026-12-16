@@ -12,7 +12,7 @@ const notify = useNotify()
 const id = computed(() => props.campaign.id)
 
 const s = useQuery(() => g.share(id.value), { watch: [id] })
-const grantsQ = useQuery(() => (g.reviewOn.value ? g.grants(id.value) : Promise.resolve([] as ReviewGrant[])), { watch: [id] })
+const grantsQ = useQuery(() => (g.reviewOn.value ? g.grants(id.value) : Promise.resolve([] as ReviewGrant[])), { watch: [id, g.reviewOn] })
 const share = computed<ShareSettings | null>(() => s.data.value ?? null)
 const busy = ref(false)
 const fmt = (d: string | null | undefined) => (d ? formatDate(d, locale.value, { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
@@ -173,6 +173,13 @@ const GRANT_TONE = { PENDING: 'bg-surface-2 text-muted', ACTIVE: 'bg-success/10 
     </section>
 
     <!-- C. external reviewers -->
+    <section v-if="!g.reviewOn.value" class="card card-pad flex items-start gap-3">
+      <UserRoundCheck class="mt-0.5 size-5 shrink-0 text-muted" />
+      <div>
+        <h2 class="font-display text-lg font-bold">{{ t('cbg.grants.title') }}</h2>
+        <p class="text-sm text-muted">{{ t('cbg.grants.off') }}</p>
+      </div>
+    </section>
     <section v-if="g.reviewOn.value" class="card card-pad space-y-4">
       <div class="flex items-start gap-3">
         <UserRoundCheck class="mt-0.5 size-5 shrink-0 text-brand-500" />

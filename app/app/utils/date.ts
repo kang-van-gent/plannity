@@ -90,7 +90,12 @@ export function intlLocale(locale: string): string {
 /** Formats a date-only value without timezone drift. */
 export function formatDate(iso: string | null | undefined, locale: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
   if (!iso) return ''
-  return new Intl.DateTimeFormat(intlLocale(locale), { ...opts, timeZone: 'UTC' }).format(toUTC(iso))
+  // Full timestamps (e.g. 2026-12-16T05:58:40Z) are shown as their Bangkok calendar date.
+  // Invalid input renders as '' instead of throwing (a RangeError here blanks the whole component).
+  const timestamp = iso.length > 10
+  const d = timestamp ? new Date(iso) : toUTC(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat(intlLocale(locale), { ...opts, timeZone: timestamp ? TZ : 'UTC' }).format(d)
 }
 
 /** Formats a timestamp in Bangkok local time. */

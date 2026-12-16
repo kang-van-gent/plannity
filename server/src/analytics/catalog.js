@@ -103,6 +103,7 @@ const EVENTS = Object.freeze({
   creator_invitation_declined: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
   // Campaign-led acquisition & ownership transfer (growth spec §11). No tokens, contacts or answers.
   campaign_public_viewed: { source: 'client', feature: 'campboard', props: { source_channel: oneOf('direct', 'facebook', 'line', 'instagram', 'tiktok', 'email', 'other'), utm_source: UTM, utm_medium: UTM, utm_campaign: UTM, state: oneOf('open', 'closed') } },
+  campaign_shared: { source: 'client', feature: 'campboard', props: { channel: oneOf('copy', 'native', 'line', 'facebook', 'x') } },
   campaign_apply_started: { source: 'client', feature: 'campboard', props: { signed_in: bool() } },
   quick_auth_completed: { source: 'client', feature: 'campboard', props: { auth_method: AUTH_METHOD, is_new_user: bool() } },
   agency_review_opened: { source: 'server', feature: 'campboard', meaningful: true, props: {} },

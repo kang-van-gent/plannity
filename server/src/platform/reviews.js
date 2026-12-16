@@ -368,6 +368,7 @@ function createReviews(strapi) {
 
       let caseStatus;
       let event = null;
+      let selfReview = false;
       if (action === 'REOPEN') {
         if (!TERMINAL.includes(c.status)) err(409, 'INVALID_TRANSITION', 'Only closed cases can be reopened');
         caseStatus = 'IN_REVIEW';
@@ -376,7 +377,9 @@ function createReviews(strapi) {
         if (!ad.actions.includes(action)) err(400, 'INVALID_INPUT', 'This action is not available for this case');
         const subject = await ad.load(strapi, c.subjectId);
         if (!subject) err(409, 'SOURCE_GONE', 'The item under review no longer exists');
-        if (ad.parties(subject).filter(Boolean).map(String).includes(String(who.user.id))) err(403, 'SELF_REVIEW', 'You cannot decide a case about yourself or your own brand. Ask another reviewer.');
+        // Super Admins may decide their own cases (recorded as selfReview in the audit); everyone else needs another reviewer.
+        selfReview = ad.parties(subject).filter(Boolean).map(String).includes(String(who.user.id));
+        if (selfReview && who.staff?.roleKey !== 'SUPER_ADMIN') err(403, 'SELF_REVIEW', 'You cannot decide a case about yourself or your own brand. Ask another reviewer.');
         if (input.sourceVersion && input.sourceVersion !== ver(subject)) err(409, 'STALE_SOURCE', 'The submission changed since you opened it. Reload and review the latest version.');
         if (action !== 'ESCALATE' && action !== 'CLOSE' && c.caseType !== 'CAMPAIGN_REPORT' && !ad.needsReview(subject)) err(409, 'STALE_SOURCE', 'This item is no longer waiting for review');
         if (action === 'ESCALATE') caseStatus = 'ESCALATED';
@@ -399,7 +402,7 @@ function createReviews(strapi) {
       }
       const decision = await docs(DECISION).create({ data: { case: c.id, caseKey: c.caseKey, action, actorUserId: String(who.user.id), reasonCode, publicReason, privateNote, sourceVersion: input.sourceVersion ?? null, idempotencyKey: idempotencyKey ?? null, occurredAt: now } });
       const result = { caseId: c.documentId, status: caseStatus, version: next.version, decisionId: decision.documentId };
-      await docs(AUDIT).create({ data: { actorUserId: String(who.user.id), staffRole: who.staff.roleKey, permission: PERMISSION_FOR[c.caseType], action: `case.${action.toLowerCase()}`, targetType: c.subjectType, targetId: c.subjectId, caseId: c.documentId, reasonCode, sanitizedDiff: { from: c.status, to: caseStatus }, result, requestId: requestId ?? null, idempotencyKey: idempotencyKey ?? null, occurredAt: now } });
+      await docs(AUDIT).create({ data: { actorUserId: String(who.user.id), staffRole: who.staff.roleKey, permission: PERMISSION_FOR[c.caseType], action: `case.${action.toLowerCase()}`, targetType: c.subjectType, targetId: c.subjectId, caseId: c.documentId, reasonCode, sanitizedDiff: { from: c.status, to: caseStatus, ...(selfReview ? { selfReview: true } : {}) }, result, requestId: requestId ?? null, idempotencyKey: idempotencyKey ?? null, occurredAt: now } });
       if (event?.type) {
         await outbox().append(createEvent({ type: event.type, aggregateType: c.subjectType, aggregateId: c.subjectId, actorUserId: who.user.id, brandId: event.brandId, correlationId: requestId || crypto.randomUUID(), data: event.data }));
       }

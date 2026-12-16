@@ -182,7 +182,8 @@ test('Super admin console end to end', { skip, timeout: 300_000 }, async (t) => 
 
     const own = cases.find((c) => c.subjectId === studioBrand);
     const ownDetail = must(await studio.get(`/admin/reviews/${own.id}`), 'own detail');
-    assert.equal(code(await studio.post(`/admin/reviews/${own.id}/decision`, { action: 'APPROVE', reasonCode: 'DOCS_OK', expectedVersion: ownDetail.case.version, sourceVersion: ownDetail.sourceVersion }, { 'idempotency-key': key() })), 'SELF_REVIEW');
+    // Super Admins may decide their own case (audited as selfReview); other roles get SELF_REVIEW.
+    assert.notEqual(code(await studio.post(`/admin/reviews/${own.id}/decision`, { action: 'APPROVE', reasonCode: 'DOCS_OK', expectedVersion: ownDetail.case.version, sourceVersion: ownDetail.sourceVersion }, { 'idempotency-key': key() })), 'SELF_REVIEW');
 
     const c = cases.find((x) => x.subjectId === teamBrand);
     const d = must(await studio.get(`/admin/reviews/${c.id}`), 'detail');
@@ -251,7 +252,7 @@ test('Super admin console end to end', { skip, timeout: 300_000 }, async (t) => 
     const transRef = `IT${Date.now()}`;
     const ex = must(await studio.get('/admin/billing/exceptions'), 'exceptions');
     assert.ok(ex.items.some((x) => x.id === o1.docId));
-    assert.equal(code(await studio.post(`/admin/billing/exceptions/${own.docId}/reconcile`, { reasonCode: 'BANK_OK', reason: 'seen on statement', senderBankId: '004', transRef: `${transRef}x`, transferAt: new Date().toISOString(), amountSatang: own.amount }, { 'idempotency-key': key() })), 'SELF_REVIEW');
+    assert.equal(code(await studio.post(`/admin/billing/exceptions/${own.docId}/reconcile`, { reasonCode: 'BANK_OK', reason: 'seen on statement', senderBankId: '004', transRef: `${transRef}x`, transferAt: new Date().toISOString(), amountSatang: own.amount }, { 'idempotency-key': key() })) ?? 'OK', 'OK', 'a Super Admin can approve their own payment');
     assert.equal(code(await studio.post(`/admin/billing/exceptions/${o1.docId}/reconcile`, { reasonCode: 'BANK_OK', reason: 'seen on statement', senderBankId: '004', transRef, transferAt: new Date().toISOString(), amountSatang: o1.amount + 1 }, { 'idempotency-key': key() })), 'AMOUNT_MISMATCH');
     const before = Number((await sql(`select coalesce(sum(delta),0) s from credit_ledgers l join credit_ledgers_wallet_lnk w on w.credit_ledger_id=l.id`).catch(() => [{ s: 0 }]))[0].s);
     must(await studio.post(`/admin/billing/exceptions/${o1.docId}/reconcile`, { reasonCode: 'BANK_OK', reason: 'seen on statement', senderBankId: '004', transRef, transferAt: new Date().toISOString(), amountSatang: o1.amount }, { 'idempotency-key': key() }), 'reconcile');

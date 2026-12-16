@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, BadgeCheck, Ban, CirclePause, CirclePlay, Copy, Download, ExternalLink, Eye, FileLock2, FileText, Hourglass, Lock, MessageCircle, Pencil, Rocket, Send, Star, Undo2, Users, X } from '@lucide/vue'
+import { ArrowRight, BadgeCheck, Ban, CirclePause, CirclePlay, Copy, Download, ExternalLink, Eye, FileLock2, FileText, Hourglass, Lock, MessageCircle, Pencil, Rocket, Send, Share2, Star, Undo2, Users, X } from '@lucide/vue'
 import type { Application, ApplicationStatus, Campaign, CreatorDocKind } from '~/types/campboard'
 
 // Hiring side of one campaign (spec §3, §5): brief, applicants, offers, assignments and budget.
@@ -33,6 +33,8 @@ const appStatuses = computed(() => [...new Set((apps.data.value ?? []).map((a) =
 function refresh() { q.refresh({ silent: true }); apps.refresh({ silent: true }); asg.refresh({ silent: true }); if (docsOn) docsQ.refresh({ silent: true }) }
 
 const publishOpen = ref(false)
+const shareOpen = ref(false)
+const justPublished = ref(false)
 const offerFor = ref<Application | null>(null)
 const busy = ref(false)
 async function run(fn: () => Promise<unknown>, done?: string) {
@@ -53,7 +55,8 @@ async function duplicate() {
 }
 const act = (a: Application, action: 'shortlist' | 'reject') => run(() => api.campboard.applicationAction(a.id, action, a.version), action === 'shortlist' ? t('cb.campaign.shortlisted') : t('cb.campaign.rejected'))
 const revoke = (a: Application) => run(() => api.campboard.offerAction(a.id, 'revoke'), t('cb.offer.revoked'))
-function onPublished(n: Campaign) { publishOpen.value = false; q.data.value = n; refresh() }
+function onPublished(n: Campaign) { publishOpen.value = false; q.data.value = n; refresh(); justPublished.value = true; shareOpen.value = true }
+function openShare() { justPublished.value = false; shareOpen.value = true }
 
 // ---- chat with an applicant + private document requests (server only; not in the mock contract) ----
 const chat = useChat()
@@ -100,6 +103,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
         </template>
         <button v-if="c.lifecycle === 'DRAFT' && c.caps.manage" type="button" class="btn-primary" @click="publishOpen = true"><Rocket class="size-4" />{{ t('cb.publish.action') }}<template v-if="CAMPBOARD_CONFIG.publishCredits"> · {{ CAMPBOARD_CONFIG.publishCredits }}</template></button>
         <NuxtLink v-if="c.caps.manage && c.lifecycle !== 'COMPLETED' && c.lifecycle !== 'CANCELLED'" :to="`/app/campaigns/new?id=${c.id}`" class="btn-secondary"><Pencil class="size-4" />{{ t('cb.campaign.edit') }}</NuxtLink>
+        <button v-if="c.caps.manage && ['RECRUITING', 'ACTIVE'].includes(c.lifecycle)" type="button" class="btn-primary" @click="openShare"><Share2 class="size-4" />{{ t('cbg.shareDialog.button') }}</button>
         <NuxtLink v-if="c.lifecycle !== 'DRAFT'" :to="`/app/campboard/${c.id}`" class="btn-secondary"><Eye class="size-4" />{{ t('cb.campaign.viewListing') }}</NuxtLink>
       </UiPageHeader>
 
@@ -271,6 +275,7 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
       </section>
 
       <CbPublishPanel :open="publishOpen" :campaign="c" @close="publishOpen = false" @published="onPublished" />
+      <CbgShareDialog v-if="shareOpen" :open="shareOpen" :campaign="c" :just-published="justPublished" @close="shareOpen = false" />
       <CbDocRequestPanel v-if="docsQ.data.value" :open="docPanel" :campaign-id="c.id" :target="docTarget" :count="askableCount" :days="docsQ.data.value.documentAccessDays" :kinds="docsQ.data.value.kinds" @close="docPanel = false" @sent="docsSent" />
       <CbOfferPanel :open="!!offerFor" :campaign="c" :application="offerFor" @close="offerFor = null" @sent="offerFor = null; refresh()" />
     </template>

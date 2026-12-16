@@ -44,6 +44,11 @@ const cbg: typeof th = {
       myApps: 'My applications', profile: 'Go to my creator profile', related: 'Other open campaigns',
     },
   },
+  shareDialog: {
+    title: 'Share campaign', publishedTitle: 'Published! Share it with creators', button: 'Share',
+    hint: 'Send this link to creators. Anyone with it can see the details and apply right away.', making: 'Preparing the link…', native: 'Share via another app…',
+    text: '{title}: see the details and apply on Plannity',
+  },
   share: {
     tab: 'Share & review',
     publicTitle: 'Public link', publicHint: 'Anyone with the link can read the details and apply right away (not listed in search engines). Turn it off and the link stops working.',
@@ -64,7 +69,7 @@ const cbg: typeof th = {
     revoke: 'Revoke permission', save: 'Save source', saved: 'Saved', confirmedOn: 'Confirmed {date}',
   },
   grants: {
-    title: 'External reviewers', hint: 'Send the hiring party a link to review this campaign’s applicants without an account. Each visit needs a code sent to the email you enter.',
+    title: 'Agency review link', off: 'Agency review links are turned off. An admin can turn them on in App settings → campboardExternalReviewEnabled.', hint: 'Send the hiring party a link to review this campaign’s applicants without an account. Each visit needs a code sent to the email you enter.',
     email: 'Reviewer email', name: 'Reviewer name (optional)', days: 'Link valid for (days)', scopes: 'What they can do',
     scope: { read: 'See applicants', note: 'Write internal notes', overlap: 'Mark overlap with their own channel', decide: 'Select / not select' },
     issue: 'Create reviewer link', issued: 'Link created', linkOnce: 'Copy this link now — it is shown only once, and only works for the email you entered.',
