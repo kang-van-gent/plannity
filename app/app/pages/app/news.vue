@@ -94,7 +94,7 @@ const PRIO: Record<string, string> = { important: 'bg-warning/15 text-warning', 
 </script>
 
 <template>
-  <div class="w-full max-w-3xl">
+  <div class="w-full">
     <UiPageHeader :title="t('news.title')" :subtitle="t('news.subtitle')">
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" class="btn-secondary" :disabled="!ann.unread.value" @click="markAll"><CheckCheck class="size-4" />{{ t('news.markAll') }}</button>

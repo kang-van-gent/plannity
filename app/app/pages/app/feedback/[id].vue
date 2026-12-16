@@ -30,7 +30,7 @@ async function send() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl">
+  <div class="w-full">
     <UiSkeletonList v-if="ticket.pending.value && !ticket.loaded.value" :rows="3" />
     <UiErrorState v-else-if="ticket.error.value" :error="ticket.error.value" @retry="ticket.refresh()" />
     <template v-else-if="ticket.data.value">

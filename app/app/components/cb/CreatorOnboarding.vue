@@ -104,7 +104,7 @@ async function finish(withChannel: boolean) {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-xl">
+  <div class="w-full">
     <!-- progress -->
     <div class="flex items-center gap-3">
       <button v-if="step === 2" type="button" class="btn-icon size-11 shrink-0 rounded-full border border-line" :aria-label="t('common.back')" @click="toStep(1)"><ArrowLeft class="size-5" /></button>
