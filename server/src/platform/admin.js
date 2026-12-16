@@ -215,7 +215,8 @@ function createAdmin(strapi) {
     const payments = require('../services/payments')({ strapi });
     const order = await docs(ORDER).findOne({ documentId: orderId, populate: { user: { fields: ['id'] } } });
     if (!order) err(404, 'NOT_FOUND', 'Order not found');
-    if (order.user?.id === who.user.id) err(403, 'SELF_REVIEW', 'You cannot approve your own payment. Ask another reviewer.');
+    const selfReview = order.user?.id === who.user.id;
+    if (selfReview && who.staff?.roleKey !== 'SUPER_ADMIN') err(403, 'SELF_REVIEW', 'You cannot approve your own payment. Ask another reviewer.');
     if (order.status !== 'awaiting_review') err(409, 'INVALID_TRANSITION', `This order is ${order.status}, not waiting for review`);
     if (input.expectedStatus && input.expectedStatus !== order.status) err(409, 'STALE', 'This order changed. Reload it.');
     const facts = order.verification?.claim ?? null;
@@ -233,7 +234,7 @@ function createAdmin(strapi) {
       if (fresh.status !== 'awaiting_review') err(409, 'STALE', 'This order changed. Reload it.');
       await docs(ORDER).update({ documentId: orderId, data: { status: 'paid', paidAt: nowISO(), verifiedBy: 'staff', reviewNote: null, verification: { ...(fresh.verification ?? {}), claim: { ...claim, qrDigest: claim.qrDigest ?? null }, staffReconciled: { by: String(who.user.id), at: nowISO(), reasonCode } } } });
       const res = { orderId, status: 'paid', claimKey: D.claimKey(claim) };
-      await audit(who, { permission: 'platform.billing.review', action: 'billing.reconcile', targetType: 'payment_order', targetId: orderId, reasonCode, reason, sanitizedDiff: { status: ['awaiting_review', 'paid'], amountSatang: Number(order.amountSatang) }, result: res, requestId: requestId ?? null, idempotencyKey: idempotencyKey ?? null });
+      await audit(who, { permission: 'platform.billing.review', action: 'billing.reconcile', targetType: 'payment_order', targetId: orderId, reasonCode, reason, sanitizedDiff: { status: ['awaiting_review', 'paid'], amountSatang: Number(order.amountSatang), ...(selfReview ? { selfReview: true } : {}) }, result: res, requestId: requestId ?? null, idempotencyKey: idempotencyKey ?? null });
       return res;
     });
     // Close the matching review case, if any.
