@@ -195,6 +195,9 @@ module.exports = ({ strapi }) => {
         publish: role === 'owner' && c.brand?.owner?.id === user.id,
       },
       version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt,
+      // Discovery spec §4.3: where the draft came from (the template itself never changes it later).
+      templateId: c.templateId ?? null, templateVersion: c.templateVersion ?? null, industryKey: c.industryKey ?? null, seasonalTag: c.seasonalTag ?? null,
+      claimsRequired: Boolean(c.claimsRequired), publicLink: Boolean(c.publicLink),
     };
   }
   /**
@@ -707,6 +710,27 @@ module.exports = ({ strapi }) => {
       if (!isListedRow(c) && !involved && !(await roleIn(user, c.brand.documentId))) notFound('This campaign is not open');
       return marketView(c, user, profile, { withBrand: true });
     },
+    /**
+     * Public read (discovery spec §5): only a campaign the brand marked "anyone with the link",
+     * while it is open. Everything else is the same 404 (private, invite-only, closed, draft).
+     * The brief subset a signed-in creator sees on the board; no applicant, money or team data.
+     */
+    async publicListing(id) {
+      await sweep();
+      const c = await loadCampaign(String(id));
+      if (!c?.brand || !c.publicLink || !isListedRow(c)) notFound('This campaign is not open');
+      const br = briefOf(c);
+      const cap = await capacity(c.documentId);
+      return {
+        id: c.documentId, brandName: brandInfo(c.brand).name, brandColor: brandInfo(c.brand).color, brandLogoUrl: brandInfo(c.brand).logoUrl, brandVerified: true,
+        title: br.title, type: br.type, objective: br.objective, category: br.category, description: br.description, platforms: R.platformsOfBrief(br),
+        deliverables: br.deliverables, eligibility: br.eligibility, cashPerCreatorSatang: br.cashPerCreatorSatang, giftValueSatang: br.giftValueSatang,
+        giftDescription: br.giftDescription, shippingRequired: br.shippingRequired, paymentTermDays: br.paymentTermDays, rights: br.rights, disclosure: br.disclosure,
+        permittedClaims: br.permittedClaims, withholdingNote: br.withholdingNote, dates: br.dates, slotLimit: c.slotLimit, selectionCriteria: br.selectionCriteria ?? [], checklist: br.checklist ?? [],
+        slotsOpen: Math.max(0, c.slotLimit - cap.reserved - cap.committed), briefRevision: c.briefRevision, publishedAt: c.listedAt ?? c.createdAt,
+        brand: await brandPublic(c.brand.documentId),
+      };
+    },
     async eligibility(user, id) {
       await sweep();
       const c = await loadCampaign(id);
@@ -727,6 +751,26 @@ module.exports = ({ strapi }) => {
       await sweep();
       return campaignView(await campaignAccess(user, id, 'campaign.read'), user);
     },
+    /**
+     * Template / industry / season / public-link fields of a draft (discovery spec §4.3, §5).
+     * Verified server-side: the template must exist at that version, taxonomy slugs must be real,
+     * and a template draft must confirm its example values (they never become terms silently).
+     */
+    async draftMeta(input = {}, { creating }) {
+      const D = () => require('../../campboard-discovery/service').createDiscovery(strapi);
+      const out = {};
+      if (input.publicLink !== undefined) out.publicLink = input.publicLink === true;
+      if (input.industryKey !== undefined) out.industryKey = input.industryKey ? ((await D().term('INDUSTRY', String(input.industryKey))) ? String(input.industryKey) : invalid({ industryKey: 'invalid' })) : null;
+      if (input.seasonalTag !== undefined) out.seasonalTag = input.seasonalTag ? ((await D().term('SEASON', String(input.seasonalTag))) ? String(input.seasonalTag) : invalid({ seasonalTag: 'invalid' })) : null;
+      if (creating && input.templateId) {
+        const t = await D().templateAt(String(input.templateId), Number(input.templateVersion));
+        if (!t) invalid({ templateId: 'stale' }, 'This template changed. Pick it again.');
+        if (input.examplesConfirmed !== true) invalid({ examples: 'confirm' }, 'Confirm the example values from the template first');
+        Object.assign(out, { templateId: t.documentId, templateVersion: t.version, claimsRequired: Boolean(t.defaults?.claimsRequired) });
+      }
+      if (out.industryKey) out.claimsRequired = Boolean(out.claimsRequired || (await D().term('INDUSTRY', out.industryKey))?.meta?.claimsRequired);
+      return out;
+    },
     async createDraft(user, input = {}) {
       const brandId = String(input.brandId ?? '');
       if (!(await roleIn(user, brandId))) notFound('Brand not found');
@@ -743,9 +787,10 @@ module.exports = ({ strapi }) => {
         srcTitle = src.title;
       }
       const brief = { ...draft.brief, createdAt: nowISO() };
+      const meta = await api.draftMeta(input, { creating: true });
       const c = await docs(CAMPAIGN).create({ data: {
         title: brief.title, brand: brandId, author: user.id, sourceContent: input.sourceContentId || null, sourceContentTitle: srcTitle, lifecycle: 'DRAFT', recruitmentState: 'CLOSED',
-        slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, briefRevision: 1, briefHistory: [], closesOn: brief.dates.applicationClosesAt, version: 1,
+        slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, briefRevision: 1, briefHistory: [], closesOn: brief.dates.applicationClosesAt, version: 1, ...meta,
       } });
       return campaignView(await loadCampaign(c.documentId), user);
     },
@@ -765,7 +810,9 @@ module.exports = ({ strapi }) => {
         const brief = { ...draft.brief, createdAt: nowISO() };
         // Live campaigns get a new revision (the old one moves to briefHistory, never edited).
         // Open applications keep the revision they applied to; accepted terms never change.
-        const data = { title: brief.title, slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, closesOn: brief.dates.applicationClosesAt, version: c.version + 1 };
+        const data = { title: brief.title, slotLimit: draft.slotLimit, budgetSatang: draft.budgetSatang, brief, closesOn: brief.dates.applicationClosesAt, version: c.version + 1, ...(await api.draftMeta(input, { creating: false })) };
+        // A technical / chemical product keeps needing brand-approved claims once it is live.
+        if (live && (data.claimsRequired ?? c.claimsRequired) && !brief.permittedClaims) invalid({ permittedClaims: 'required_technical' }, 'Add the claims your brand has approved');
         if (live) Object.assign(data, { briefRevision: c.briefRevision + 1, briefHistory: [...arr(c.briefHistory), { revisionNumber: c.briefRevision, brief: c.brief }] });
         await docs(CAMPAIGN).update({ documentId: id, data });
         return campaignView(await loadCampaign(id), user);
@@ -794,6 +841,8 @@ module.exports = ({ strapi }) => {
         // The client acknowledges the fee it saw; if the price changed, never charge silently.
         if (Number(input.acknowledgedFeeCredits) !== R.CONFIG.publishCredits) err(409, 'CONFLICT', `The publish fee is now ${R.CONFIG.publishCredits} credits`, { fee: String(R.CONFIG.publishCredits) });
         const e = R.validateCampaignDraft({ slotLimit: c.slotLimit, budgetSatang: c.budgetSatang, brief: R.sanitizeBrief(c.brief) }, today());
+        // Technical / chemical products: only brand-approved claims (discovery spec §4.2).
+        if (c.claimsRequired && !R.str(c.brief?.permittedClaims, 600)) e.permittedClaims = 'required_technical';
         if (Object.keys(e).length) invalid(e);
         const since = new Date(Date.now() - 24 * 3600_000).toISOString();
         if ((await strapi.documents(LEDGER).count({ filters: { refType: 'campaign', type: 'consume', wallet: { user: { id: ownerId } }, createdAt: { $gte: since } } })) >= R.CONFIG.publishesPerDay) err(429, 'RATE_LIMITED', 'Daily publishing limit reached. Try again tomorrow.');
@@ -863,7 +912,7 @@ module.exports = ({ strapi }) => {
       const close = R.addDays(today(), 7);
       b.title = `${b.title} (2)`.slice(0, 120);
       b.dates = { applicationClosesAt: close, draftDueDate: b.dates.draftDueDate ? R.addDays(close, 5) : null, publishDueDate: R.addDays(close, 12) };
-      return api.createDraft(user, { brandId: src.brand.documentId, sourceContentId: src.sourceContent?.documentId ?? null, slotLimit: src.slotLimit, budgetSatang: src.budgetSatang, brief: b });
+      return api.createDraft(user, { brandId: src.brand.documentId, sourceContentId: src.sourceContent?.documentId ?? null, slotLimit: src.slotLimit, budgetSatang: src.budgetSatang, brief: b, industryKey: src.industryKey ?? null, seasonalTag: src.seasonalTag ?? null });
     },
 
     // ---------------------------------------------------------- applications & offers

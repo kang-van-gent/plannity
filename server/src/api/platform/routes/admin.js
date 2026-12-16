@@ -51,6 +51,18 @@ module.exports = {
 
     // Income dashboard (real payment orders)
     r('GET', '/income', 'incomeSummary'),
+    // CampBoard templates, creator taxonomy, directory moderation (plannity-campboard-discovery-spec.md §10)
+    r('GET', '/campboard/templates', 'cbTemplates'),
+    r('POST', '/campboard/templates', 'cbCreateTemplate'),
+    r('PATCH', '/campboard/templates/:id', 'cbUpdateTemplate'),
+    r('POST', '/campboard/templates/:id/status', 'cbTemplateStatus'),
+    r('GET', '/campboard/taxonomy', 'cbTerms'),
+    r('POST', '/campboard/taxonomy', 'cbCreateTerm'),
+    r('PATCH', '/campboard/taxonomy/:id', 'cbUpdateTerm'),
+    r('GET', '/campboard/creators', 'cbCreators'),
+    r('POST', '/campboard/creators/:id/moderation', 'cbModerateCreator'),
+    r('POST', '/campboard/socials/:id/metrics-review', 'cbReviewMetrics'),
+    r('GET', '/campboard/adoption', 'cbAdoption'),
     r('POST', '/income/exports', 'incomeExport'),
     // Product analytics (spec §7: /api/super-admin/analytics/* → /api/admin/insights/* here; 'insights'/'activity' because ad blockers drop URLs with /analytics/ and /events)
     r('GET', '/insights/overview', 'analyticsOverview'),

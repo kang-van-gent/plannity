@@ -5,7 +5,7 @@ import insights from './insights.en'
 const adm: typeof admTh = {
   ...insights,
   nav: {
-    overview: 'Overview', analytics: 'Product analytics', announcements: 'Announcements', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', feedback: 'Feedback',
+    overview: 'Overview', analytics: 'Product analytics', announcements: 'Announcements', reviews: 'Review queue', users: 'Users', brands: 'Brands', campboard: 'CampBoard', 'campboard-setup': 'Campaign setup', feedback: 'Feedback',
     billing: 'Billing', income: 'Income', pricing: 'Pricing', rewards: 'Rewards', notifications: 'Notifications', 'chat-reports': 'Chat reports', files: 'Files & documents', tiktok: 'TikTok access', audit: 'Audit log', staff: 'Staff', design: 'Design system',
   },
   shell: {

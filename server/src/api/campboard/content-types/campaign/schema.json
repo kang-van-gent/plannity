@@ -106,6 +106,28 @@
     },
     "moderationReasonCode": {
       "type": "string"
+    },
+    "templateId": {
+      "type": "string"
+    },
+    "templateVersion": {
+      "type": "integer"
+    },
+    "industryKey": {
+      "type": "string"
+    },
+    "seasonalTag": {
+      "type": "string"
+    },
+    "claimsRequired": {
+      "type": "boolean",
+      "default": false,
+      "description": "Technical/chemical product: brand-approved claims are required before publishing"
+    },
+    "publicLink": {
+      "type": "boolean",
+      "default": false,
+      "description": "Anyone with the link can read the brief before signing in (only while it is open)"
     }
   }
 }

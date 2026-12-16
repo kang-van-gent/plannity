@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, BadgeCheck, Clock, Flag, Hourglass, MessageCircle, Send, Settings2, Undo2, Users } from '@lucide/vue'
 import type { Application } from '~/types/campboard'
+import type { Invitation } from '~/types/discovery'
 import { isApiError } from '~/services/api/contract'
 
 // Listing detail: marketplace-safe brief, my eligibility, apply, and my application/offer.
@@ -80,6 +81,24 @@ async function messageBrand() {
     if (isApiError(e) && e.code === 'VERIFICATION_REQUIRED') { notify.info(t('cb.listing.chatNeedsProfile')); await navigateTo('/app/creator/profile') } else notify.fromError(e)
   } finally { opening.value = false }
 }
+// A brand's invitation to apply (discovery spec §9): ?invite=… from the notice, or any pending one
+// for this campaign. Applying while it is pending answers it (same application, same rules).
+const discovery = useDiscovery()
+const invitations = ref<Invitation[]>([])
+async function loadInvitations() {
+  if (!discovery.invitationsOn.value) return
+  try { invitations.value = await discovery.myInvitations() } catch { /* the listing works without it */ }
+}
+onMounted(loadInvitations)
+const invitation = computed(() => {
+  const want = typeof route.query.invite === 'string' ? route.query.invite : null
+  const mineHere = invitations.value.filter((i) => i.campaignId === id.value)
+  return (want ? mineHere.find((i) => i.id === want) : null) ?? mineHere.find((i) => i.status === 'PENDING') ?? null
+})
+const pendingInvite = computed(() => (invitation.value?.status === 'PENDING' && !mine.value ? invitation.value : null))
+function invitationChanged(next: Invitation) {
+  invitations.value = invitations.value.map((i) => (i.id === next.id ? next : i))
+}
 const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.value.brand.memberSince.slice(0, 10), locale.value, { month: 'short', year: 'numeric' }) : null))
 </script>
 
@@ -112,6 +131,9 @@ const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.va
           </div>
         </dl>
       </header>
+
+      <CbInvitationBanner v-if="pendingInvite && !c.isOwnBrand" :invitation="pendingInvite" :can-apply="!!el.data.value?.eligible" @apply="applyOpen = true" @changed="invitationChanged" />
+      <p v-else-if="invitation && invitation.status !== 'PENDING' && !mine && typeof route.query.invite === 'string'" v-anim class="mb-5 rounded-2xl bg-surface-2 px-4 py-3 text-sm text-muted">{{ t(`cbd.invitations.statusNote.${invitation.status}`) }}</p>
 
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         <section v-anim class="card card-pad">
@@ -217,7 +239,7 @@ const brandSince = computed(() => (c.value?.brand?.memberSince ? formatDate(c.va
       </CbStickyActions>
 
       <AppFeedbackPanel :open="reportOpen" :campaign-id="c.id" initial-type="CAMPAIGN_ISSUE" @close="reportOpen = false" />
-      <CbApplyPanel v-if="el.data.value" :open="applyOpen" :campaign="c" :eligibility="el.data.value" :profile="profile.data.value ?? null" @close="applyOpen = false" @applied="applyOpen = false; refreshAll()" />
+      <CbApplyPanel v-if="el.data.value" :open="applyOpen" :campaign="c" :eligibility="el.data.value" :profile="profile.data.value ?? null" :invitation-id="pendingInvite?.id ?? null" @close="applyOpen = false" @applied="applyOpen = false; refreshAll(); loadInvitations()" />
     </template>
   </div>
 </template>

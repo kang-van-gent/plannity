@@ -17,7 +17,10 @@ const c = computed(() => q.data.value)
 useSeoMeta({ title: () => c.value?.brief.title ?? t('cb.campaigns.title') })
 const campaignAsg = computed(() => (asg.data.value ?? []).filter((a) => a.campaignId === id.value))
 
-type Tab = 'overview' | 'applicants' | 'assignments' | 'brief'
+type Tab = 'overview' | 'applicants' | 'assignments' | 'invitations' | 'brief'
+// Invitations tab: Discover Creators (server only, its own switch); hidden while it is off.
+const discovery = useDiscovery()
+const tabs = computed<Tab[]>(() => ['overview', 'applicants', 'assignments', ...(discovery.invitationsOn.value ? ['invitations' as const] : []), 'brief'])
 const tab = ref<Tab>((route.query.tab as Tab) || 'overview')
 watch(() => c.value?.lifecycle, (l) => { if (l === 'DRAFT' && tab.value === 'applicants') tab.value = 'overview' })
 const appFilter = ref<'all' | ApplicationStatus>('all')
@@ -107,8 +110,8 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
       </div>
 
       <nav v-anim class="segmented mb-5 w-full max-w-full overflow-x-auto sm:w-auto" role="tablist">
-        <button v-for="x in (['overview', 'applicants', 'assignments', 'brief'] as const)" :key="x" type="button" role="tab" :aria-selected="tab === x" :aria-pressed="tab === x" @click="tab = x">
-          {{ t(`cb.campaign.tabs.${x}`) }}
+        <button v-for="x in tabs" :key="x" type="button" role="tab" :aria-selected="tab === x" :aria-pressed="tab === x" @click="tab = x">
+          {{ x === 'invitations' ? t('cbd.invitations.tab') : t(`cb.campaign.tabs.${x}`) }}
           <span v-if="x === 'applicants' && c.counts.applied" class="ml-1 rounded-full bg-pink/15 px-1.5 text-[0.6875rem] text-pink">{{ c.counts.applied }}</span>
           <span v-if="x === 'assignments' && campaignAsg.length" class="ml-1 rounded-full bg-surface-2 px-1.5 text-[0.6875rem]">{{ campaignAsg.length }}</span>
         </button>
@@ -251,6 +254,9 @@ const fill = computed(() => (c.value?.slotLimit ? ratio(c.value.slots.committed,
           </li>
         </ul>
       </div>
+
+      <!-- ===== invitations (discovery) ===== -->
+      <CbCampaignInvitations v-else-if="tab === 'invitations'" :campaign="c" />
 
       <!-- ===== brief ===== -->
       <section v-else v-anim class="card card-pad">

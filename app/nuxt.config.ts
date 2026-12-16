@@ -149,6 +149,8 @@ export default defineNuxtConfig({
     '/admin': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' } },
     '/admin/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } },
     // Mobile payment hand-off: the token in the URL is a credential — never cached, indexed or sent as a referrer.
+    // Public campaign links (discovery spec §6): shareable by the brand, still never indexed.
+    '/c/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
     '/pay/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
   },
 

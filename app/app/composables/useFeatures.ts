@@ -6,12 +6,13 @@
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
 export interface CampboardFees { publish: number; apply: number; maxSlots: number }
-export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean }
+export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean; campboardTemplates?: boolean; creatorDiscovery?: boolean; campboardInvitations?: boolean }
 
-export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' }[] = [
+export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' | 'creatorDiscovery' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
   { prefix: '/app/jobs', flag: 'aiGenerate' },
   { prefix: '/app/promote', flag: 'promote' },
+  { prefix: '/app/creators', flag: 'creatorDiscovery' },
   { prefix: '/app/campboard', flag: 'campboard' },
   { prefix: '/app/campaigns', flag: 'campboard' },
   { prefix: '/app/assignments', flag: 'campboard' },
@@ -49,6 +50,11 @@ export function useFeatures() {
     // Product analytics (first-party telemetry) and the ข่าวสาร board: App settings → analyticsEnabled / announcementsEnabled.
     analytics: remote?.analytics === true,
     announcements: remote?.announcements === true,
+    // CampBoard activation & discovery (plannity-campboard-discovery-spec.md): App settings →
+    // campboardTemplatesEnabled / creatorDiscoveryEnabled / campboardInvitationsEnabled. Server-only.
+    campboardTemplates: remote?.campboardTemplates === true,
+    creatorDiscovery: remote?.creatorDiscovery === true,
+    campboardInvitations: remote?.campboardInvitations === true,
   }
 }
 

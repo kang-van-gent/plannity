@@ -5,7 +5,7 @@
     "singularName": "creator-profile",
     "pluralName": "creator-profiles",
     "displayName": "Creator Profile",
-    "description": "STAFF: verify identity here \u2014 set identityStatus to VERIFIED (dates are filled in). Brands never see legal name, contact details or ID data."
+    "description": "STAFF: verify identity here — set identityStatus to VERIFIED (dates are filled in). Brands never see legal name, contact details or ID data."
   },
   "options": {
     "draftAndPublish": false
@@ -130,6 +130,46 @@
       "unique": true,
       "required": true,
       "private": true
+    },
+    "creatorTypes": {
+      "type": "json",
+      "description": "Creator types the person picked (taxonomy slugs)"
+    },
+    "primaryType": {
+      "type": "string"
+    },
+    "directoryVisibility": {
+      "type": "enumeration",
+      "enum": [
+        "PRIVATE",
+        "DISCOVERABLE"
+      ],
+      "default": "PRIVATE",
+      "required": true,
+      "description": "Listed in Discover Creators? Separate opt-in, default PRIVATE (applying never lists anyone)."
+    },
+    "directoryConsentVersion": {
+      "type": "string"
+    },
+    "directoryConsentedAt": {
+      "type": "datetime"
+    },
+    "directoryHidden": {
+      "type": "boolean",
+      "default": false,
+      "description": "STAFF moderation: hide from Discover Creators (the creator keeps their opt-in)."
+    },
+    "directoryHiddenReason": {
+      "type": "string"
+    },
+    "completeness": {
+      "type": "integer",
+      "default": 0,
+      "description": "0–100, for deterministic sorting only (not a quality score)"
+    },
+    "invitationBlocks": {
+      "type": "json",
+      "description": "Brands this creator declined and blocked from inviting again (brand documentIds)."
     }
   }
 }

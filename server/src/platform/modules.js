@@ -25,6 +25,7 @@ function registerAdminModule({ key, label, path, permission, capability = 'admin
   ['pricing', 'Pricing', '/admin/pricing', 'platform.pricing.manage', 'admin', 65],
   ['files', 'Files', '/admin/files', 'platform.files.manage', 'admin', 67],
   ['tiktok', 'TikTok access', '/admin/tiktok', 'platform.integrations.manage', 'admin', 68],
+  ['campboard-setup', 'Campaign setup', '/admin/campboard-setup', ['platform.campboard.catalog', 'platform.campaign.moderate'], 'admin', 45],
   ['analytics', 'Product analytics', '/admin/analytics', 'platform.analytics.read', 'analytics', 5],
   ['announcements', 'Announcements', '/admin/announcements', 'platform.announcements.read', 'announcements', 69],
   // Slots filled by other branches; until they register, they show as unavailable.

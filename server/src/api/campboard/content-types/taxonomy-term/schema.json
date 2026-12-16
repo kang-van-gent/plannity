@@ -1,0 +1,69 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cb_taxonomy_terms",
+  "info": {
+    "singularName": "taxonomy-term",
+    "pluralName": "taxonomy-terms",
+    "displayName": "CampBoard · Taxonomy term",
+    "description": "Creator types, creator niches, brand industries and seasonal events (spec §6). Stable slug ids; Thai/English labels and aliases. Edit in the staff console (Campaign setup → Taxonomy)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "termKey": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "description": "KIND:slug"
+    },
+    "kind": {
+      "type": "enumeration",
+      "enum": [
+        "CREATOR_TYPE",
+        "NICHE",
+        "INDUSTRY",
+        "SEASON"
+      ],
+      "required": true
+    },
+    "slug": {
+      "type": "string",
+      "required": true
+    },
+    "parentSlug": {
+      "type": "string"
+    },
+    "labelTh": {
+      "type": "string",
+      "required": true
+    },
+    "labelEn": {
+      "type": "string",
+      "required": true
+    },
+    "aliases": {
+      "type": "json"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    },
+    "sortOrder": {
+      "type": "integer",
+      "default": 100
+    },
+    "meta": {
+      "type": "json"
+    },
+    "origin": {
+      "type": "enumeration",
+      "enum": [
+        "SEED",
+        "STAFF"
+      ],
+      "default": "STAFF"
+    }
+  }
+}

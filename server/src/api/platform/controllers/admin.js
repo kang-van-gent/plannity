@@ -21,9 +21,10 @@ const admin = () => createAdmin(strapi);
 const pricing = () => require('../../../platform/pricing').createPricingAdmin(strapi);
 const files = () => require('../../../platform/files').createFilesAdmin(strapi);
 const tiktokAccess = () => require('../../../services/social/tiktok-access').createTiktokAccess(strapi);
-const KNOWN = [ReviewError, FeedbackError, AdminError, require('../../../services/social/tiktok-access').AccessError];
+const KNOWN = [require('../../../services/campboard').CampboardError, ReviewError, FeedbackError, AdminError, require('../../../services/social/tiktok-access').AccessError];
 const insights = () => require('../../../analytics/queries').createQueries(strapi);
 const notices = () => require('../../../announcements/service').createAnnouncements(strapi);
+const discovery = () => require('../../../campboard-discovery/service').createDiscovery(strapi);
 const income = () => require('../../../income').createIncome(strapi);
 const { flag } = require('../../../platform/capabilities');
 
@@ -302,6 +303,23 @@ module.exports = {
   }),
 
   // ---------------------------------------------------------------- income (real payment orders)
+  // ---------------------------------------------------------------- CampBoard setup (discovery spec §10)
+  // Usable while the feature flags are off, so staff can prepare templates and labels first. Every write is audited.
+  cbTemplates: staff('platform.campboard.catalog', () => discovery().admin.templates(), { stepUp: false }),
+  cbCreateTemplate: command('platform.campboard.catalog', 'campaign_template.create', (ctx, who, meta) => discovery().admin.createTemplate(who, body(ctx), meta), { stepUp: false }),
+  cbUpdateTemplate: command('platform.campboard.catalog', 'campaign_template.', (ctx, who, meta) => discovery().admin.updateTemplate(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  cbTemplateStatus: command('platform.campboard.catalog', 'campaign_template.', (ctx, who, meta) => discovery().admin.setTemplateStatus(who, ctx.params.id, String(body(ctx).status ?? ''), body(ctx), meta), { stepUp: false }),
+  cbTerms: staff('platform.campboard.catalog', () => discovery().admin.terms(), { stepUp: false }),
+  cbCreateTerm: command('platform.campboard.catalog', 'taxonomy.create', (ctx, who, meta) => discovery().admin.createTerm(who, body(ctx), meta), { stepUp: false }),
+  cbUpdateTerm: command('platform.campboard.catalog', 'taxonomy.', (ctx, who, meta) => discovery().admin.updateTerm(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  cbCreators: staff('platform.campaign.moderate', (ctx) => discovery().admin.creators(ctx.query ?? {}), { stepUp: false }),
+  cbModerateCreator: command('platform.campaign.moderate', 'creator_directory.', (ctx, who, meta) => discovery().admin.moderateCreator(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  cbReviewMetrics: command('platform.campaign.moderate', 'creator_metrics.', (ctx, who, meta) => discovery().admin.reviewMetrics(who, ctx.params.id, body(ctx), meta), { stepUp: false }),
+  cbAdoption: staff(null, (ctx, who) => {
+    if (!perms.staffCan(who.staff, 'platform.campboard.catalog') && !perms.staffCan(who.staff, 'platform.campaign.moderate')) { G.fail(ctx, 403, 'FORBIDDEN', 'Not allowed'); return null; }
+    return discovery().admin.adoption();
+  }, { stepUp: false }),
+
   incomeSummary: staff('platform.income.read', (ctx, who) => {
     if (limited(`q:${who.user.id}`, 120, 60_000)) { G.fail(ctx, 429, 'RATE_LIMITED', 'Too many requests. Wait a minute.'); return null; }
     return income().summary(ctx.query ?? {});

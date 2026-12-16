@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, Briefcase, Newspaper, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, Wallet, Wand } from '@lucide/vue'
+import { Bell, Briefcase, Newspaper, CalendarDays, ClipboardList, Coins, Gem, Gift, Images, LayoutDashboard, Library, Lock, Megaphone, MessagesSquare, Settings, Store, Tickets, UserRound, UserRoundSearch, Wallet, Wand } from '@lucide/vue'
 
 defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -32,6 +32,8 @@ const items = computed(() => ([
   ...(features.campboard ? [
     { to: '/app/campboard', label: t('cb.nav.board'), icon: Tickets, section: 'campboard' },
     { to: '/app/campaigns', label: t('cb.nav.campaigns'), icon: Briefcase, also: '/app/assignments', section: 'campboard' },
+    // Discover Creators (discovery spec §8): hiring side only, its own switch, server only.
+    ...(features.creatorDiscovery && !useIsMock() && cb.view.value !== 'creator' ? [{ to: '/app/creators', label: t('cbd.nav.discover'), icon: UserRoundSearch, section: 'campboard' }] : []),
     ...(cb.isCreator.value ? [
       { to: '/app/creator/earnings', label: t('cb.nav.earnings'), icon: Wallet, also: '/app/creator/external-jobs', section: 'campboard' },
       { to: '/app/creator/profile', label: t('cb.nav.profile'), icon: UserRound, section: 'campboard' },
