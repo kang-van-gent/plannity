@@ -24,7 +24,7 @@ const SORTS = ['relevance', 'followers', 'engagement', 'newest'] as const
 const ER_STEPS = ['1', '2', '3', '5', '8'] as const
 const RATE_STEPS = [100_000, 300_000, 500_000, 1_000_000, 3_000_000] as const
 
-const tab = ref<'all' | 'saved'>(qs('tab') === 'saved' ? 'saved' : 'all')
+const tab = ref<'all' | 'saved' | 'youtube'>(qs('tab') === 'saved' ? 'saved' : qs('tab') === 'youtube' && d.youtubeOn.value ? 'youtube' : 'all')
 const search = ref(qs('q'))
 const debounced = ref(search.value)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -64,7 +64,9 @@ const filters = computed<DirectoryQuery>(() => ({
 const filterKey = computed(() => JSON.stringify(filters.value))
 watch([filterKey, tab], () => {
   const query: Record<string, string> = {}
-  if (tab.value === 'saved') query.tab = 'saved'
+  if (tab.value !== 'all') query.tab = tab.value
+  // The YouTube tab keeps its own submitted search in `yq`.
+  if (tab.value === 'youtube' && typeof route.query.yq === 'string') query.yq = route.query.yq
   if (debounced.value) query.q = debounced.value
   if (platform.value) query.platform = platform.value
   if (type.value) query.type = type.value
@@ -187,9 +189,10 @@ const profileLink = (id: string) => `/app/creators/${id}`
     <UiEmptyState v-if="!d.discoveryOn.value" :icon="UserRoundSearch" :title="t('cbd.directory.off')" :message="t('cbd.directory.offBody')" />
     <UiEmptyState v-else-if="brands.loaded.value && !hiring.length" :icon="Users" :title="t('cbd.directory.hiringOnly')" :message="t('cbd.directory.hiringOnlyBody')" />
     <template v-else>
-      <div v-if="canSave" v-anim class="mb-4 flex gap-2" role="tablist">
+      <div v-if="canSave || d.youtubeOn.value" v-anim class="mb-4 flex flex-wrap gap-2" role="tablist">
         <button type="button" role="tab" class="chip-toggle min-h-10 px-4" :aria-selected="tab === 'all'" :aria-pressed="tab === 'all'" @click="tab = 'all'">{{ t('cbd.directory.tabAll') }}</button>
-        <button type="button" role="tab" class="chip-toggle min-h-10 px-4" :aria-selected="tab === 'saved'" :aria-pressed="tab === 'saved'" @click="tab = 'saved'"><Bookmark class="size-4" />{{ t('cbd.directory.tabSaved') }}</button>
+        <button v-if="d.youtubeOn.value" type="button" role="tab" class="chip-toggle min-h-10 px-4" :aria-selected="tab === 'youtube'" :aria-pressed="tab === 'youtube'" @click="tab = 'youtube'"><UiPlatformBadge platform="youtube" size="xs" />{{ t('cbd.youtube.tab') }}</button>
+        <button v-if="canSave" type="button" role="tab" class="chip-toggle min-h-10 px-4" :aria-selected="tab === 'saved'" :aria-pressed="tab === 'saved'" @click="tab = 'saved'"><Bookmark class="size-4" />{{ t('cbd.directory.tabSaved') }}</button>
       </div>
 
       <template v-if="tab === 'all'">
@@ -220,7 +223,9 @@ const profileLink = (id: string) => `/app/creators/${id}`
         <UiEmptyState v-else-if="!items.length && activeKeys.length" :icon="SearchX" :title="t('cbd.directory.empty')" :message="t('cbd.directory.emptyBody')">
           <button type="button" class="btn-secondary" @click="clearAll">{{ t('cb.board.clear') }}</button>
         </UiEmptyState>
-        <UiEmptyState v-else-if="!items.length" :icon="UserRoundSearch" :title="t('cbd.directory.none')" :message="t('cbd.directory.noneBody')" />
+        <UiEmptyState v-else-if="!items.length" :icon="UserRoundSearch" :title="t('cbd.directory.none')" :message="t('cbd.directory.noneBody')">
+          <button v-if="d.youtubeOn.value" type="button" class="btn-secondary" @click="tab = 'youtube'">{{ t('cbd.youtube.tryCta') }}</button>
+        </UiEmptyState>
         <template v-else>
           <p v-anim class="mb-2 text-xs text-muted">{{ t('cbd.directory.results', { n: total }) }}</p>
           <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -229,6 +234,8 @@ const profileLink = (id: string) => `/app/creators/${id}`
           <div v-if="page < pageCount" class="mt-4 flex justify-center"><button type="button" class="btn-secondary" @click="page++">{{ t('common.showMore') }}</button></div>
         </template>
       </template>
+
+      <CbYouTubeLookup v-else-if="tab === 'youtube'" />
 
       <template v-else>
         <div v-if="savedLoading" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"><div v-for="i in 3" :key="i" class="skeleton h-72" /></div>
@@ -243,7 +250,7 @@ const profileLink = (id: string) => `/app/creators/${id}`
           </li>
         </ul>
       </template>
-      <p v-anim class="mt-6 flex items-start gap-2 text-xs text-muted"><Info class="mt-0.5 size-3.5 shrink-0" />{{ t('cbd.directory.disclaimer') }}</p>
+      <p v-if="tab !== 'youtube'" v-anim class="mt-6 flex items-start gap-2 text-xs text-muted"><Info class="mt-0.5 size-3.5 shrink-0" />{{ t('cbd.directory.disclaimer') }}</p>
     </template>
   </div>
 </template>

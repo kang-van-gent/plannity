@@ -4,6 +4,7 @@ const { fail } = require('../../../utils/brand-access');
 const createService = require('../../../services/campboard');
 const { createDiscovery } = require('../../../campboard-discovery/service');
 const { flag } = require('../../../platform/capabilities');
+const { sharedLookup } = require('../../../creator-sources/youtube-lookup');
 
 // CampBoard activation & creator discovery (plannity-campboard-discovery-spec.md §11). Thin HTTP
 // layer: CampBoard must be on, then each module checks its own flag; the service re-checks
@@ -29,7 +30,8 @@ const h = (fn) => (ctx) => run(ctx, (u) => fn(u, ctx));
 module.exports = {
   // Public: on/off per module (the app shows or hides entry points) — no data.
   status: (ctx) => {
-    ctx.body = { data: { templates: enabled() && flag('campboard_templates_enabled'), discovery: enabled() && flag('creator_discovery_enabled'), invitations: enabled() && flag('creator_discovery_enabled') && flag('campboard_invitations_enabled') } };
+    const discovery = enabled() && flag('creator_discovery_enabled');
+    ctx.body = { data: { templates: enabled() && flag('campboard_templates_enabled'), discovery, invitations: discovery && flag('campboard_invitations_enabled'), youtube: discovery && flag('creator_youtube_lookup_enabled') && sharedLookup().configured() } };
   },
   // Public, safe: labels and aliases only (the public campaign page and signed-out onboarding need them).
   taxonomy: (ctx) => run(ctx, () => d().taxonomy(), { auth: false }),
@@ -52,6 +54,7 @@ module.exports = {
   deleteRateCard: h((u, ctx) => d().deleteRateCard(u, ctx.params.id)),
 
   creators: h((u, ctx) => d().search(u, q(ctx))),
+  youtubeCreators: h((u, ctx) => d().youtubeSearch(u, q(ctx))),
   creator: h((u, ctx) => d().creator(u, ctx.params.id, q(ctx))),
 
   shortlist: h((u, ctx) => d().shortlist(u, ctx.params.brandId)),

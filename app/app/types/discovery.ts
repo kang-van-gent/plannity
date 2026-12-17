@@ -81,6 +81,17 @@ export interface DirectoryQuery {
 export interface DirectoryPage { data: DirectoryCard[]; meta: { page: number; pageSize: number; total: number; pageCount: number }; filters: { erFormula: string; sort: DirectorySort } }
 export interface ShortlistEntry { profileId: string; note: string; savedAt: string; creator: DirectoryCard | null }
 
+/**
+ * Creator discovery v2: a public YouTube channel found by live lookup. NOT a Plannity member:
+ * no rate, availability, verification or engagement rate. Numbers are YouTube's raw stats
+ * (subscribers rounded by YouTube; null when the owner hides them). Nothing is stored.
+ */
+export interface YouTubeChannel {
+  kind: 'external'; source: 'youtube'; id: string; title: string | null; handle: string | null; url: string
+  subscriberCount: number | null; hiddenSubscriberCount: boolean; videoCount: number | null; viewCount: number | null; observedAt: string
+}
+export interface YouTubePage { items: YouTubeChannel[]; nextCursor: string | null; observedAt: string; cached: boolean; searchesLeftToday: number; source: { name: string; url: string } }
+
 export type CampaignInvitationStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED'
 export interface Invitation {
   id: string; campaignId: string; brandId: string; profileId: string; status: CampaignInvitationStatus; message: string

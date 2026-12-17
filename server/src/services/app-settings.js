@@ -87,10 +87,14 @@ const MAP = {
   campboardExternalReviewEnabled: 'CAMPBOARD_EXTERNAL_REVIEW_ENABLED',
   campboardTransferEnabled: 'CAMPBOARD_TRANSFER_ENABLED',
   campboardSourcingBrandIds: 'CAMPBOARD_SOURCING_BRAND_IDS',
+  // Creator discovery v2: live YouTube channel lookup (plannity-creator-discovery-v2-spec.md).
+  creatorYoutubeLookupEnabled: 'CREATOR_YOUTUBE_LOOKUP_ENABLED',
+  youtubeApiKey: 'YOUTUBE_API_KEY',
+  creatorYoutubeSearchBudgetPerDay: 'CREATOR_YOUTUBE_SEARCH_BUDGET_PER_DAY',
 };
 /** App settings fields that are not environment values. */
 const NOT_ENV = ['mediaControlReason'];
-const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey', 's3MediaSecretAccessKey', 's3QuarantineSecretAccessKey'];
+const SECRETS = ['metaAppSecret', 'tiktokClientSecret', 'slip2goSecretKey', 'brevoApiKey', 'r2SecretAccessKey', 's3MediaSecretAccessKey', 's3QuarantineSecretAccessKey', 'youtubeApiKey'];
 
 // .env as it was at startup, so clearing a field in the admin restores it.
 const BOOT_ENV = Object.fromEntries(Object.values(MAP).map((k) => [k, process.env[k]]));

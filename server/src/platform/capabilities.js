@@ -28,6 +28,8 @@ const FLAGS = Object.freeze({
   campboard_public_apply: 'CAMPBOARD_PUBLIC_APPLY_ENABLED',
   campboard_external_review: 'CAMPBOARD_EXTERNAL_REVIEW_ENABLED',
   campboard_transfer: 'CAMPBOARD_TRANSFER_ENABLED',
+  // Creator discovery v2: live YouTube channel lookup tab (also needs YOUTUBE_API_KEY).
+  creator_youtube_lookup_enabled: 'CREATOR_YOUTUBE_LOOKUP_ENABLED',
 });
 
 /**
