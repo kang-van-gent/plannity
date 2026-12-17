@@ -1,0 +1,82 @@
+{
+  "_comment": "PoC source registry (spec v2 §4/§5 creator_data_source). No secrets here: credentials come from env only. Every source starts NOT_APPROVED; the founder approves per source AND per operation (search, store, display, refresh, combine). The gate fails closed on anything missing, unknown or expired.",
+  "sources": [
+    {
+      "id": "youtube-data-api-v3",
+      "provider": "google",
+      "product": "YouTube Data API v3",
+      "mode": "live_lookup_only",
+      "policy_url": "https://developers.google.com/youtube/terms/developer-policies",
+      "policy_version": "read 2026-12-17 (no revision date shown on page)",
+      "reviewed_at": null,
+      "approval_status": "NOT_APPROVED",
+      "approved_by": null,
+      "approved_purposes": [],
+      "allowed_fields": ["providerAccountId", "title", "customUrl", "subscriberCount", "hiddenSubscriberCount", "videoCount", "viewCount", "observedAt"],
+      "visibility_scope": "brand_workspace",
+      "ttl_days": 30,
+      "derived_metrics_allowed": false,
+      "combine_with_other_sources": false,
+      "attribution": "YouTube Brand Features per YouTube Branding Guidelines (Developer Policies III.F.2.a)",
+      "allowed_hosts": ["www.googleapis.com", "youtube.googleapis.com"],
+      "credential_env": "YOUTUBE_API_KEY",
+      "quota": { "search_calls_per_day": 100, "units_per_day": 10000, "channels_list_units": 1, "max_live_calls_per_run": 20 },
+      "expires_at": null
+    },
+    {
+      "id": "instagram-business-discovery",
+      "provider": "meta",
+      "product": "Instagram API with Facebook Login: Business Discovery",
+      "mode": "disabled",
+      "policy_url": "https://developers.facebook.com/terms/",
+      "policy_version": "Platform Terms last updated 2026-02-03",
+      "approval_status": "NOT_APPROVED",
+      "approved_purposes": [],
+      "allowed_fields": [],
+      "allowed_hosts": ["graph.facebook.com"],
+      "credential_env": "META_APP_ID",
+      "expires_at": null
+    },
+    {
+      "id": "tiktok-display-api",
+      "provider": "tiktok",
+      "product": "Login Kit + Display API (user.info.stats, creator-authorized only)",
+      "mode": "disabled",
+      "policy_url": "https://developers.tiktok.com/doc/our-guidelines-developer-guidelines",
+      "policy_version": "Developer Guidelines last updated 2026-11-30",
+      "approval_status": "NOT_APPROVED",
+      "approved_purposes": [],
+      "allowed_fields": [],
+      "allowed_hosts": ["open.tiktokapis.com"],
+      "credential_env": "TIKTOK_CLIENT_KEY",
+      "expires_at": null
+    },
+    {
+      "id": "facebook-pages-ppca",
+      "provider": "meta",
+      "product": "Graph API Page Public Content Access",
+      "mode": "disabled",
+      "policy_url": "https://developers.facebook.com/docs/features-reference/page-public-content-access",
+      "policy_version": "read 2026-12-17",
+      "approval_status": "NOT_APPROVED",
+      "approved_purposes": [],
+      "allowed_fields": [],
+      "allowed_hosts": ["graph.facebook.com"],
+      "expires_at": null
+    },
+    {
+      "id": "consented-csv",
+      "provider": "plannity",
+      "product": "Creator-consented / partner CSV import",
+      "mode": "consented_import",
+      "policy_url": null,
+      "policy_version": "spec v2 §6 template",
+      "approval_status": "NOT_APPROVED",
+      "approved_purposes": [],
+      "allowed_fields": ["platform", "account_url", "provider_account_id", "display_name", "category_slugs", "followers", "observed_at", "permission_ref"],
+      "visibility_scope": "brand_workspace",
+      "ttl_days": 180,
+      "expires_at": null
+    }
+  ]
+}

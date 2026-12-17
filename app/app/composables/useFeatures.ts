@@ -6,7 +6,7 @@
  */
 /** Switches loaded from Strapi App settings by plugins/features.ts. */
 export interface CampboardFees { publish: number; apply: number; maxSlots: number }
-export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean; campboardTemplates?: boolean; creatorDiscovery?: boolean; campboardInvitations?: boolean; campboardPublicApply?: boolean; campboardExternalReview?: boolean; campboardTransfer?: boolean }
+export interface RemoteFeatures { campboard: boolean; campboardFees?: CampboardFees | null; rewards: boolean; referrals: boolean; notifications: boolean; realtime: boolean; chat?: boolean; analytics?: boolean; announcements?: boolean; campboardTemplates?: boolean; creatorDiscovery?: boolean; campboardInvitations?: boolean; campboardPublicApply?: boolean; campboardExternalReview?: boolean; campboardTransfer?: boolean; creatorYoutube?: boolean }
 
 export const FEATURE_ROUTES: { prefix: string; flag: 'aiGenerate' | 'promote' | 'campboard' | 'rewards' | 'notifications' | 'chat' | 'announcements' | 'creatorDiscovery' | 'campboardTransfer' }[] = [
   { prefix: '/app/generate', flag: 'aiGenerate' },
@@ -60,6 +60,8 @@ export function useFeatures() {
     campboardPublicApply: remote?.campboardPublicApply === true,
     campboardExternalReview: remote?.campboardExternalReview === true,
     campboardTransfer: remote?.campboardTransfer === true,
+    // Creator discovery v2: live YouTube lookup tab (App settings → creatorYoutubeLookupEnabled + youtubeApiKey).
+    creatorYoutube: remote?.creatorYoutube === true,
   }
 }
 

@@ -97,6 +97,9 @@ const EVENTS = Object.freeze({
   creator_search_no_results: { source: 'client', feature: 'campboard', props: { filter_keys: key() } },
   creator_profile_viewed: { source: 'client', feature: 'campboard', props: { entry_point: key() } },
   creator_directory_opted_in: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
+  // Creator discovery v2: external (non-member) lookups are counted apart from member searches.
+  external_creator_search_performed: { source: 'client', feature: 'campboard', props: { source: oneOf('youtube'), result_bucket: oneOf('0', '1_5', '6_20', '21_100', '101_plus') } },
+  external_source_link_clicked: { source: 'client', feature: 'campboard', props: { source: oneOf('youtube') } },
   creator_shortlisted: { source: 'server', feature: 'campboard', meaningful: true, props: {} },
   creator_invitation_sent: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },
   creator_invitation_accepted: { source: 'server', feature: 'campboard', meaningful: true, value: true, props: {} },

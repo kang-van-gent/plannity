@@ -2,7 +2,7 @@ import { isApiError, type ApiError } from '~/services/api/contract'
 import { toApiError } from '~/services/api/strapi'
 import type {
   Taxonomy, TaxonomyTerm, TemplateCard, TemplatePrefill, MyListing, MetricsInput, RateCardInput, DirectoryQuery, DirectoryPage, DirectoryCreator,
-  ShortlistEntry, Invitation, AcceptInvitationInput, PublicCampaign,
+  ShortlistEntry, Invitation, AcceptInvitationInput, PublicCampaign, YouTubePage,
 } from '~/types/discovery'
 
 /**
@@ -67,6 +67,7 @@ export function useDiscovery() {
     templatesOn: computed(() => !isMock && features.campboardTemplates),
     discoveryOn: computed(() => !isMock && features.creatorDiscovery),
     invitationsOn: computed(() => !isMock && features.creatorDiscovery && features.campboardInvitations),
+    youtubeOn: computed(() => !isMock && features.creatorDiscovery && features.creatorYoutube),
     taxonomy, taxonomyState, label, termLabel,
 
     templates: () => call<TemplateCard[]>('/templates', { query: { locale: locale.value } }),
@@ -85,6 +86,8 @@ export function useDiscovery() {
     // The directory endpoint returns { data, meta, filters } inside `data`.
     search: (q: DirectoryQuery) => call<DirectoryPage>('/creators', { query: directoryParams(q) }),
     creator: (id: string, brandId?: string | null) => call<DirectoryCreator>(`/creators/${enc(id)}`, { query: brandId ? { brandId } : {} }),
+    /** Live YouTube channel lookup (separate from member search; nothing is saved). */
+    youtube: (q: string, cursor?: string | null) => call<YouTubePage>('/creators/youtube', { query: { q, ...(cursor ? { cursor } : {}) } }),
 
     shortlist: (brandId: string) => call<ShortlistEntry[]>(`/brands/${enc(brandId)}/shortlist`),
     save: (brandId: string, profileId: string, note?: string) => call<{ profileId: string; shortlisted: boolean }>(`/brands/${enc(brandId)}/shortlist/${enc(profileId)}`, { method: 'PUT', body: note === undefined ? {} : { note } }),

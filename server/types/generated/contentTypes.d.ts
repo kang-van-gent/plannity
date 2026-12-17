@@ -978,6 +978,16 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
       Schema.Attribute.Private;
     creatorDiscoveryEnabled: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
+    creatorYoutubeLookupEnabled: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    creatorYoutubeSearchBudgetPerDay: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 10000;
+          min: 1;
+        },
+        number
+      >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1193,6 +1203,7 @@ export interface ApiAppSettingAppSetting extends Struct.SingleTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    youtubeApiKey: Schema.Attribute.Text & Schema.Attribute.Private;
   };
 }
 

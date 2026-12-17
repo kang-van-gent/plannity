@@ -25,6 +25,8 @@ module.exports = {
     r('DELETE', '/creator/rate-cards/:id', 'deleteRateCard'),
 
     r('GET', '/creators', 'creators'),
+    // Before /creators/:id so "youtube" is never read as a profile id.
+    r('GET', '/creators/youtube', 'youtubeCreators'),
     r('GET', '/creators/:id', 'creator'),
 
     r('GET', '/brands/:brandId/shortlist', 'shortlist'),

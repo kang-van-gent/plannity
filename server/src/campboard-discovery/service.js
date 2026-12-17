@@ -21,6 +21,7 @@ const { rolesFor } = require('../utils/brand-access');
 const { roleCan } = require('../utils/permissions');
 const { flag } = require('../platform/capabilities');
 const { seedTemplates } = require('./seed-templates');
+const { sharedLookup, LookupError } = require('../creator-sources/youtube-lookup');
 
 const UID = {
   TEMPLATE: 'api::campboard.campaign-template',
@@ -361,6 +362,23 @@ function createDiscovery(strapi) {
         }));
     }
     return { qb, accounts, accountWhere, like };
+  }
+
+  /**
+   * Live YouTube channel lookup (creator discovery v2, `live_lookup_only`): brand teams only,
+   * nothing stored, a separate result set that is never merged with or ranked against members.
+   */
+  async function youtubeSearch(user, q = {}) {
+    requireFlag('discovery');
+    const yt = sharedLookup();
+    if (!flag('creator_youtube_lookup_enabled') || !yt.enabled()) fail(409, 'MODULE_UNAVAILABLE', 'YouTube lookup is off (App settings → creatorYoutubeLookupEnabled and youtubeApiKey)');
+    await requireHiring(user);
+    try {
+      return await yt.search(user.id, { q: q.q, cursor: q.cursor });
+    } catch (e) {
+      if (e instanceof LookupError) fail(e.status, e.code, e.message, e.fieldErrors);
+      throw e;
+    }
   }
 
   async function search(user, q = {}) {
@@ -773,7 +791,7 @@ function createDiscovery(strapi) {
   return {
     allTerms, term, taxonomy, seed, templates, templateAt, prefill,
     myListing, saveListing, setDirectory, saveMetrics, saveRateCard, deleteRateCard, preview,
-    search, creator, parseQuery, directoryQuery,
+    search, youtubeSearch, creator, parseQuery, directoryQuery,
     shortlist, addToShortlist, removeFromShortlist,
     invite, campaignInvitations, myInvitations, respond, withdraw, expireDue, noticeContext,
     admin, UID,

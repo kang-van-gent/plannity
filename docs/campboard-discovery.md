@@ -15,6 +15,27 @@ when the App settings field is empty.
 | `campboardTemplatesEnabled` | `CAMPBOARD_TEMPLATES_ENABLED` | Template picker, prefill, examples check, draft autosave, checklist |
 | `creatorDiscoveryEnabled` | `CREATOR_DISCOVERY_ENABLED` | Creator listing (opt-in), `/app/creators` directory, shortlist, public campaign link `/c/:id` |
 | `campboardInvitationsEnabled` | `CAMPBOARD_INVITATIONS_ENABLED` | Direct invitations (brand panel, creator inbox, apply-by-invite). Needs discovery on to find creators. |
+| `creatorYoutubeLookupEnabled` + `youtubeApiKey` | `CREATOR_YOUTUBE_LOOKUP_ENABLED`, `YOUTUBE_API_KEY` | **YouTube tab** in `/app/creators` (creator discovery v2): live search of public YouTube channels. Needs discovery on. See below. |
+
+### YouTube tab (creator discovery v2)
+
+Set it up in App settings: paste `youtubeApiKey` (encrypted on save; needs `SOCIAL_TOKEN_KEY`), then turn on
+`creatorYoutubeLookupEnabled`. Optional: `creatorYoutubeSearchBudgetPerDay` (default 90).
+
+- `GET /api/campboard/creators/youtube?q=&cursor=` is for brand teams only. Nothing is written to the database.
+  Results are cached in memory for 6 hours to save quota.
+- These rules follow the YouTube API policies (see `docs/research/creator-data-source-matrix.md` §3):
+  - Channels are shown in a separate tab and are never mixed with or ranked against Plannity members. YouTube's own order is kept.
+  - Only YouTube's raw numbers are shown (subscribers, videos, views). Hidden subscriber counts show as "hidden", not 0.
+  - No engagement rate, rate card, availability or verified badge is shown. Cards are labelled
+    "ข้อมูลจากภายนอก · ยังไม่เป็นสมาชิก" and link out to the channel.
+- Quota: 1 search uses 1 of Google's 100 daily `search.list` calls (resets at midnight Pacific, 15:00 Thai time).
+  Each user can run at most 30 searches per hour (`CREATOR_YOUTUBE_SEARCHES_PER_USER_PER_HOUR`).
+  Counters are per process, so lower the budget if several API processes run.
+- Errors are honest: quota used up, key rejected, YouTube down. Member search keeps working.
+- Analytics: `external_creator_search_performed` (source and result bucket only, never the query) and `external_source_link_clicked`.
+- Still to do before a public launch: the privacy policy must mention the YouTube API Services and link to the
+  Google Privacy Policy (YouTube Developer Policies III.A.2).
 
 The Nuxt `/api/features` response exposes `campboardTemplates`, `creatorDiscovery` and
 `campboardInvitations` (its cache key is `v7`). `/app/creators` is route-gated by `creatorDiscovery`.
